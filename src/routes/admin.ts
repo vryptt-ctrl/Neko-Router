@@ -201,18 +201,25 @@ export const adminRoutes = new Elysia({ prefix: "/api/admin" })
                 .all() as { name: string }[]
             ).map((r) => r.name);
 
+            const SAFE_IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
             for (const table of importedTables) {
+              if (!SAFE_IDENT.test(table)) continue;
               if (mainTables.includes(table)) {
                 const mainCols = (
                   sqlite.query(`PRAGMA main.table_info("${table}")`).all() as {
                     name: string;
                   }[]
-                ).map((c) => c.name);
+                )
+                  .map((c) => c.name)
+                  .filter((c) => SAFE_IDENT.test(c));
                 const importedCols = (
                   sqlite
                     .query(`PRAGMA imported_db.table_info("${table}")`)
                     .all() as { name: string }[]
-                ).map((c) => c.name);
+                )
+                  .map((c) => c.name)
+                  .filter((c) => SAFE_IDENT.test(c));
                 const commonCols = mainCols.filter((c) =>
                   importedCols.includes(c)
                 );

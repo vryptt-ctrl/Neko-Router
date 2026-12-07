@@ -3,6 +3,9 @@ import { cors } from "@elysiajs/cors";
 import { swagger } from "@elysiajs/swagger";
 import { initDatabase } from "./db";
 import { authRoutes } from "./routes/auth";
+import { usersRoutes } from "./routes/users";
+import { invitesRoutes } from "./routes/invites";
+import { playgroundRoutes } from "./routes/playground";
 import { keysRoutes } from "./routes/keys";
 import { routerApiKeysRoutes } from "./routes/api-keys";
 import { upstreamRoutes } from "./routes/upstreams";
@@ -66,10 +69,18 @@ if (existsSync(envPath)) {
 const port = parseInt(process.env.PORT || "3000", 10);
 const host = process.env.HOST || "0.0.0.0";
 
+// Same-origin by default. Set CORS_ORIGINS (comma-separated) only when the
+// dashboard is served from a different origin. Wildcards are intentionally
+// ignored because credentials are enabled.
+const corsOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter((origin) => origin && origin !== "*");
+
 const app = new Elysia()
   .use(
     cors({
-      origin: true,
+      origin: corsOrigins.length > 0 ? corsOrigins : false,
       credentials: true,
       allowedHeaders: ["Content-Type", "Authorization", "x-api-key", "anthropic-version", "anthropic-beta"],
     })
@@ -87,7 +98,10 @@ const app = new Elysia()
         tags: [
           { name: "Proxy", description: "AI proxy endpoints (OpenAI & Anthropic)" },
  { name: "Tools", description: "Web search and URL fetch utilities" },
-          { name: "Auth", description: "Authentication & PIN management" },
+          { name: "Auth", description: "Multi-user authentication, setup & registration" },
+          { name: "Users", description: "User accounts and roles management" },
+          { name: "Invites", description: "Invite code generation and revocation" },
+          { name: "Playground", description: "Dashboard chat testing for OpenAI & Anthropic formats" },
           { name: "Keys", description: "Client access keys management" },
           { name: "Router Keys", description: "Router integration API keys management" },
           { name: "Upstreams", description: "Upstream provider keys management" },
@@ -99,10 +113,35 @@ const app = new Elysia()
       },
     })
   )
+  .onAfterHandle(({ request, set }) => {
+    const path = new URL(request.url).pathname;
+    set.headers["X-Content-Type-Options"] = "nosniff";
+    set.headers["Referrer-Policy"] = "no-referrer";
+    set.headers["X-Frame-Options"] = "DENY";
+    set.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+
+    // Swagger UI relies on inline scripts/styles, so keep CSP off that page.
+    if (path !== "/swagger" && !path.startsWith("/swagger/")) {
+      set.headers["Content-Security-Policy"] =
+        "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+    }
+
+    const proto = request.headers.get("x-forwarded-proto");
+    const isHttps =
+      proto?.split(",")[0]?.trim() === "https" ||
+      new URL(request.url).protocol === "https:";
+    if (isHttps) {
+      set.headers["Strict-Transport-Security"] =
+        "max-age=31536000; includeSubDomains";
+    }
+  })
   // Health & Info Endpoint
   .get("/health", () => ({ status: "ok", timestamp: Date.now() }))
   // Register Route Modules
   .use(authRoutes)
+  .use(usersRoutes)
+  .use(invitesRoutes)
+  .use(playgroundRoutes)
   .use(keysRoutes)
   .use(routerApiKeysRoutes)
   .use(upstreamRoutes)

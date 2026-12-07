@@ -192,7 +192,7 @@ export const proxyRoutes = new Elysia()
       ? authHeader.slice(7).trim()
       : xApiKey?.trim();
 
-    const effectiveKey = key || "bb-default";
+    const effectiveKey = key || "";
     const clientKey = await validateClientKey(effectiveKey);
     if (!clientKey) {
       if (!key) {
@@ -457,7 +457,7 @@ export const proxyRoutes = new Elysia()
     const xApiKey = request.headers.get("x-api-key");
     const key = xApiKey?.trim() || (authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : null);
 
-    const effectiveKey = key || "bb-default";
+    const effectiveKey = key || "";
     const clientKey = await validateClientKey(effectiveKey);
     if (!clientKey) {
       if (!key) {
@@ -503,7 +503,7 @@ export const proxyRoutes = new Elysia()
   const xApiKey = request.headers.get("x-api-key");
   const key = xApiKey?.trim() || (authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : null);
 
-  const clientKey = await validateClientKey(key || "bb-default");
+  const clientKey = await validateClientKey(key || "");
   if (!clientKey) {
     if (!key) {
       set.status = 401;

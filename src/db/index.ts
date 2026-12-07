@@ -14,13 +14,77 @@ sqlite.run("PRAGMA journal_mode = WAL;");
 sqlite.run("PRAGMA synchronous = NORMAL;");
 sqlite.run("PRAGMA foreign_keys = ON;");
 
-export function initTablesSync(): void {
-  // Ensure tables exist
+const WEAK_JWT_MARKERS = ["change-me", "neko-router-default-secret"];
+
+function isStrongJwtSecret(value?: string | null): boolean {
+  const v = (value || "").trim();
+  if (v.length < 32) return false;
+  const lower = v.toLowerCase();
+  return !WEAK_JWT_MARKERS.some((marker) => lower.includes(marker));
+}
+
+function generateJwtSecret(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function ensureJwtSecret(): void {
+  try {
+    const row = sqlite
+      .query("SELECT value FROM settings WHERE key = 'jwt_secret'")
+      .get() as { value: string } | null;
+
+    const envSecret = (process.env.JWT_SECRET || "").trim();
+
+    if (!row) {
+      const secret = isStrongJwtSecret(envSecret)
+        ? envSecret
+        : generateJwtSecret();
+      sqlite.run(
+        "INSERT INTO settings (key, value, updated_at) VALUES ('jwt_secret', ?, ?)",
+        [secret, Date.now()]
+      );
+    } else if (!isStrongJwtSecret(row.value)) {
+      // Replace weak/known placeholder secrets (e.g. copied .env.example).
+      sqlite.run(
+        "UPDATE settings SET value = ?, updated_at = ? WHERE key = 'jwt_secret'",
+        [generateJwtSecret(), Date.now()]
+      );
+    }
+  } catch (e) {
+    // Settings table may not exist yet during very early boot.
+  }
+}
+
+export function initTablesSync(): void {  // Ensure tables exist
   sqlite.run(`
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,
       updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'admin',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      token_version INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      last_login_at INTEGER
+    );
+
+    CREATE TABLE IF NOT EXISTS invites (
+      id TEXT PRIMARY KEY,
+      code_hash TEXT NOT NULL UNIQUE,
+      role TEXT NOT NULL DEFAULT 'admin',
+      created_by TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      used_by TEXT,
+      used_at INTEGER,
+      created_at INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS api_keys (
@@ -193,6 +257,9 @@ export function initTablesSync(): void {
       CREATE INDEX IF NOT EXISTS idx_response_cache_expires ON response_cache (expires_at);
     `);
   } catch (e) {}
+
+  // Make sure a strong JWT secret exists before any route module reads it.
+  ensureJwtSecret();
 }
 
 // Run table bootstrap synchronously immediately
@@ -203,44 +270,11 @@ export let db = drizzle(sqlite, { schema });
 export async function initDatabase(): Promise<void> {
   initTablesSync();
 
-  // Check default PIN setup
-  const pinRow = sqlite
-    .query("SELECT value FROM settings WHERE key = 'auth_pin_hash'")
-    .get() as { value: string } | null;
-
-  if (!pinRow) {
-    const hashedDefaultPin = await Bun.password.hash("123456", {
-      algorithm: "bcrypt",
-      cost: 10,
-    });
-    const now = Date.now();
-    sqlite.run(
-      "INSERT INTO settings (key, value, updated_at) VALUES ('auth_pin_hash', ?, ?)",
-      [hashedDefaultPin, now]
-    );
-    sqlite.run(
-      "INSERT INTO settings (key, value, updated_at) VALUES ('is_default_pin', '1', ?)",
-      [now]
-    );
-    console.log("Initialized default PIN (123456) with is_default_pin=1");
-  }
-
-  // Check JWT secret
-  const jwtRow = sqlite
-    .query("SELECT value FROM settings WHERE key = 'jwt_secret'")
-    .get() as { value: string } | null;
-
-  if (!jwtRow) {
-    const randomSecret =
-      process.env.JWT_SECRET ||
-      Array.from(crypto.getRandomValues(new Uint8Array(32)))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-    sqlite.run(
-      "INSERT INTO settings (key, value, updated_at) VALUES ('jwt_secret', ?, ?)",
-      [randomSecret, Date.now()]
-    );
-  }
+  // Legacy single-PIN auth is removed. Purge any leftover auth settings so
+  // old installations start clean and are routed to the owner setup screen.
+  sqlite.run(
+    "DELETE FROM settings WHERE key IN ('auth_pin_hash', 'is_default_pin', 'auth_password_hash')"
+  );
 }
 
 export function reloadDatabase(): void {

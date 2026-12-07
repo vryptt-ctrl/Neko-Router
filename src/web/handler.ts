@@ -1,5 +1,5 @@
 import { Elysia } from "elysia";
-import { join } from "path";
+import { join, resolve, sep } from "path";
 import { existsSync } from "fs";
 
 // Static assets (favicon, icons, manifest) live in src/web/public
@@ -67,7 +67,7 @@ const htmlTemplate = `<!doctype html>
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 <link rel="manifest" href="/site.webmanifest" />
-<meta name="theme-color" content="#ffffff" />
+<meta name="theme-color" content="#0B0D12" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Neko-Router | High Performance AI Gateway</title>
     <link rel="stylesheet" href="/_web/main.css" />
@@ -115,8 +115,8 @@ export const webHandler = new Elysia()
 // Serve static public assets from src/web/public
 .get("/public/*", ({ params, set }) => {
 const publicPath = (params as Record<string, string>)["*"] || "";
-const filePath = join(import.meta.dir, "public", publicPath);
-if (publicPath && existsSync(filePath)) {
+const filePath = resolve(PUBLIC_DIR, publicPath);
+if (publicPath && filePath.startsWith(PUBLIC_DIR + sep) && existsSync(filePath)) {
 return Bun.file(filePath);
 }
 set.status = 404;

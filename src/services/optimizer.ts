@@ -236,9 +236,10 @@ export function optimizeRequestBody(body: any, provider: "openai" | "anthropic")
 export async function computeCacheKey(
   provider: string,
   model: string,
-  messages: any
+  messages: any,
+  scope = ""
 ): Promise<string> {
-  const payload = `${provider}:${model}:${JSON.stringify(messages)}`;
+  const payload = `${provider}:${model}:${scope}:${JSON.stringify(messages)}`;
   const hashBuffer = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(payload)

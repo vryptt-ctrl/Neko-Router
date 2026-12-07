@@ -480,7 +480,12 @@ if (upstreamCandidates.length === 0) {
  let cacheKey = "";
  if (opt.cacheEnabled && !options?.skipCache) {
   try {
-    cacheKey = await computeCacheKey("openai", model, optimizedBody.messages);
+    cacheKey = await computeCacheKey(
+      "openai",
+      model,
+      optimizedBody.messages,
+      `${clientKey?.id || "anon"}:${upstream.id}`
+    );
       const cached = getCachedResponse(cacheKey);
       if (cached) {
         finishActive();
@@ -1418,10 +1423,15 @@ if (upstreamCandidates.length === 0) {
   let cacheKey = "";
 if (opt.cacheEnabled && !options?.skipCache) {
   try {
-    cacheKey = await computeCacheKey("anthropic", model, {
+    cacheKey = await computeCacheKey(
+      "anthropic",
+      model,
+      {
         system: optimizedBody.system,
         messages: optimizedBody.messages,
-      });
+      },
+      `${clientKey?.id || "anon"}:${upstream.id}`
+    );
       const cached = getCachedResponse(cacheKey);
       if (cached) {
         finishActive();
