@@ -3,13 +3,15 @@ import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { SetupScreen } from "./components/SetupScreen";
 import { LoginScreen } from "./components/LoginScreen";
+import { RegisterScreen } from "./components/RegisterScreen";
 import { DashboardTab } from "./components/DashboardTab";
 import { ClientKeysTab } from "./components/ClientKeysTab";
 import { UpstreamKeysTab } from "./components/UpstreamKeysTab";
 import { ModelsTab } from "./components/ModelsTab";
 import { TelemetryTab } from "./components/TelemetryTab";
 import { DatabaseSettingsTab } from "./components/DatabaseSettingsTab";
-import { useTheme } from "./hooks/useTheme";
+import { AccessTab } from "./components/AccessTab";
+import { PlaygroundTab } from "./components/PlaygroundTab";
 import { apiRequest, type AuthStatus } from "./lib/api";
 import { Loader2 } from "lucide-react";
 
@@ -20,6 +22,8 @@ export const TAB_ROUTES: Record<string, string> = {
   "model-list": "/model-list",
   telemetry: "/telemetry",
   database: "/settings",
+  access: "/access",
+  playground: "/playground",
 };
 
 export const ROUTE_TO_TAB: Record<string, string> = {
@@ -41,35 +45,89 @@ export const ROUTE_TO_TAB: Record<string, string> = {
   "/logs": "telemetry",
   "/settings": "database",
   "/database": "database",
+  "/access": "access",
+  "/users": "access",
+  "/invites": "access",
+  "/playground": "playground",
+  "/chat": "playground",
+};
+
+export const PAGE_META: Record<
+  string,
+  { group: string; title: string; description: string }
+> = {
+  dashboard: {
+    group: "Workspace",
+    title: "Overview & Metrics",
+    description: "Traffic, tokens & latency",
+  },
+  playground: {
+    group: "Workspace",
+    title: "Playground",
+    description: "Chat testing for any model",
+  },
+  "client-keys": {
+    group: "Gateway",
+    title: "Endpoint & Keys",
+    description: "API keys & AI secret keys",
+  },
+  "upstream-keys": {
+    group: "Gateway",
+    title: "Upstream Providers",
+    description: "OpenAI & Anthropic providers",
+  },
+  "model-list": {
+    group: "Gateway",
+    title: "Model Catalog",
+    description: "Model IDs & live stats",
+  },
+  telemetry: {
+    group: "Monitoring",
+    title: "Live Telemetry",
+    description: "Real-time token requests",
+  },
+  database: {
+    group: "Settings",
+    title: "Database & Settings",
+    description: "SQLite WAL backup & system",
+  },
+  access: {
+    group: "Settings",
+    title: "Users & Invites",
+    description: "Team access & invite codes",
+  },
 };
 
 export function getTabFromLocation(): string {
   if (typeof window === "undefined") return "dashboard";
 
   const pathname = window.location.pathname.toLowerCase().replace(/\/+$/, "") || "/";
-  if (ROUTE_TO_TAB[pathname]) {
-    return ROUTE_TO_TAB[pathname];
+  const pathTab = ROUTE_TO_TAB[pathname];
+  if (pathTab) {
+    return pathTab;
   }
 
   const hash = window.location.hash.toLowerCase().replace(/^#\/?/, "");
-  if (hash && ROUTE_TO_TAB[`/${hash}`]) {
-    return ROUTE_TO_TAB[`/${hash}`];
+  const hashTab = hash ? ROUTE_TO_TAB[`/${hash}`] : undefined;
+  if (hash && hashTab) {
+    return hashTab;
   }
-  if (hash && ["dashboard", "client-keys", "upstream-keys", "model-list", "telemetry", "database"].includes(hash)) {
+  if (hash && ["dashboard", "client-keys", "upstream-keys", "model-list", "telemetry", "database", "access", "playground"].includes(hash)) {
     return hash;
   }
 
   const params = new URLSearchParams(window.location.search);
   const tabParam = params.get("tab");
-  if (tabParam && ROUTE_TO_TAB[`/${tabParam}`]) {
-    return ROUTE_TO_TAB[`/${tabParam}`];
+  const queryTab = tabParam ? ROUTE_TO_TAB[`/${tabParam}`] : undefined;
+  if (tabParam && queryTab) {
+    return queryTab;
   }
-  if (tabParam && ["dashboard", "client-keys", "upstream-keys", "api-providers", "model-list", "telemetry", "database"].includes(tabParam)) {
+  if (tabParam && ["dashboard", "client-keys", "upstream-keys", "api-providers", "model-list", "telemetry", "database", "access", "playground"].includes(tabParam)) {
     return tabParam;
   }
 
   const saved = localStorage.getItem("neko_active_tab");
-  if (saved && ["dashboard", "client-keys", "upstream-keys", "api-providers", "model-list", "telemetry", "database"].includes(saved)) {
+  if (saved && ["dashboard", "client-keys", "upstream-keys", "api-providers", "model-list", "telemetry", "database", "access", "playground"].includes(saved)) {
     return saved;
   }
 
@@ -77,11 +135,28 @@ export function getTabFromLocation(): string {
 }
 
 export const App: React.FC = () => {
-  const { theme, toggleTheme } = useTheme();
   const [activeTab, setActiveTabState] = useState<string>(getTabFromLocation);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("neko_sidebar_collapsed") === "1";
+    } catch (e) {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "neko_sidebar_collapsed",
+        sidebarCollapsed ? "1" : "0"
+      );
+    } catch (e) {
+      // ignore
+    }
+  }, [sidebarCollapsed]);
 
   const handleTabChange = (tabId: string) => {
     setActiveTabState(tabId);
@@ -124,7 +199,7 @@ export const App: React.FC = () => {
       setAuthStatus(status);
     } catch (e) {
       console.error("Auth check failed:", e);
-      setAuthStatus({ isDefaultPin: false, authenticated: false });
+      setAuthStatus({ setupRequired: false, authenticated: false, user: null });
     } finally {
       setLoading(false);
     }
@@ -145,16 +220,17 @@ export const App: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 text-zinc-500">
+      <div className="min-h-screen flex items-center justify-center bg-canvas text-fg-muted">
         <Loader2 className="w-8 h-8 animate-spin" />
       </div>
     );
   }
 
-  // 1. Forced First Setup if default PIN '123456' is still active
-  if (authStatus?.isDefaultPin) {
+  // 1. Forced first setup when no accounts exist yet
+  if (authStatus?.setupRequired) {
     return (
       <SetupScreen
+        setupTokenRequired={authStatus?.setupTokenRequired}
         onSetupSuccess={() => {
           checkAuth();
         }}
@@ -162,13 +238,27 @@ export const App: React.FC = () => {
     );
   }
 
-  // 2. Login Screen if not authenticated
+  // 2. Public registration screen (invite code required)
+  if (
+    !authStatus?.authenticated &&
+    typeof window !== "undefined" &&
+    window.location.pathname.replace(/\/+$/, "") === "/register"
+  ) {
+    return (
+      <RegisterScreen
+        onRegisterSuccess={() => {
+          checkAuth();
+        }}
+      />
+    );
+  }
+
+  // 3. Login Screen if not authenticated
   if (!authStatus?.authenticated) {
     return (
       <LoginScreen
         turnstileSiteKey={authStatus?.turnstileSiteKey}
         turnstileEnabled={authStatus?.turnstileEnabled}
-        hasPassword={authStatus?.hasPassword}
         onLoginSuccess={() => {
           checkAuth();
         }}
@@ -176,43 +266,54 @@ export const App: React.FC = () => {
     );
   }
 
-  // 3. Main Router Dashboard with modern Sidebar layout
+  // 3. Main Router Dashboard with SaaS app shell
+  const currentMeta = PAGE_META[activeTab] || {
+    group: "Workspace",
+    title: "Gateway Dashboard",
+    description: "Neko-Router Control Panel",
+  };
+
   return (
-    <div className="h-screen flex bg-[#fafafa] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100 transition-colors overflow-hidden">
-      {/* Sidebar Navigation */}
+    <div className="h-screen flex bg-canvas text-fg overflow-hidden">
       <Sidebar
         activeTab={activeTab}
         setActiveTab={handleTabChange}
-        onLogout={handleLogout}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        currentUser={authStatus?.user}
+        collapsed={sidebarCollapsed}
       />
 
-      {/* Main Content Viewport */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0 lg:pl-68 h-screen">
+      <div
+        className={`flex-1 flex flex-col min-w-0 min-h-0 h-screen transition-[padding-left] duration-200 ${
+          sidebarCollapsed ? "lg:pl-[72px]" : "lg:pl-64"
+        }`}
+      >
         <Topbar
-          activeTab={activeTab}
+          group={currentMeta.group}
+          title={currentMeta.title}
           onOpenSidebar={() => setSidebarOpen(true)}
-          theme={theme}
-          toggleTheme={toggleTheme}
+          collapsed={sidebarCollapsed}
+          onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
+          currentUser={authStatus?.user}
+          onLogout={handleLogout}
+          onNavigate={handleTabChange}
         />
 
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 w-full">
-          {activeTab === "dashboard" && <DashboardTab />}
-          {activeTab === "client-keys" && <ClientKeysTab />}
-          {activeTab === "upstream-keys" && <UpstreamKeysTab />}
-          {activeTab === "model-list" && <ModelsTab />}
-          {activeTab === "telemetry" && <TelemetryTab />}
-          {activeTab === "database" && <DatabaseSettingsTab />}
-        </main>
-
-        {/* Footer — sits at viewport bottom, perfectly aligned with sidebar bottom */}
-        <footer className="h-12 shrink-0 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#fafafa] dark:bg-[#09090b] px-6 flex items-center text-xs text-zinc-500 dark:text-zinc-400 z-10">
-          <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-2">
-            <span>Neko-Router &copy; {new Date().getFullYear()} — Ultra-Low Latency AI Gateway</span>
-            <span className="font-mono text-[11px]">Bun + ElysiaJS + SQLite WAL</span>
+        <main className="flex-1 min-h-0 overflow-y-auto">
+          <div className="max-w-[1440px] mx-auto w-full p-4 sm:p-6 lg:p-8">
+            {activeTab === "dashboard" && <DashboardTab />}
+            {activeTab === "client-keys" && <ClientKeysTab />}
+            {activeTab === "upstream-keys" && <UpstreamKeysTab />}
+            {activeTab === "model-list" && <ModelsTab />}
+            {activeTab === "telemetry" && <TelemetryTab />}
+            {activeTab === "database" && <DatabaseSettingsTab />}
+            {activeTab === "playground" && <PlaygroundTab />}
+            {activeTab === "access" && authStatus?.user && (
+              <AccessTab currentUser={authStatus.user} />
+            )}
           </div>
-        </footer>
+        </main>
       </div>
     </div>
   );

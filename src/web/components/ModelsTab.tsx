@@ -3,7 +3,6 @@ import {
   Boxes,
   Copy,
   Check,
-  RefreshCw,
   Search,
   Loader2,
   KeyRound,
@@ -28,6 +27,7 @@ import {
   type RouterModelItem,
   type RouterModelsResponse,
 } from "../lib/api";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 
 function formatCompact(value: number | undefined | null): string {
   const n = Number(value || 0);
@@ -60,17 +60,17 @@ function formatTimeAgo(timestamp: number | null | undefined): string {
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  operational: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25",
-  degraded: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25",
-  offline: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/25",
-  idle: "bg-zinc-500/10 text-zinc-500 dark:text-zinc-400 border-zinc-500/20",
+  operational: "bg-success-bg text-success-fg border-success-border",
+  degraded: "bg-warning-bg text-warning-fg border-warning-border",
+  offline: "bg-danger-bg text-danger-fg border-danger-border",
+  idle: "bg-surface-4 text-fg-subtle border-line-strong",
 };
 
 const STATUS_DOT: Record<string, string> = {
-  operational: "bg-emerald-500",
-  degraded: "bg-amber-500",
-  offline: "bg-red-500",
-  idle: "bg-zinc-400",
+  operational: "bg-success-solid",
+  degraded: "bg-warning-solid",
+  offline: "bg-danger-solid",
+  idle: "bg-surface-4",
 };
 
 function CapabilityBadges({ model }: { model: RouterModelItem }) {
@@ -81,33 +81,33 @@ function CapabilityBadges({ model }: { model: RouterModelItem }) {
     badges.push({
       label: "vision",
       icon: <Eye className="w-3 h-3" />,
-      className: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20",
+      className: "bg-info-bg text-info-fg border-info-border",
     });
   }
   if (caps.reasoning) {
     badges.push({
       label: "reasoning",
       icon: <Brain className="w-3 h-3" />,
-      className: "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20",
+      className: "bg-brand-subtle text-brand-300 border-brand-500",
     });
   }
   if (caps.tools || caps.function_calling) {
     badges.push({
       label: "tools",
       icon: <Wrench className="w-3 h-3" />,
-      className: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20",
+      className: "bg-brand-subtle text-brand-300 border-brand-500",
     });
   }
   if (caps.embeddings) {
     badges.push({
       label: "embeddings",
       icon: <Layers className="w-3 h-3" />,
-      className: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20",
+      className: "bg-success-bg text-success-fg border-success-border",
     });
   }
 
   if (badges.length === 0) {
-    return <span className="text-[11px] text-zinc-400 dark:text-zinc-500">{model.type || "chat"}</span>;
+    return <span className="text-[11px] text-fg-muted">{model.type || "chat"}</span>;
   }
 
   return (
@@ -141,13 +141,13 @@ function StatCard({
   return (
     <div className="skeuo-card p-3.5">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold tracking-wider uppercase text-zinc-400 dark:text-zinc-500">
+        <span className="text-[10px] font-bold tracking-wider uppercase text-fg-muted">
           {label}
         </span>
         <span className={`p-1.5 rounded-md ${accent}`}>{icon}</span>
       </div>
-      <div className="mt-1.5 text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{value}</div>
-      <div className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">{hint}</div>
+      <div className="mt-1.5 text-xl font-bold tracking-tight text-fg">{value}</div>
+      <div className="text-[10px] text-fg-subtle mt-0.5">{hint}</div>
     </div>
   );
 }
@@ -155,9 +155,7 @@ function StatCard({
 function StatusBadge({ status }: { status: string }) {
   return (
     <span
-      className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold capitalize ${
-        STATUS_STYLES[status] || STATUS_STYLES.idle
-      }`}
+      className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold capitalize ${ STATUS_STYLES[status] || STATUS_STYLES.idle }`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[status] || STATUS_DOT.idle}`} />
       <span>{status}</span>
@@ -175,10 +173,10 @@ function ModelsEmptyState({
   return (
     <>
       <Boxes className="w-8 h-8 mx-auto mb-2 opacity-40" />
-      <p className="font-medium text-zinc-600 dark:text-zinc-300">
+      <p className="font-medium text-fg-muted">
         {hasNoProviders ? "No providers enabled for this key" : "No models found"}
       </p>
-      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 max-w-md mx-auto">
+      <p className="text-[11px] text-fg-subtle mt-1 max-w-md mx-auto">
         {hasNoProviders
           ? "This client key has no upstream providers enabled, so it cannot access any model. Open Client Access Keys → provider permissions to enable at least one provider."
           : hasModels
@@ -194,78 +192,78 @@ function ModelDetails({ model }: { model: RouterModelItem }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-[11px]">
       <div className="space-y-1.5">
-        <div className="text-[10px] font-bold tracking-wider uppercase text-zinc-400 dark:text-zinc-500">
+        <div className="text-[10px] font-bold tracking-wider uppercase text-fg-muted">
           Model Information
         </div>
-        <p className="text-zinc-600 dark:text-zinc-300">
+        <p className="text-fg-muted">
           {model.description || "No description available."}
         </p>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-1">
-          <span className="text-zinc-400 dark:text-zinc-500">Router ID</span>
-          <code className="font-mono text-zinc-700 dark:text-zinc-200 break-all">{model.id}</code>
-          <span className="text-zinc-400 dark:text-zinc-500">Root ID</span>
-          <code className="font-mono text-zinc-700 dark:text-zinc-200 break-all">{model.root}</code>
-          <span className="text-zinc-400 dark:text-zinc-500">Provider</span>
+          <span className="text-fg-muted">Router ID</span>
+          <code className="font-mono text-fg break-all">{model.id}</code>
+          <span className="text-fg-muted">Root ID</span>
+          <code className="font-mono text-fg break-all">{model.root}</code>
+          <span className="text-fg-muted">Provider</span>
           <span>{model.provider}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Type</span>
+          <span className="text-fg-muted">Type</span>
           <span>{model.type}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Context window</span>
+          <span className="text-fg-muted">Context window</span>
           <span>{formatContext(model.context_window)} tokens</span>
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <div className="text-[10px] font-bold tracking-wider uppercase text-zinc-400 dark:text-zinc-500">
+        <div className="text-[10px] font-bold tracking-wider uppercase text-fg-muted">
           Last 24 Hours
         </div>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-          <span className="text-zinc-400 dark:text-zinc-500">Requests</span>
+          <span className="text-fg-muted">Requests</span>
           <span className="font-mono">{formatCompact(stats.total_requests)}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Errors</span>
+          <span className="text-fg-muted">Errors</span>
           <span className="font-mono">{formatCompact(stats.error_requests)}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Latency</span>
+          <span className="text-fg-muted">Latency</span>
           <span className="font-mono">
             {stats.avg_latency_ms} ms avg / {stats.min_latency_ms}–{stats.max_latency_ms} ms
           </span>
-          <span className="text-zinc-400 dark:text-zinc-500">TPS</span>
+          <span className="text-fg-muted">TPS</span>
           <span className="font-mono">
             {stats.avg_tps.toFixed(1)} avg / {stats.min_tps.toFixed(1)}–{stats.max_tps.toFixed(1)}
           </span>
-          <span className="text-zinc-400 dark:text-zinc-500">Prompt tokens</span>
+          <span className="text-fg-muted">Prompt tokens</span>
           <span className="font-mono">{formatCompact(stats.prompt_tokens)}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Completion tokens</span>
+          <span className="text-fg-muted">Completion tokens</span>
           <span className="font-mono">{formatCompact(stats.completion_tokens)}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Cached tokens</span>
+          <span className="text-fg-muted">Cached tokens</span>
           <span className="font-mono">{formatCompact(stats.cached_tokens)}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Total tokens</span>
+          <span className="text-fg-muted">Total tokens</span>
           <span className="font-mono">{formatCompact(stats.total_tokens)}</span>
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <div className="text-[10px] font-bold tracking-wider uppercase text-zinc-400 dark:text-zinc-500">
+        <div className="text-[10px] font-bold tracking-wider uppercase text-fg-muted">
           All-Time Usage
         </div>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-          <span className="text-zinc-400 dark:text-zinc-500">Requests</span>
+          <span className="text-fg-muted">Requests</span>
           <span className="font-mono">{formatCompact(model.all_time.total_requests)}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Success rate</span>
+          <span className="text-fg-muted">Success rate</span>
           <span className="font-mono">
             {model.all_time.total_requests > 0 ? `${model.all_time.success_rate.toFixed(1)}%` : "—"}
           </span>
-          <span className="text-zinc-400 dark:text-zinc-500">Avg latency</span>
+          <span className="text-fg-muted">Avg latency</span>
           <span className="font-mono">
             {model.all_time.avg_latency_ms > 0 ? `${model.all_time.avg_latency_ms} ms` : "—"}
           </span>
-          <span className="text-zinc-400 dark:text-zinc-500">Prompt tokens</span>
+          <span className="text-fg-muted">Prompt tokens</span>
           <span className="font-mono">{formatCompact(model.all_time.prompt_tokens)}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Completion tokens</span>
+          <span className="text-fg-muted">Completion tokens</span>
           <span className="font-mono">{formatCompact(model.all_time.completion_tokens)}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Cached tokens</span>
+          <span className="text-fg-muted">Cached tokens</span>
           <span className="font-mono">{formatCompact(model.all_time.cached_tokens)}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Total tokens</span>
+          <span className="text-fg-muted">Total tokens</span>
           <span className="font-mono">{formatCompact(model.all_time.total_tokens)}</span>
-          <span className="text-zinc-400 dark:text-zinc-500">Last request</span>
+          <span className="text-fg-muted">Last request</span>
           <span>{formatTimeAgo(model.all_time.last_request_at)}</span>
         </div>
       </div>
@@ -283,7 +281,6 @@ export const ModelsTab: React.FC = () => {
   });
   const [data, setData] = useState<RouterModelsResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [providerFilter, setProviderFilter] = useState("all");
@@ -309,10 +306,8 @@ export const ModelsTab: React.FC = () => {
     }
   };
 
-  const loadModels = async (keyId: string, isRefresh = false) => {
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
+  const loadModels = async (keyId: string, silent = false) => {
+    if (!silent) {
       setLoading(true);
       setData(null);
     }
@@ -324,10 +319,9 @@ export const ModelsTab: React.FC = () => {
       setData(res);
     } catch (e: any) {
       setError(e?.message || "Failed to load model catalog");
-      setData(null);
+      if (!silent) setData(null);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   };
 
@@ -340,6 +334,12 @@ export const ModelsTab: React.FC = () => {
     setExpandedId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKeyId]);
+
+  useAutoRefresh(
+    () => loadModels(selectedKeyId, true),
+    30000,
+    Boolean(selectedKeyId)
+  );
 
   const selectedKey = useMemo(
     () => keys.find((k) => k.id === selectedKeyId) || null,
@@ -387,11 +387,11 @@ export const ModelsTab: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center space-x-2">
-            <Boxes className="w-4 h-4 text-indigo-500" />
+          <h2 className="text-sm font-bold text-fg flex items-center space-x-2">
+            <Boxes className="w-4 h-4 text-brand-400" />
             <span>Router Model Catalog</span>
           </h2>
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+          <p className="text-[11px] text-fg-subtle mt-0.5">
             Model IDs resolved exactly like <code className="font-mono">/v1/models</code> — copy them straight into
             your AI client. Filter by client key to see only the models that key can actually use.
           </p>
@@ -404,19 +404,11 @@ export const ModelsTab: React.FC = () => {
             title="Copy all visible model IDs"
           >
             {copiedId === "__all__" ? (
-              <Check className="w-3.5 h-3.5 text-emerald-500" />
+              <Check className="w-3.5 h-3.5 text-success-fg" />
             ) : (
               <Copy className="w-3.5 h-3.5" />
             )}
             <span>{copiedId === "__all__" ? "Copied!" : `Copy IDs (${filteredModels.length})`}</span>
-          </button>
-          <button
-            onClick={() => loadModels(selectedKeyId, true)}
-            disabled={refreshing || loading}
-            className="skeuo-btn p-2 rounded-md cursor-pointer"
-            title="Refresh model catalog"
-          >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
           </button>
         </div>
       </div>
@@ -427,17 +419,17 @@ export const ModelsTab: React.FC = () => {
           <div className="lg:col-span-5">
             <label
               htmlFor="model-key-filter"
-              className="block text-[10px] font-bold tracking-wider uppercase text-zinc-400 dark:text-zinc-500 mb-1.5"
+              className="block text-[10px] font-bold tracking-wider uppercase text-fg-muted mb-1.5"
             >
               Filter by Client Key
             </label>
             <div className="relative">
-              <KeyRound className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <KeyRound className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
                 id="model-key-filter"
                 value={selectedKeyId}
                 onChange={(e) => persistKeyFilter(e.target.value)}
-                className="w-full pl-8 pr-3 py-2 text-xs rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 cursor-pointer"
+                className="w-full pl-8 pr-3 py-2 text-xs rounded-md border border-line bg-surface-2 text-fg focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
               >
                 <option value="">All Models — no key filter</option>
                 {keys.map((k) => (
@@ -454,12 +446,12 @@ export const ModelsTab: React.FC = () => {
           <div className="lg:col-span-4">
             <label
               htmlFor="model-search"
-              className="block text-[10px] font-bold tracking-wider uppercase text-zinc-400 dark:text-zinc-500 mb-1.5"
+              className="block text-[10px] font-bold tracking-wider uppercase text-fg-muted mb-1.5"
             >
               Search Model
             </label>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="model-search"
                 type="text"
@@ -467,7 +459,7 @@ export const ModelsTab: React.FC = () => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search id, name, provider..."
-                className="w-full pl-8 pr-3 py-2 text-xs rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                className="w-full pl-8 pr-3 py-2 text-xs rounded-md border border-line bg-surface-2 text-fg placeholder:text-fg-subtle focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
           </div>
@@ -475,7 +467,7 @@ export const ModelsTab: React.FC = () => {
           <div className="lg:col-span-3">
             <label
               htmlFor="model-provider-filter"
-              className="block text-[10px] font-bold tracking-wider uppercase text-zinc-400 dark:text-zinc-500 mb-1.5"
+              className="block text-[10px] font-bold tracking-wider uppercase text-fg-muted mb-1.5"
             >
               Provider
             </label>
@@ -483,7 +475,7 @@ export const ModelsTab: React.FC = () => {
               id="model-provider-filter"
               value={providerFilter}
               onChange={(e) => setProviderFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 cursor-pointer"
+              className="w-full px-3 py-2 text-xs rounded-md border border-line bg-surface-2 text-fg focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
             >
               <option value="all">All providers ({providers.length})</option>
               {providers.map((provider) => (
@@ -497,42 +489,40 @@ export const ModelsTab: React.FC = () => {
 
         {/* Selected key summary */}
         {selectedKey ? (
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-200/70 dark:border-zinc-800/70 text-[11px]">
-            <span className="inline-flex items-center space-x-1.5 font-semibold text-zinc-800 dark:text-zinc-200">
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line text-[11px]">
+            <span className="inline-flex items-center space-x-1.5 font-semibold text-fg">
               <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  selectedKey.isActive ? "bg-emerald-500" : "bg-zinc-400"
-                }`}
+                className={`w-1.5 h-1.5 rounded-full ${ selectedKey.isActive ? "bg-success-solid" : "bg-surface-4" }`}
               />
               <span>{selectedKey.name}</span>
             </span>
-            <code className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+            <code className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-3 text-fg-muted">
               {selectedKey.displayKey}
             </code>
-            <span className="px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400">
+            <span className="px-1.5 py-0.5 rounded border border-line text-fg-subtle">
               {(selectedKey.allowedProviders || []).length} provider
               {(selectedKey.allowedProviders || []).length === 1 ? "" : "s"} enabled
             </span>
             {selectedKey.isFollowUpstream && (
-              <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border border-warning-border bg-warning-bg text-warning-fg">
                 <Shuffle className="w-3 h-3" />
                 <span>pass-through</span>
               </span>
             )}
             {!selectedKey.isFollowUpstream && (
-              <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400">
+              <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border border-line text-fg-subtle">
                 <ShieldCheck className="w-3 h-3" />
                 <span>{selectedKey.roundRobinProviders ? "round-robin" : "primary only"}</span>
               </span>
             )}
             {selectedKey.tokenLimit ? (
-              <span className="text-zinc-500 dark:text-zinc-400">
+              <span className="text-fg-subtle">
                 quota {formatCompact(selectedKey.usedTokens)} / {formatCompact(selectedKey.tokenLimit)} tokens
               </span>
             ) : null}
           </div>
         ) : (
-          <div className="flex items-center space-x-1.5 pt-2 border-t border-zinc-200/70 dark:border-zinc-800/70 text-[11px] text-zinc-500 dark:text-zinc-400">
+          <div className="flex items-center space-x-1.5 pt-2 border-t border-line text-[11px] text-fg-subtle">
             <Activity className="w-3.5 h-3.5" />
             <span>
               Showing every model available across all active upstream providers (no key scoping).
@@ -549,7 +539,7 @@ export const ModelsTab: React.FC = () => {
             value={String(data.stats.total_models)}
             hint={`${data.stats.operational_models} operational · ${data.stats.idle_models} idle`}
             icon={<Boxes className="w-3.5 h-3.5" />}
-            accent="bg-indigo-500/10 text-indigo-500"
+            accent="bg-brand-subtle text-brand-400"
           />
           <StatCard
             label="Requests 24h"
@@ -560,35 +550,35 @@ export const ModelsTab: React.FC = () => {
                 : "no traffic yet"
             }
             icon={<Activity className="w-3.5 h-3.5" />}
-            accent="bg-emerald-500/10 text-emerald-500"
+            accent="bg-success-bg text-success-fg"
           />
           <StatCard
             label="Tokens 24h"
             value={formatCompact(data.stats.total_tokens_24h)}
             hint="prompt + completion"
             icon={<Hash className="w-3.5 h-3.5" />}
-            accent="bg-sky-500/10 text-sky-500"
+            accent="bg-info-bg text-info-fg"
           />
           <StatCard
             label="Avg Latency"
             value={data.stats.avg_latency_ms > 0 ? `${data.stats.avg_latency_ms.toLocaleString()} ms` : "—"}
             hint="weighted by requests"
             icon={<Gauge className="w-3.5 h-3.5" />}
-            accent="bg-amber-500/10 text-amber-500"
+            accent="bg-warning-bg text-warning-fg"
           />
           <StatCard
             label="Avg TPS"
             value={data.stats.avg_tps > 0 ? data.stats.avg_tps.toFixed(1) : "—"}
             hint="tokens per second"
             icon={<Zap className="w-3.5 h-3.5" />}
-            accent="bg-violet-500/10 text-violet-500"
+            accent="bg-brand-subtle text-brand-400"
           />
         </div>
       )}
 
       {/* Error */}
       {error && (
-        <div className="flex items-start space-x-2 p-3 rounded-xl border border-red-500/25 bg-red-500/10 text-xs text-red-600 dark:text-red-400">
+        <div className="flex items-start space-x-2 p-3 rounded-xl border border-danger-border bg-danger-bg text-xs text-danger-fg">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="flex-1">
             <p className="font-semibold">Could not load the model catalog</p>
@@ -605,13 +595,13 @@ export const ModelsTab: React.FC = () => {
 
       {/* Loading */}
       {loading && !data ? (
-        <div className="flex items-center justify-center py-20 text-zinc-500 dark:text-zinc-400">
+        <div className="flex items-center justify-center py-20 text-fg-subtle">
           <Loader2 className="w-7 h-7 animate-spin" />
         </div>
       ) : (
         <div className="skeuo-card overflow-hidden">
           {/* Mobile: stacked cards (tables are unusable on narrow screens) */}
-          <div className="lg:hidden divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
+          <div className="lg:hidden divide-y divide-line-subtle">
             {filteredModels.length === 0 ? (
               <div className="px-5 py-12 text-center">
                 <ModelsEmptyState
@@ -628,10 +618,10 @@ export const ModelsTab: React.FC = () => {
                   <div key={model.id} className="p-3.5 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <code className="block font-mono text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 break-all whitespace-normal">
+                        <code className="block font-mono text-[11px] font-semibold text-fg break-all whitespace-normal">
                           {model.id}
                         </code>
-                        <p className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5 break-words">
+                        <p className="text-[10px] text-fg-subtle mt-0.5 break-words">
                           {model.name}
                           {model.root && model.root !== model.id ? ` · root: ${model.root}` : ""}
                         </p>
@@ -641,11 +631,7 @@ export const ModelsTab: React.FC = () => {
                           type="button"
                           aria-label={`Copy ${model.id}`}
                           onClick={() => copyText(model.id, model.id)}
-                          className={`p-1.5 rounded border transition-colors cursor-pointer ${
-                            isCopied
-                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
-                              : "border-zinc-200 dark:border-zinc-700 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                          }`}
+                          className={`p-1.5 rounded border transition-colors cursor-pointer ${ isCopied ? "border-success-border bg-success-bg text-success-fg" : "border-line text-fg-subtle hover:text-fg hover:bg-surface-3" }`}
                         >
                           {isCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                         </button>
@@ -666,51 +652,51 @@ export const ModelsTab: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-line bg-surface-3 text-[10px] font-medium text-fg-muted">
                         {model.provider}
                       </span>
                       <StatusBadge status={model.status} />
-                      <span className="text-[10px] text-zinc-400 dark:text-zinc-500">{model.type}</span>
+                      <span className="text-[10px] text-fg-muted">{model.type}</span>
                       <CapabilityBadges model={model} />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-center rounded-md bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-200/70 dark:border-zinc-800/70 px-2 py-2">
+                    <div className="grid grid-cols-3 gap-2 text-center rounded-md bg-surface-2 border border-line px-2 py-2">
                       <div>
-                        <div className="text-[9px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                        <div className="text-[9px] uppercase tracking-wider text-fg-muted">
                           Requests
                         </div>
-                        <div className="font-mono text-xs font-semibold text-zinc-800 dark:text-zinc-100">
+                        <div className="font-mono text-xs font-semibold text-fg">
                           {formatCompact(stats.total_requests)}
                         </div>
                       </div>
-                      <div className="border-x border-zinc-200/70 dark:border-zinc-800/70">
-                        <div className="text-[9px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                      <div className="border-x border-line">
+                        <div className="text-[9px] uppercase tracking-wider text-fg-muted">
                           Latency
                         </div>
-                        <div className="font-mono text-xs font-semibold text-zinc-800 dark:text-zinc-100">
+                        <div className="font-mono text-xs font-semibold text-fg">
                           {stats.avg_latency_ms > 0 ? `${stats.avg_latency_ms} ms` : "—"}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[9px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                        <div className="text-[9px] uppercase tracking-wider text-fg-muted">
                           Tokens
                         </div>
-                        <div className="font-mono text-xs font-semibold text-zinc-800 dark:text-zinc-100">
+                        <div className="font-mono text-xs font-semibold text-fg">
                           {formatCompact(stats.total_tokens)}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-zinc-500 dark:text-zinc-400">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-fg-subtle">
                       <span>
                         Success{" "}
-                        <span className="font-mono text-zinc-700 dark:text-zinc-200">
+                        <span className="font-mono text-fg">
                           {stats.total_requests > 0 ? `${stats.success_rate.toFixed(1)}%` : "—"}
                         </span>
                       </span>
                       <span>
                         TPS{" "}
-                        <span className="font-mono text-zinc-700 dark:text-zinc-200">
+                        <span className="font-mono text-fg">
                           {stats.avg_tps > 0 ? stats.avg_tps.toFixed(1) : "—"}
                         </span>
                       </span>
@@ -721,7 +707,7 @@ export const ModelsTab: React.FC = () => {
                     </div>
 
                     {isExpanded && (
-                      <div className="pt-3 border-t border-zinc-200/70 dark:border-zinc-800/70">
+                      <div className="pt-3 border-t border-line">
                         <ModelDetails model={model} />
                       </div>
                     )}
@@ -734,7 +720,7 @@ export const ModelsTab: React.FC = () => {
           {/* Desktop: full statistics table */}
           <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs min-w-[980px]">
-              <thead className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-medium">
+              <thead className="border-b border-line bg-surface-2 text-fg-subtle font-medium">
                 <tr>
                   <th className="px-4 py-3">Model ID</th>
                   <th className="px-4 py-3">Provider</th>
@@ -750,7 +736,7 @@ export const ModelsTab: React.FC = () => {
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200/50 dark:divide-zinc-800/50 text-zinc-700 dark:text-zinc-300">
+              <tbody className="divide-y divide-line-subtle text-fg-muted">
                 {filteredModels.length === 0 ? (
                   <tr>
                     <td colSpan={12} className="px-5 py-14 text-center">
@@ -769,7 +755,7 @@ export const ModelsTab: React.FC = () => {
                       <React.Fragment key={model.id}>
                         <tr
                           onClick={() => setExpandedId(isExpanded ? null : model.id)}
-                          className="hover:bg-zinc-50/60 dark:hover:bg-zinc-800/20 transition-colors cursor-pointer"
+                          className="hover:bg-surface-3 transition-colors cursor-pointer"
                         >
                           <td className="px-4 py-3 align-top">
                             <div className="flex items-start space-x-2">
@@ -778,11 +764,7 @@ export const ModelsTab: React.FC = () => {
                                   e.stopPropagation();
                                   copyText(model.id, model.id);
                                 }}
-                                className={`mt-0.5 p-1 rounded border transition-colors cursor-pointer ${
-                                  isCopied
-                                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
-                                    : "border-zinc-200 dark:border-zinc-700 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                                }`}
+                                className={`mt-0.5 p-1 rounded border transition-colors cursor-pointer ${ isCopied ? "border-success-border bg-success-bg text-success-fg" : "border-line text-fg-subtle hover:text-fg hover:bg-surface-3" }`}
                                 title="Copy model ID"
                               >
                                 {isCopied ? (
@@ -792,10 +774,10 @@ export const ModelsTab: React.FC = () => {
                                 )}
                               </button>
                               <div className="min-w-0">
-                                <code className="block font-mono text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 break-all">
+                                <code className="block font-mono text-[11px] font-semibold text-fg break-all">
                                   {model.id}
                                 </code>
-                                <span className="block text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5 break-all">
+                                <span className="block text-[10px] text-fg-subtle mt-0.5 break-all">
                                   {model.name}
                                   {model.root && model.root !== model.id ? ` · root: ${model.root}` : ""}
                                 </span>
@@ -803,29 +785,25 @@ export const ModelsTab: React.FC = () => {
                             </div>
                           </td>
                           <td className="px-4 py-3 align-top">
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-line bg-surface-3 text-[10px] font-medium text-fg-muted">
                               {model.provider}
                             </span>
-                            <span className="block text-[10px] text-zinc-400 dark:text-zinc-500 mt-1">
+                            <span className="block text-[10px] text-fg-muted mt-1">
                               {model.type}
                             </span>
                           </td>
                           <td className="px-4 py-3 align-top">
                             <CapabilityBadges model={model} />
                           </td>
-                          <td className="px-4 py-3 align-top font-mono text-[11px] text-zinc-600 dark:text-zinc-300">
+                          <td className="px-4 py-3 align-top font-mono text-[11px] text-fg-muted">
                             {formatContext(model.context_window)}
                           </td>
                           <td className="px-4 py-3 align-top">
                             <span
-                              className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold capitalize ${
-                                STATUS_STYLES[model.status] || STATUS_STYLES.idle
-                              }`}
+                              className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold capitalize ${ STATUS_STYLES[model.status] || STATUS_STYLES.idle }`}
                             >
                               <span
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  STATUS_DOT[model.status] || STATUS_DOT.idle
-                                }`}
+                                className={`w-1.5 h-1.5 rounded-full ${ STATUS_DOT[model.status] || STATUS_DOT.idle }`}
                               />
                               <span>{model.status}</span>
                             </span>
@@ -845,7 +823,7 @@ export const ModelsTab: React.FC = () => {
                           <td className="px-4 py-3 align-top text-right font-mono text-[11px]">
                             {formatCompact(stats.total_tokens)}
                           </td>
-                          <td className="px-4 py-3 align-top text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          <td className="px-4 py-3 align-top text-[11px] text-fg-subtle whitespace-nowrap">
                             <span className="inline-flex items-center space-x-1">
                               <Clock className="w-3 h-3" />
                               <span>{formatTimeAgo(stats.last_request_at)}</span>
@@ -882,7 +860,7 @@ export const ModelsTab: React.FC = () => {
                         </tr>
 
  {isExpanded && (
- <tr className="bg-zinc-50/70 dark:bg-zinc-900/40">
+ <tr className="bg-surface-2">
  <td colSpan={12} className="px-5 py-4">
  <ModelDetails model={model} />
  </td>
@@ -897,7 +875,7 @@ export const ModelsTab: React.FC = () => {
           </div>
 
           {filteredModels.length > 0 && (
-            <div className="px-4 py-2.5 border-t border-zinc-200/70 dark:border-zinc-800/70 flex flex-col sm:flex-row items-center justify-between gap-1 text-[10px] text-zinc-500 dark:text-zinc-400">
+            <div className="px-4 py-2.5 border-t border-line flex flex-col sm:flex-row items-center justify-between gap-1 text-[10px] text-fg-subtle">
               <span>
                 Showing {filteredModels.length} of {data?.models.length || 0} model
                 {(data?.models.length || 0) === 1 ? "" : "s"}

@@ -4,7 +4,6 @@ import {
   Layers,
   Check,
   Copy,
-  RefreshCw,
   Clock,
 Sparkles,
 Plus,
@@ -89,17 +88,17 @@ function renderNodeIcon(node: any) {
 
   // GitHub Copilot
   if (b.includes("githubcopilot.com") || n.includes("copilot") || id === "github-copilot") {
-    return <GithubIcon className="w-3.5 h-3.5 text-white" />;
+    return <GithubIcon className="w-3.5 h-3.5 text-fg" />;
   }
 
   // OpenAI Codex
   if (b.includes("chatgpt.com/backend-api/codex") || n.includes("codex") || id === "openai-codex") {
-    return <OpenAIIcon className="w-3.5 h-3.5 text-emerald-400" />;
+    return <OpenAIIcon className="w-3.5 h-3.5 text-success-fg" />;
   }
 
   // OpenAI / ChatGPT
   if (b.includes("api.openai.com") || n.includes("openai") || (p === "openai" && (n.includes("gpt") || n.includes("o1") || n.includes("o3")))) {
-    return <OpenAIIcon className="w-3.5 h-3.5 text-emerald-400" />;
+    return <OpenAIIcon className="w-3.5 h-3.5 text-success-fg" />;
   }
 
   // Gemini / Google
@@ -123,7 +122,7 @@ function renderNodeIcon(node: any) {
 
   // Fallback: 2-letter tag text
   return (
-    <span className="text-[10px] font-mono font-bold text-zinc-300">
+    <span className="text-[10px] font-mono font-bold text-fg-muted">
       {node.tag || (node.name ? node.name.slice(0, 2).toUpperCase() : "ND")}
     </span>
   );
@@ -187,8 +186,8 @@ export const DashboardTab: React.FC = () => {
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
 
-  const loadAllData = async () => {
-    setLoading(true);
+  const loadAllData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       let statsUrl = "/api/telemetry/stats";
       if (timeFilter === "All") {
@@ -225,7 +224,7 @@ export const DashboardTab: React.FC = () => {
     } catch (e) {
       console.error("Failed to load dashboard data:", e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -234,7 +233,7 @@ export const DashboardTab: React.FC = () => {
   }, [timeFilter]);
 
   useEffect(() => {
-    const interval = setInterval(loadAllData, 10000);
+    const interval = setInterval(() => loadAllData(true), 10000);
     return () => clearInterval(interval);
   }, [timeFilter]);
 
@@ -463,7 +462,7 @@ export const DashboardTab: React.FC = () => {
 
   if (loading && !stats) {
     return (
-      <div className="flex items-center justify-center py-24 text-zinc-500 dark:text-zinc-400">
+      <div className="flex items-center justify-center py-24 text-fg-subtle">
         <Loader2 className="w-8 h-8 animate-spin" />
       </div>
     );
@@ -472,21 +471,21 @@ export const DashboardTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* 1. Base URL Bar with Instant 1-Click Copy */}
-      <div className="skeuo-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-zinc-200/80 dark:border-zinc-800/80 bg-gradient-to-r from-zinc-50/90 via-zinc-100/50 to-zinc-50/90 dark:from-zinc-900/90 dark:via-[#131418] dark:to-zinc-900/90">
+      <div className="skeuo-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-line bg-gradient-to-r from-surface-2 via-surface-2 to-surface-2">
         <div className="flex items-center space-x-3.5">
-          <div className="w-9 h-9 rounded-lg bg-orange-500/10 border border-orange-500/25 flex items-center justify-center text-orange-500 shadow-sm">
+          <div className="w-9 h-9 rounded-lg bg-warning-bg border border-warning-border flex items-center justify-center text-warning-fg shadow-sm">
             <Globe className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+              <span className="text-xs font-semibold text-fg">
                 Router Base URL
               </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-medium bg-success-bg text-success-fg border border-success-border">
                 ACTIVE
               </span>
             </div>
-            <div className="text-xs font-mono text-zinc-500 dark:text-zinc-400 mt-0.5 truncate max-w-md sm:max-w-xl">
+            <div className="text-xs font-mono text-fg-subtle mt-0.5 truncate max-w-md sm:max-w-xl">
               {openAiBaseUrl}
             </div>
           </div>
@@ -496,35 +495,35 @@ export const DashboardTab: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => copyBaseUrl(openAiBaseUrl, "v1")}
-            className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-medium flex items-center space-x-1.5 text-zinc-800 dark:text-zinc-200 cursor-pointer shadow-sm hover:border-orange-500/40"
+            className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-medium flex items-center space-x-1.5 text-fg cursor-pointer shadow-sm hover:border-warning-border"
             title="Copy OpenAI Compatible Base URL"
           >
             {copiedType === "v1" ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-500" />
-                <span className="text-emerald-500 font-semibold">Copied OpenAI URL!</span>
+                <Check className="w-3.5 h-3.5 text-success-fg" />
+                <span className="text-success-fg font-semibold">Copied OpenAI URL!</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Copy Base URL (<code className="font-mono text-[11px] text-orange-500">/v1</code>)</span>
+                <Copy className="w-3.5 h-3.5 text-fg-subtle" />
+                <span>Copy Base URL (<code className="font-mono text-[11px] text-warning-fg">/v1</code>)</span>
               </>
             )}
           </button>
 
           <button
             onClick={() => copyBaseUrl(anthropicBaseUrl, "root")}
-            className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-medium flex items-center space-x-1.5 text-zinc-800 dark:text-zinc-200 cursor-pointer shadow-sm hover:border-amber-500/40"
+            className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-medium flex items-center space-x-1.5 text-fg cursor-pointer shadow-sm hover:border-warning-border"
             title="Copy Anthropic Base URL"
           >
             {copiedType === "root" ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-500" />
-                <span className="text-emerald-500 font-semibold">Copied Anthropic URL!</span>
+                <Check className="w-3.5 h-3.5 text-success-fg" />
+                <span className="text-success-fg font-semibold">Copied Anthropic URL!</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-zinc-400" />
+                <Copy className="w-3.5 h-3.5 text-fg-subtle" />
                 <span>Copy Root URL (Anthropic)</span>
               </>
             )}
@@ -537,12 +536,12 @@ export const DashboardTab: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center space-x-2">
-              <Activity className="w-5 h-5 text-orange-500" />
-              <h2 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+              <Activity className="w-5 h-5 text-warning-fg" />
+              <h2 className="text-xl font-bold tracking-tight text-fg">
                 Usage & Analytics
               </h2>
             </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs text-fg-subtle">
               Monitor your API usage, token consumption, and router topology
             </p>
           </div>
@@ -554,24 +553,12 @@ export const DashboardTab: React.FC = () => {
                 <button
                   key={t}
                   onClick={() => setTimeFilter(t)}
-                  className={`px-2.5 py-1 rounded transition-all font-medium cursor-pointer ${timeFilter === t
-                      ? "skeuo-btn text-zinc-900 dark:text-zinc-100 font-semibold shadow-xs"
-                      : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                    }`}
+                  className={`px-2.5 py-1 rounded transition-all font-medium cursor-pointer ${timeFilter === t ? "skeuo-btn text-fg font-semibold shadow-xs" : "text-fg-muted hover:text-fg" }`}
                 >
                   {t === "All" ? "All Time" : t}
                 </button>
               ))}
             </div>
-
-            <button
-              onClick={loadAllData}
-              disabled={loading}
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium skeuo-btn text-zinc-700 dark:text-zinc-300 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-orange-500" : ""}`} />
-              <span>Refresh</span>
-            </button>
           </div>
         </div>
 
@@ -579,73 +566,73 @@ export const DashboardTab: React.FC = () => {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {/* TOTAL REQUESTS */}
           <div className="skeuo-card p-3.5">
-            <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider flex items-center justify-between">
+            <div className="text-[11px] font-semibold text-fg-subtle uppercase tracking-wider flex items-center justify-between">
               <span>Total Requests</span>
-              <span className="text-[9px] font-normal px-1 py-0.2 rounded bg-zinc-200/60 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
+              <span className="text-[9px] font-normal px-1 py-0.2 rounded bg-surface-3 text-fg-subtle">
                 {timeFilter === "All" ? "all time" : timeFilter.toLowerCase()}
               </span>
             </div>
-            <div className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">
+            <div className="text-2xl font-bold text-fg mt-1">
               {stats ? stats.totalRequests.toLocaleString() : "0"}
             </div>
-            <div className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center space-x-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+            <div className="mt-1 text-[11px] text-success-fg flex items-center space-x-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-success-solid inline-block" />
               <span>{stats ? `${stats.successRequests} successful` : "0 successful"}</span>
             </div>
           </div>
 
           {/* TOTAL INPUT TOKENS */}
           <div className="skeuo-card p-3.5">
-            <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+            <div className="text-[11px] font-semibold text-fg-subtle uppercase tracking-wider">
               Total Input Tokens
             </div>
-            <div className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">
+            <div className="text-2xl font-bold text-fg mt-1">
               {stats ? stats.totalPromptTokens.toLocaleString() : "0"}
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <div className="mt-1 text-[11px] text-fg-subtle">
               Inbound prompt context
             </div>
           </div>
 
           {/* CACHED TOKENS */}
-          <div className="skeuo-card p-3.5 border-emerald-500/20 bg-emerald-500/5">
-            <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center space-x-1">
+          <div className="skeuo-card p-3.5 border-success-border bg-success-bg">
+            <div className="text-[11px] font-semibold text-success-fg uppercase tracking-wider flex items-center space-x-1">
               <span>Cached Tokens</span>
-              <Sparkles className="w-3 h-3 text-emerald-500" />
+              <Sparkles className="w-3 h-3 text-success-fg" />
             </div>
-            <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+            <div className="text-2xl font-bold text-success-fg mt-1">
               {stats ? (stats.totalCachedTokens || 0).toLocaleString() : "0"}
             </div>
-            <div className="mt-1 text-[11px] text-emerald-600/80 dark:text-emerald-400/80">
+            <div className="mt-1 text-[11px] text-success-fg">
               Zero-latency cache hit
             </div>
           </div>
 
           {/* OUTPUT TOKENS */}
           <div className="skeuo-card p-3.5">
-            <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+            <div className="text-[11px] font-semibold text-fg-subtle uppercase tracking-wider">
               Output Tokens
             </div>
-            <div className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">
+            <div className="text-2xl font-bold text-fg mt-1">
               {stats ? stats.totalCompletionTokens.toLocaleString() : "0"}
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <div className="mt-1 text-[11px] text-fg-subtle">
               Generated response
             </div>
           </div>
 
           {/* EST. COST */}
           <div className="skeuo-card p-3.5">
-            <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider flex items-center justify-between">
+            <div className="text-[11px] font-semibold text-fg-subtle uppercase tracking-wider flex items-center justify-between">
               <span>Est. Cost</span>
-              <span className="text-[9px] font-normal px-1 py-0.2 rounded bg-zinc-200/60 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
+              <span className="text-[9px] font-normal px-1 py-0.2 rounded bg-surface-3 text-fg-subtle">
                 {timeFilter === "All" ? "all time" : timeFilter.toLowerCase()}
               </span>
             </div>
-            <div className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">
+            <div className="text-2xl font-bold text-fg mt-1">
               {formatCost(totalCost)}
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <div className="mt-1 text-[11px] text-fg-subtle">
               Estimated, not actual billing
             </div>
           </div>
@@ -653,38 +640,31 @@ export const DashboardTab: React.FC = () => {
       </div>
 
       {/* 3. Main Router Visualization Canvas (9Router Topology & Recent Requests) */}
-      <div className="rounded-xl border border-zinc-300/80 dark:border-zinc-800 bg-[#0c0d10] shadow-[0_4px_20px_rgba(0,0,0,0.5)] overflow-hidden relative">
+      <div className="rounded-xl border border-line bg-canvas shadow-popover overflow-hidden relative">
         {/* Top Bar inside Visualization Box */}
-        <div className="p-3.5 px-4 flex items-center justify-between border-b border-zinc-800/80 bg-[#111217]">
+        <div className="p-3.5 px-4 flex items-center justify-between border-b border-line bg-subtle">
           {/* Subtab Switcher: Overview / Details */}
-          <div className="flex items-center p-0.5 rounded-lg bg-[#1a1b22] border border-zinc-800 text-xs">
+          <div className="flex items-center p-0.5 rounded-lg bg-surface-3 border border-line text-xs">
             <button
               onClick={() => setActiveSubtab("overview")}
-              className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "overview"
-                  ? "bg-[#272832] text-zinc-100 font-semibold shadow-xs"
-                  : "text-zinc-400 hover:text-zinc-200"
-                }`}
+              className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "overview" ? "bg-surface-4 text-fg font-semibold shadow-xs" : "text-fg-subtle hover:text-fg" }`}
             >
               Overview
             </button>
             <button
               onClick={() => setActiveSubtab("details")}
-              className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "details"
-                  ? "bg-[#272832] text-zinc-100 font-semibold shadow-xs"
-                  : "text-zinc-400 hover:text-zinc-200"
-                }`}
+              className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "details" ? "bg-surface-4 text-fg font-semibold shadow-xs" : "text-fg-subtle hover:text-fg" }`}
             >
               Details
             </button>
           </div>
 
-          <div className="flex items-center space-x-3 text-xs text-zinc-400">
+          <div className="flex items-center space-x-3 text-xs text-fg-subtle">
             <div className="flex items-center space-x-1.5">
               <span
-                className={`w-2 h-2 rounded-full inline-block ${activeUpstreamIds.length > 0 ? "bg-emerald-500 animate-pulse" : "bg-zinc-600"
-                  }`}
+                className={`w-2 h-2 rounded-full inline-block ${activeUpstreamIds.length > 0 ? "bg-success-solid animate-pulse" : "bg-surface-4" }`}
               />
-              <span className="text-[11px] font-mono text-zinc-300">
+              <span className="text-[11px] font-mono text-fg-muted">
                 {activeUpstreamIds.length > 0
                   ? `${activeUpstreamIds.length} Active Routing`
                   : `${activeUpstreams.length} Connected Nodes (Idle)`}
@@ -708,21 +688,21 @@ export const DashboardTab: React.FC = () => {
             onTouchCancel={handleTouchEnd}
             style={{
               backgroundImage:
-                "radial-gradient(circle, rgba(255,255,255,0.08) 1px, transparent 1px)",
+                "radial-gradient(circle, var(--chart-grid) 1px, transparent 1px)",
               backgroundSize: "24px 24px",
               touchAction: "none",
             }}
           >
             {/* Zoom Controls (Floating on bottom left, identical to 9Router screenshot) */}
             <div
-              className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 flex flex-col space-y-1 bg-[#16171e]/90 backdrop-blur-md border border-zinc-800 rounded-md p-1 shadow-lg pointer-events-auto"
+              className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 flex flex-col space-y-1 bg-surface-2 backdrop-blur-md border border-line rounded-md p-1 shadow-lg pointer-events-auto"
               onMouseDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
                 onClick={handleZoomIn}
-                className="p-2 sm:p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 rounded transition-colors"
+                className="p-2 sm:p-1.5 text-fg-subtle hover:text-fg hover:bg-surface-3 rounded transition-colors"
                 title="Zoom In"
               >
                 <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -730,7 +710,7 @@ export const DashboardTab: React.FC = () => {
               <button
                 type="button"
                 onClick={handleZoomOut}
-                className="p-2 sm:p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 rounded transition-colors"
+                className="p-2 sm:p-1.5 text-fg-subtle hover:text-fg hover:bg-surface-3 rounded transition-colors"
                 title="Zoom Out"
               >
                 <Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -738,7 +718,7 @@ export const DashboardTab: React.FC = () => {
               <button
                 type="button"
                 onClick={handleResetView}
-                className="p-2 sm:p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 rounded transition-colors"
+                className="p-2 sm:p-1.5 text-fg-subtle hover:text-fg hover:bg-surface-3 rounded transition-colors"
                 title="Reset View"
               >
                 <Maximize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -747,8 +727,7 @@ export const DashboardTab: React.FC = () => {
 
             {/* Transformable Canvas Stage: Origin (0,0) is anchored at exact 50% / 50% center of the canvas */}
             <div
-              className={`absolute left-1/2 top-1/2 ${isDragging ? "transition-none" : "transition-transform duration-150 ease-out"
-                }`}
+              className={`absolute left-1/2 top-1/2 ${isDragging ? "transition-none" : "transition-transform duration-150 ease-out" }`}
               style={{
                 transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                 transformOrigin: "0 0",
@@ -775,14 +754,14 @@ export const DashboardTab: React.FC = () => {
                         <path
                           d={d}
                           fill="none"
-                          stroke="#f97316"
+                          stroke="var(--chart-7)"
                           strokeWidth="2"
                           strokeOpacity="0.35"
                         />
                         <path
                           d={d}
                           fill="none"
-                          stroke="#f97316"
+                          stroke="var(--chart-7)"
                           strokeWidth="2.5"
                           className="router-flow-active"
                         />
@@ -798,12 +777,9 @@ export const DashboardTab: React.FC = () => {
                 style={{ left: "0px", top: "0px" }}
               >
                 <div
-                  className={`px-4 py-2 rounded-lg bg-[#171821] border transition-all ${activeUpstreamIds.length > 0
-                      ? "border-orange-500/80 shadow-[0_0_24px_rgba(249,115,22,0.4)]"
-                      : "border-zinc-800 shadow-[0_4px_16px_rgba(0,0,0,0.5)]"
-                    } flex items-center space-x-2.5 hover:scale-105`}
+                  className={`px-4 py-2 rounded-lg bg-surface-2 border transition-all ${activeUpstreamIds.length > 0 ? "border-warning-border shadow-[0_0_24px_var(--warning-border)]" : "border-line shadow-popover" } flex items-center space-x-2.5 hover:scale-105`}
                 >
-<div className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 overflow-hidden bg-zinc-800/90 border border-zinc-700/70 shadow-xs">
+<div className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 overflow-hidden bg-surface-3 border border-line shadow-xs">
 <img
 src="/android-chrome-192x192.png"
 alt="Neko-Router"
@@ -811,12 +787,11 @@ className="w-full h-full object-contain"
 />
 </div>
                   <div className="flex items-center space-x-1.5">
-                    <span className="font-semibold text-xs text-white tracking-wide">
+                    <span className="font-semibold text-xs text-fg tracking-wide">
                       NekoRouter
                     </span>
                     <span
-                      className={`w-2 h-2 rounded-full inline-block transition-colors ${activeUpstreamIds.length > 0 ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"
-                        }`}
+                      className={`w-2 h-2 rounded-full inline-block transition-colors ${activeUpstreamIds.length > 0 ? "bg-success-solid animate-pulse" : "bg-surface-4" }`}
                     />
                   </div>
                 </div>
@@ -828,7 +803,7 @@ className="w-full h-full object-contain"
                   className="absolute z-10 -translate-x-1/2 text-center pointer-events-none"
                   style={{ left: "0px", top: "45px" }}
                 >
-                  <span className="text-[11px] text-zinc-500 font-mono whitespace-nowrap">
+                  <span className="text-[11px] text-fg-muted font-mono whitespace-nowrap">
                     No upstream providers connected yet
                   </span>
                 </div>
@@ -847,20 +822,16 @@ className="w-full h-full object-contain"
                     }}
                   >
                     <div
-                      className={`px-3 py-1.5 rounded-lg bg-[#14151c] transition-all flex items-center space-x-2.5 ${isNodeActive
-                          ? "border border-orange-500/80 shadow-[0_0_18px_rgba(249,115,22,0.4)] ring-1 ring-orange-500/30"
-                          : "border border-zinc-800 hover:border-zinc-700 shadow-[0_4px_12px_rgba(0,0,0,0.6)]"
-                        }`}
+                      className={`px-3 py-1.5 rounded-lg bg-surface-3 transition-all flex items-center space-x-2.5 ${isNodeActive ? "border border-warning-border shadow-[0_0_18px_var(--warning-border)] ring-1 ring-ring" : "border border-line hover:border-line shadow-popover" }`}
                     >
-                      <div className="w-5 h-5 rounded flex items-center justify-center shrink-0 overflow-hidden bg-zinc-800/90 border border-zinc-700/70 shadow-xs">
+                      <div className="w-5 h-5 rounded flex items-center justify-center shrink-0 overflow-hidden bg-surface-3 border border-line shadow-xs">
                         {renderNodeIcon(node)}
                       </div>
-                      <span className="text-xs font-medium text-zinc-200 whitespace-nowrap">
+                      <span className="text-xs font-medium text-fg whitespace-nowrap">
                         {node.name}
                       </span>
                       <span
-                        className={`w-1.5 h-1.5 rounded-full inline-block transition-colors ${isNodeActive ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"
-                          }`}
+                        className={`w-1.5 h-1.5 rounded-full inline-block transition-colors ${isNodeActive ? "bg-success-solid animate-pulse" : "bg-surface-4" }`}
                       />
                     </div>
                   </div>
@@ -871,18 +842,18 @@ className="w-full h-full object-contain"
 
 
           {/* Right: RECENT REQUESTS Panel (Exact 9Router Style) */}
-          <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-zinc-800/80 bg-[#0f1015] p-4 flex flex-col">
+          <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-line bg-canvas p-4 flex flex-col">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
+              <span className="text-[11px] font-bold tracking-wider text-fg-subtle uppercase">
                 Recent Requests
               </span>
-              <span className="text-[10px] text-zinc-500 font-mono">
+              <span className="text-[10px] text-fg-muted font-mono">
                 {recentLogs.length} logged
               </span>
             </div>
 
             {/* Table Header: Model | In / Out | When */}
-            <div className="grid grid-cols-12 text-[11px] text-zinc-500 font-medium px-2 py-1.5 border-b border-zinc-800/80">
+            <div className="grid grid-cols-12 text-[11px] text-fg-muted font-medium px-2 py-1.5 border-b border-line">
               <span className="col-span-5">Model</span>
               <span className="col-span-4 text-right">
                 {graphMetricView === "cost" ? "Est. Cost" : "In / Out"}
@@ -893,10 +864,10 @@ className="w-full h-full object-contain"
             {/* Request Rows */}
             <div className="flex-1 overflow-y-auto space-y-1 mt-1 pr-1 max-h-[360px]">
               {recentLogs.length === 0 ? (
-                <div className="py-12 text-center text-xs text-zinc-500">
-                  <Clock className="w-5 h-5 text-zinc-600 mx-auto mb-2" />
+                <div className="py-12 text-center text-xs text-fg-muted">
+                  <Clock className="w-5 h-5 text-fg-muted mx-auto mb-2" />
                   <span>No recent requests logged yet</span>
-                  <p className="mt-1 text-[11px] text-zinc-600">
+                  <p className="mt-1 text-[11px] text-fg-muted">
                     Requests sent through your client key will appear here live.
                   </p>
                 </div>
@@ -913,15 +884,14 @@ className="w-full h-full object-contain"
                   return (
                     <div
                       key={log.id}
-                      className="grid grid-cols-12 items-center px-2 py-2 rounded text-xs hover:bg-zinc-800/40 transition-colors"
+                      className="grid grid-cols-12 items-center px-2 py-2 rounded text-xs hover:bg-surface-3 transition-colors"
                     >
                       {/* Model with status dot */}
                       <div className="col-span-5 flex items-center space-x-1.5 truncate">
                         <span
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOk ? "bg-emerald-400" : "bg-rose-500"
-                            }`}
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOk ? "bg-success-solid" : "bg-danger-solid" }`}
                         />
-                        <span className="font-mono text-[11px] text-zinc-300 truncate" title={log.model}>
+                        <span className="font-mono text-[11px] text-fg-muted truncate" title={log.model}>
                           {log.model}
                         </span>
                       </div>
@@ -929,25 +899,25 @@ className="w-full h-full object-contain"
                       {/* Tokens or Cost */}
                       <div className="col-span-4 text-right font-mono text-[11px]">
                         {graphMetricView === "cost" ? (
-                          <span className="text-emerald-400 font-semibold">
+                          <span className="text-success-fg font-semibold">
                             {formatCost(logCost)}
                           </span>
                         ) : (
                           <>
-                            <span className="text-zinc-300">
+                            <span className="text-fg-muted">
                               {log.promptTokens.toLocaleString()}
                             </span>
-                            <span className="text-emerald-500 mx-0.5">↑</span>
-                            <span className="text-zinc-400">
+                            <span className="text-success-fg mx-0.5">↑</span>
+                            <span className="text-fg-subtle">
                               {log.completionTokens.toLocaleString()}
                             </span>
-                            <span className="text-blue-400 ml-0.5">↓</span>
+                            <span className="text-info-fg ml-0.5">↓</span>
                           </>
                         )}
                       </div>
 
                       {/* When */}
-                      <div className="col-span-3 text-right text-[11px] text-zinc-500 truncate">
+                      <div className="col-span-3 text-right text-[11px] text-fg-muted truncate">
                         {formatTimeAgo(log.createdAt)}
                       </div>
                     </div>
@@ -959,32 +929,26 @@ className="w-full h-full object-contain"
         </div>
 
         {/* Bottom Bar: Metric Filter Toggles (Tokens / Cost) */}
-        <div className="p-3 px-4 border-t border-zinc-800/80 bg-[#111217] flex items-center justify-between">
-          <div className="flex items-center space-x-1 p-0.5 rounded-md bg-[#1a1b22] border border-zinc-800 text-xs">
+        <div className="p-3 px-4 border-t border-line bg-subtle flex items-center justify-between">
+          <div className="flex items-center space-x-1 p-0.5 rounded-md bg-surface-3 border border-line text-xs">
             <button
               onClick={() => setGraphMetricView("tokens")}
-              className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "tokens"
-                  ? "bg-orange-500 text-white font-semibold shadow-xs"
-                  : "text-zinc-400 hover:text-zinc-200"
-                }`}
+              className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "tokens" ? "bg-warning-solid text-fg-inverse font-semibold shadow-xs" : "text-fg-subtle hover:text-fg" }`}
             >
               Tokens
             </button>
             <button
               onClick={() => setGraphMetricView("cost")}
-              className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "cost"
-                  ? "bg-orange-500 text-white font-semibold shadow-xs"
-                  : "text-zinc-400 hover:text-zinc-200"
-                }`}
+              className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "cost" ? "bg-warning-solid text-fg-inverse font-semibold shadow-xs" : "text-fg-subtle hover:text-fg" }`}
             >
               Cost
             </button>
           </div>
 
-          <div className="text-[11px] text-zinc-500 hidden sm:block">
+          <div className="text-[11px] text-fg-muted hidden sm:block">
             Real-time topology passthrough with zero buffering
           </div>
-          <div className="text-[10px] text-zinc-500 sm:hidden">
+          <div className="text-[10px] text-fg-muted sm:hidden">
             Drag to pan canvas • Pinch to zoom
           </div>
         </div>
@@ -993,8 +957,8 @@ className="w-full h-full object-contain"
       {/* 4. Model Breakdown Section */}
       {stats && stats.modelStats && stats.modelStats.length > 0 && (
         <div className="skeuo-card p-5">
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-3 flex items-center space-x-2">
-            <Layers className="w-4 h-4 text-zinc-500" />
+          <h3 className="text-sm font-semibold text-fg mb-3 flex items-center space-x-2">
+            <Layers className="w-4 h-4 text-fg-muted" />
             <span>Active Model Distribution ({timeFilter === "All" ? "All Time" : timeFilter})</span>
           </h3>
 
@@ -1002,17 +966,17 @@ className="w-full h-full object-contain"
             {stats.modelStats.map((m, idx) => (
               <div key={idx} className="skeuo-card-subtle p-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                  <span className="font-mono text-xs font-semibold text-fg truncate">
                     {m.model}
                   </span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded uppercase font-semibold bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded uppercase font-semibold bg-surface-3 text-fg-muted border border-line">
                     {m.provider}
                   </span>
                 </div>
-                <div className="flex items-center justify-between mt-2.5 text-xs text-zinc-500 dark:text-zinc-400">
+                <div className="flex items-center justify-between mt-2.5 text-xs text-fg-subtle">
                   <span>{m.requests} requests</span>
                   <div className="text-right font-mono">
-                    <span className="font-medium text-zinc-900 dark:text-zinc-200">
+                    <span className="font-medium text-fg">
                       {m.tokens.toLocaleString()} tok
                     </span>
                     {(() => {
@@ -1020,7 +984,7 @@ className="w-full h-full object-contain"
                         ? m.estimatedCost
                         : calculateTokenCost(m.model, m.promptTokens ?? Math.round((m.tokens || 0) * 0.7), m.completionTokens ?? Math.round((m.tokens || 0) * 0.3), m.cachedTokens || 0);
                       return cost > 0 ? (
-                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 ml-1.5 font-semibold">
+                        <span className="text-[11px] text-success-fg ml-1.5 font-semibold">
                           ({formatCost(cost)})
                         </span>
                       ) : null;

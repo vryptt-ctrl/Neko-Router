@@ -1,7 +1,5 @@
 import React from "react";
 import {
-LogOut,
-  BookOpen,
   KeyRound,
   Layers,
   Boxes,
@@ -9,69 +7,80 @@ LogOut,
   Database,
   BarChart3,
   X,
+  Users,
+  FlaskConical,
 } from "lucide-react";
 import { TAB_ROUTES } from "../App";
+import type { AuthUser } from "../lib/api";
 
 interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
-  onLogout: () => void;
   isOpen: boolean;
   onClose: () => void;
+  currentUser?: AuthUser | null;
+  collapsed: boolean;
+}
+
+interface NavItem {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+interface NavSection {
+  group: string;
+  items: NavItem[];
+}
+
+function userInitials(username: string): string {
+  const clean = (username || "?").replace(/[^a-zA-Z0-9]/g, "");
+  return (clean.slice(0, 2) || "?").toUpperCase();
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
-  onLogout,
   isOpen,
   onClose,
+  currentUser,
+  collapsed,
 }) => {
-  const navigation = [
+  const navigation: NavSection[] = [
     {
-      group: "GATEWAY ROUTING",
+      group: "Workspace",
       items: [
-        {
-          id: "dashboard",
-          label: "Overview & Metrics",
-          icon: BarChart3,
-          description: "Traffic, tokens & latency",
-        },
-        {
-          id: "client-keys",
-          label: "Endpoint & Keys",
-          icon: KeyRound,
-          description: "API keys & AI secret keys",
-        },
-        {
-          id: "upstream-keys",
-          label: "Upstream Providers",
-          icon: Layers,
-          description: "OpenAI & Anthropic keys",
-        },
-        {
-          id: "model-list",
-          label: "Model Catalog",
-          icon: Boxes,
-          description: "Model IDs & live stats",
-        },
+        { id: "dashboard", label: "Overview & Metrics", icon: BarChart3 },
+        { id: "playground", label: "Playground", icon: FlaskConical },
       ],
     },
     {
-      group: "MONITORING & STORAGE",
+      group: "Gateway",
       items: [
-        {
-          id: "telemetry",
-          label: "Live Telemetry Logs",
-          icon: Activity,
-          description: "Real-time token requests",
-        },
-        {
-          id: "database",
-          label: "Database & Settings",
-          icon: Database,
-          description: "SQLite WAL backup & PIN",
-        },
+        { id: "client-keys", label: "Endpoint & Keys", icon: KeyRound },
+        { id: "upstream-keys", label: "Upstream Providers", icon: Layers },
+        { id: "model-list", label: "Model Catalog", icon: Boxes },
+      ],
+    },
+    {
+      group: "Monitoring",
+      items: [
+        { id: "telemetry", label: "Live Telemetry", icon: Activity },
+      ],
+    },
+    {
+      group: "Settings",
+      items: [
+        { id: "database", label: "Database & Settings", icon: Database },
+        ...(currentUser?.role === "owner"
+          ? [
+              {
+                id: "access",
+                label: "Users & Invites",
+                icon: Users,
+              },
+            ]
+          : []),
       ],
     },
   ];
@@ -82,35 +91,60 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isOpen && (
         <div
           onClick={onClose}
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden transition-opacity"
+          className="fixed inset-0 z-40 bg-scrim backdrop-blur-xs lg:hidden transition-opacity"
         />
       )}
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-68 bg-[#f8f9fa] dark:bg-[#111216] border-r border-zinc-200 dark:border-zinc-800 flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 ${isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"
-          }`}
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-subtle border-r border-line-subtle flex flex-col transition-[transform,width] duration-200 ease-in-out lg:translate-x-0 ${
+          isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"
+        } ${collapsed ? "lg:w-[72px]" : "lg:w-64"}`}
       >
         {/* Brand Header */}
-        <div className="h-16 px-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center shrink-0">
+        <div
+          className={`h-14 px-3 border-b border-line-subtle flex items-center shrink-0 ${
+            collapsed ? "lg:justify-center" : ""
+          }`}
+        >
           <div className="flex items-center justify-between w-full">
-            <div className="flex items-center space-x-3">
-<img
-src="/android-chrome-192x192.png"
-alt="Neko-Router"
-className="w-9 h-9 rounded-md border border-zinc-700/80 shadow-[0_2px_4px_rgba(0,0,0,0.5)]"
-/>
-              <div>
-                <span className="font-bold text-sm tracking-tight text-zinc-900 dark:text-zinc-100">
-                  Neko<span className="text-zinc-400 dark:text-zinc-500 font-normal">Router</span>
-                </span>
-              </div>
+            <div
+              className={`flex items-center gap-2.5 min-w-0 ${
+                collapsed ? "lg:mx-auto" : ""
+              }`}
+            >
+              <img
+                src="/android-chrome-192x192.png"
+                alt="Neko-Router"
+                className="w-8 h-8 rounded-md border border-line shadow-popover shrink-0"
+              />
+              {!collapsed && (
+                <div className="min-w-0">
+                  <div className="font-bold text-sm tracking-tight text-fg truncate">
+                    Neko<span className="text-fg-muted font-normal">Router</span>
+                  </div>
+                  <div className="text-[10px] text-fg-subtle truncate">
+                    Gateway
+                  </div>
+                </div>
+              )}
+              {collapsed && (
+                <div className="min-w-0 lg:hidden">
+                  <div className="font-bold text-sm tracking-tight text-fg truncate">
+                    Neko<span className="text-fg-muted font-normal">Router</span>
+                  </div>
+                  <div className="text-[10px] text-fg-subtle truncate">
+                    Gateway
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Mobile close button */}
             <button
               onClick={onClose}
-              className="lg:hidden p-1.5 rounded-md text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="lg:hidden p-1.5 rounded-md text-fg-subtle hover:text-fg hover:bg-surface-3"
+              aria-label="Close sidebar"
             >
               <X className="w-5 h-5" />
             </button>
@@ -118,13 +152,21 @@ className="w-9 h-9 rounded-md border border-zinc-700/80 shadow-[0_2px_4px_rgba(0
         </div>
 
         {/* Navigation List */}
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-          {navigation.map((section) => (
+        <div className="flex-1 overflow-y-auto px-2 py-3 space-y-3">
+          {navigation.map((section, sectionIndex) => (
             <div key={section.group} className="space-y-1">
-              <div className="px-3 text-[10px] font-bold tracking-wider text-zinc-400 dark:text-zinc-500 uppercase">
+              <div
+                className={`px-2.5 text-[10px] font-bold tracking-wider text-fg-subtle uppercase ${
+                  collapsed ? "lg:hidden" : ""
+                }`}
+              >
                 {section.group}
               </div>
-              <div className="space-y-1 pt-1">
+              {collapsed && sectionIndex > 0 && (
+                <div className="hidden lg:block h-px bg-line-subtle mx-2 my-2" />
+              )}
+
+              <div className="space-y-0.5">
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeTab === item.id;
@@ -133,59 +175,64 @@ className="w-9 h-9 rounded-md border border-zinc-700/80 shadow-[0_2px_4px_rgba(0
                     <a
                       key={item.id}
                       href={href}
+                      title={collapsed ? item.label : undefined}
                       onClick={(e) => {
                         e.preventDefault();
                         setActiveTab(item.id);
                         onClose();
                       }}
-                      className={`w-full flex items-center space-x-3 px-3 py-2 rounded-md text-left transition-all duration-120 group cursor-pointer ${isActive
-                          ? "bg-gradient-to-b from-zinc-800 to-zinc-900 text-zinc-100 font-medium border border-zinc-700/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(0,0,0,0.4)]"
-                          : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/40"
-                        }`}
+                      className={`relative flex items-center gap-3 rounded-md px-2.5 py-2 text-xs transition-colors group cursor-pointer ${
+                        collapsed ? "lg:justify-center lg:px-0" : ""
+                      } ${
+                        isActive
+                          ? "bg-brand-subtle text-brand-300 font-medium"
+                          : "text-fg-muted hover:bg-surface-3 hover:text-fg"
+                      }`}
                     >
+                      {isActive && (
+                        <span className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-0.5 rounded-full bg-brand-400" />
+                      )}
                       <Icon
-                        className={`w-4 h-4 shrink-0 transition-colors ${isActive
-                            ? "text-zinc-100"
-                            : "text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-300"
-                          }`}
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive
+                            ? "text-brand-300"
+                            : "text-fg-subtle group-hover:text-fg-muted"
+                        }`}
                       />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs truncate">{item.label}</div>
-                      </div>
+                      <span className={`truncate ${collapsed ? "lg:hidden" : ""}`}>
+                        {item.label}
+                      </span>
                     </a>
                   );
                 })}
               </div>
             </div>
           ))}
+        </div>
 
-          {/* Quick Docs Link */}
-          <div className="pt-2">
-            <div className="px-3 text-[10px] font-bold tracking-wider text-zinc-400 dark:text-zinc-500 uppercase mb-2">
-              DOCUMENTATION
-            </div>
-            <a
-              href="/swagger"
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center space-x-3 px-3 py-2 rounded-md text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/40 text-xs transition-colors"
+        {/* User identity */}
+        {currentUser && (
+          <div className="border-t border-line-subtle p-2 shrink-0">
+            <div
+              className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 ${
+                collapsed ? "lg:justify-center lg:px-0" : ""
+              }`}
+              title={collapsed ? `${currentUser.username} (${currentUser.role})` : undefined}
             >
-              <BookOpen className="w-4 h-4 text-zinc-400" />
-              <span>Swagger API Docs</span>
-            </a>
+              <div className="w-7 h-7 rounded-full bg-brand-subtle text-brand-300 grid place-items-center text-[10px] font-bold border border-brand-500/30 shrink-0">
+                {userInitials(currentUser.username)}
+              </div>
+              <div className={`min-w-0 flex-1 ${collapsed ? "lg:hidden" : ""}`}>
+                <div className="text-xs font-medium text-fg truncate">
+                  {currentUser.username}
+                </div>
+                <div className="text-[10px] text-fg-subtle capitalize">
+                  {currentUser.role}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-
-        {/* Footer Controls (Logout only) */}
-        <div className="h-12 px-4 border-t border-zinc-200/80 dark:border-zinc-800/80 flex items-center shrink-0">
-          <button
-            onClick={onLogout}
-            className="w-full flex items-center space-x-2.5 px-3 py-1.5 rounded-md text-xs font-medium text-zinc-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors border border-transparent hover:border-red-500/20"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Logout</span>
-          </button>
-        </div>
+        )}
       </aside>
     </>
   );

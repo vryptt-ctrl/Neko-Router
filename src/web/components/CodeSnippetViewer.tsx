@@ -23,7 +23,7 @@ export const CodeSnippetViewer: React.FC<CodeSnippetViewerProps> = ({ code, lang
     while ((match = regex.exec(line)) !== null) {
       if (match.index > lastIndex) {
         parts.push(
-          <span key={`text-${lastIndex}`} className="text-zinc-300">
+          <span key={`text-${lastIndex}`} className="text-fg-muted">
             {line.substring(lastIndex, match.index)}
           </span>
         );
@@ -34,35 +34,35 @@ export const CodeSnippetViewer: React.FC<CodeSnippetViewerProps> = ({ code, lang
 
       if (isCurl) {
         if (match[1]) {
-          parts.push(<span key={key} className="text-zinc-500 italic">{token}</span>);
+          parts.push(<span key={key} className="text-fg-muted italic">{token}</span>);
         } else if (match[2]) {
-          parts.push(<span key={key} className="text-emerald-400 font-medium">{token}</span>);
+          parts.push(<span key={key} className="text-success-fg font-medium">{token}</span>);
         } else if (match[3]) {
-          parts.push(<span key={key} className="text-cyan-400 font-bold">{token}</span>);
+          parts.push(<span key={key} className="text-info-fg font-bold">{token}</span>);
         } else if (match[4]) {
-          parts.push(<span key={key} className="text-amber-400 font-medium">{token}</span>);
+          parts.push(<span key={key} className="text-warning-fg font-medium">{token}</span>);
         } else if (match[5]) {
-          parts.push(<span key={key} className="text-sky-300 underline underline-offset-2">{token}</span>);
+          parts.push(<span key={key} className="text-info-fg underline underline-offset-2">{token}</span>);
         } else {
-          parts.push(<span key={key} className="text-zinc-200">{token}</span>);
+          parts.push(<span key={key} className="text-fg">{token}</span>);
         }
       } else {
         if (match[1]) {
-          parts.push(<span key={key} className="text-zinc-500 italic">{token}</span>);
+          parts.push(<span key={key} className="text-fg-muted italic">{token}</span>);
         } else if (match[2]) {
-          parts.push(<span key={key} className="text-emerald-400">{token}</span>);
+          parts.push(<span key={key} className="text-success-fg">{token}</span>);
         } else if (match[3]) {
-          parts.push(<span key={key} className="text-pink-400 font-semibold">{token}</span>);
+          parts.push(<span key={key} className="text-brand-300 font-semibold">{token}</span>);
         } else if (match[4]) {
-          parts.push(<span key={key} className="text-amber-300">{token}</span>);
+          parts.push(<span key={key} className="text-warning-fg">{token}</span>);
         } else if (match[5]) {
-          parts.push(<span key={key} className="text-sky-300 font-medium">{token}</span>);
+          parts.push(<span key={key} className="text-info-fg font-medium">{token}</span>);
         } else if (match[6]) {
-          parts.push(<span key={key} className="text-yellow-300 font-semibold">{token}</span>);
+          parts.push(<span key={key} className="text-warning-fg font-semibold">{token}</span>);
         } else if (match[7]) {
-          parts.push(<span key={key} className="text-blue-400">{token}</span>);
+          parts.push(<span key={key} className="text-info-fg">{token}</span>);
         } else {
-          parts.push(<span key={key} className="text-zinc-200">{token}</span>);
+          parts.push(<span key={key} className="text-fg">{token}</span>);
         }
       }
 
@@ -71,7 +71,7 @@ export const CodeSnippetViewer: React.FC<CodeSnippetViewerProps> = ({ code, lang
 
     if (lastIndex < line.length) {
       parts.push(
-        <span key={`text-tail-${lastIndex}`} className="text-zinc-200">
+        <span key={`text-tail-${lastIndex}`} className="text-fg">
           {line.substring(lastIndex)}
         </span>
       );
@@ -83,11 +83,11 @@ export const CodeSnippetViewer: React.FC<CodeSnippetViewerProps> = ({ code, lang
   const lines = code.split("\n");
 
   return (
-    <pre className="text-xs font-mono overflow-x-auto leading-relaxed text-zinc-100 selection:bg-zinc-700">
+    <pre className="text-xs font-mono overflow-x-auto leading-relaxed text-fg selection:bg-surface-4">
       <code>
         {lines.map((line, idx) => (
           <div key={idx} className="table-row">
-            <span className="table-cell pr-4 select-none text-zinc-500 text-right text-[11px] w-7 font-mono">
+            <span className="table-cell pr-4 select-none text-fg-muted text-right text-[11px] w-7 font-mono">
               {idx + 1}
             </span>
             <span className="table-cell whitespace-pre">

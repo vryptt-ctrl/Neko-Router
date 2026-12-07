@@ -37,6 +37,7 @@ import {
   type UpstreamModelItem,
   type UpstreamKeyEntryItem,
 } from "../lib/api";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 
 export const OpenAIIcon: React.FC<{ className?: string }> = ({ className = "w-4 h-4" }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -124,7 +125,7 @@ const PRESET_PROVIDERS: ProviderPreset[] = [
     name: "Antigravity",
     provider: "openai",
     baseUrl: "https://daily-cloudcode-pa.googleapis.com",
-    iconBg: "bg-zinc-900 border border-zinc-700 text-white",
+    iconBg: "bg-surface-2 border border-line text-fg",
     category: "oauth",
     authType: "oauth",
     badge: "Google OAuth",
@@ -137,7 +138,7 @@ const PRESET_PROVIDERS: ProviderPreset[] = [
     name: "GitHub Copilot",
     provider: "openai",
     baseUrl: "https://api.githubcopilot.com",
-    iconBg: "bg-zinc-900 border border-zinc-700 text-white",
+    iconBg: "bg-surface-2 border border-line text-fg",
     category: "oauth",
     authType: "oauth",
     badge: "OAuth Device Flow",
@@ -150,7 +151,7 @@ const PRESET_PROVIDERS: ProviderPreset[] = [
     name: "OpenAI Codex",
     provider: "openai",
     baseUrl: "https://chatgpt.com/backend-api/codex/responses",
-    iconBg: "bg-emerald-600 border border-emerald-500 text-white",
+    iconBg: "bg-success-solid border border-success-border text-fg-inverse",
     category: "oauth",
     authType: "oauth",
     badge: "ChatGPT OAuth",
@@ -163,7 +164,7 @@ const PRESET_PROVIDERS: ProviderPreset[] = [
     name: "BandelBanget",
     provider: "openai",
     baseUrl: "https://bandelbanget.xyz/v1",
-    iconBg: "bg-purple-950 border border-purple-800 text-white",
+    iconBg: "bg-brand-subtle border border-brand-500 text-fg",
     category: "api_provider",
     authType: "api_key",
     badge: "Follow Upstream",
@@ -175,7 +176,7 @@ const PRESET_PROVIDERS: ProviderPreset[] = [
     name: "BandelBanget",
     provider: "openai",
     baseUrl: "https://bandelbanget.xyz/v1",
-    iconBg: "bg-purple-950 border border-purple-800 text-white",
+    iconBg: "bg-brand-subtle border border-brand-500 text-fg",
     category: "api_provider",
     authType: "api_key",
     badge: "Input Key",
@@ -322,8 +323,8 @@ export const UpstreamKeysTab: React.FC = () => {
     });
   };
 
-  const loadUpstreams = async () => {
-    setLoading(true);
+  const loadUpstreams = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [upstreamsRes, clientKeysRes] = await Promise.all([
         apiRequest<{ upstreams: UpstreamKeyItem[] }>("/api/upstreams"),
@@ -358,9 +359,19 @@ export const UpstreamKeysTab: React.FC = () => {
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  const anyModalOpen =
+    isModalOpen ||
+    Boolean(activePreset) ||
+    Boolean(activeModelsUpstream) ||
+    Boolean(activeConnectionsUpstream) ||
+    passThroughModalOpen ||
+    Boolean(editingKeyId);
+
+  useAutoRefresh(() => loadUpstreams(true), 30000, !anyModalOpen);
 
   useEffect(() => {
     loadUpstreams();
@@ -2107,7 +2118,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
   if (loading && upstreams.length === 0) {
     return (
-      <div className="flex items-center justify-center py-24 text-zinc-500 dark:text-zinc-400">
+      <div className="flex items-center justify-center py-24 text-fg-subtle">
         <Loader2 className="w-8 h-8 animate-spin" />
       </div>
     );
@@ -2119,12 +2130,12 @@ export const UpstreamKeysTab: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2">
-            <Layers className="w-5 h-5 text-indigo-500" />
-            <h2 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+            <Layers className="w-5 h-5 text-brand-400" />
+            <h2 className="text-xl font-bold tracking-tight text-fg">
               Providers
             </h2>
           </div>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+          <p className="text-xs text-fg-subtle mt-0.5">
             Manage your AI provider connections, multi-key pools, custom OpenAI/Anthropic proxies, and round-robin routing.
           </p>
         </div>
@@ -2133,34 +2144,28 @@ export const UpstreamKeysTab: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           {/* Search Input */}
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-2.5" />
+            <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-2.5" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search providers..."
-              className="pl-8 pr-3 py-1.5 rounded-md skeuo-inset text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-zinc-600 w-40 sm:w-48"
+              className="pl-8 pr-3 py-1.5 rounded-md skeuo-inset text-xs text-fg focus:outline-none focus:ring-1 focus:ring-ring w-40 sm:w-48"
             />
           </div>
 
           {/* View Toggle */}
-          <div className="flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 p-0.5 bg-zinc-100 dark:bg-zinc-900">
+          <div className="flex items-center rounded-md border border-line p-0.5 bg-surface-2">
             <button
               onClick={() => setViewMode("grid")}
-              className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "grid"
-                ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs"
-                : "text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                }`}
+              className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "grid" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg" }`}
               title="Card Grid View (9Router style)"
             >
               <LayoutGrid className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => setViewMode("table")}
-              className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "table"
-                ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs"
-                : "text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                }`}
+              className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "table" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg" }`}
               title="Table View"
             >
               <Table className="w-3.5 h-3.5" />
@@ -2168,17 +2173,8 @@ export const UpstreamKeysTab: React.FC = () => {
           </div>
 
           <button
-            onClick={loadUpstreams}
-            disabled={loading}
-            className="skeuo-btn p-2 rounded-md cursor-pointer"
-            title="Refresh providers"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          </button>
-
-          <button
             onClick={() => openCreateModal("anthropic")}
-            className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-semibold text-amber-600 dark:text-amber-400 hover:border-amber-500/40 inline-flex items-center space-x-1.5 cursor-pointer"
+            className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-semibold text-warning-fg hover:border-warning-border inline-flex items-center space-x-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Anthropic Compatible</span>
@@ -2200,9 +2196,9 @@ export const UpstreamKeysTab: React.FC = () => {
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center space-x-2">
+                <h3 className="text-sm font-bold text-fg flex items-center space-x-2">
                   <span>Custom Providers (OpenAI/Anthropic Compatible)</span>
-                  <span className="text-xs font-normal text-zinc-400">
+                  <span className="text-xs font-normal text-fg-subtle">
                     ({filteredCustomUpstreams.length})
                   </span>
                 </h3>
@@ -2210,12 +2206,12 @@ export const UpstreamKeysTab: React.FC = () => {
             </div>
 
             {filteredCustomUpstreams.length === 0 ? (
-              <div className="p-8 text-center rounded-xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/20">
-                <Layers className="w-8 h-8 mx-auto mb-2 text-zinc-400 opacity-40" />
-                <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+              <div className="p-8 text-center rounded-xl border border-dashed border-line bg-surface-2">
+                <Layers className="w-8 h-8 mx-auto mb-2 text-fg-subtle opacity-40" />
+                <p className="text-xs font-semibold text-fg-muted">
                   No custom providers configured
                 </p>
-                <p className="text-[11px] text-zinc-400 mt-1 max-w-md mx-auto">
+                <p className="text-[11px] text-fg-subtle mt-1 max-w-md mx-auto">
                   Click <strong>"+ Add OpenAI Compatible"</strong> or <strong>"+ Add Anthropic Compatible"</strong> to connect your custom proxy, Ryzumi AI, BandelBanget, or local endpoints.
                 </p>
               </div>
@@ -2231,7 +2227,7 @@ export const UpstreamKeysTab: React.FC = () => {
                   return (
                     <div
                       key={item.id}
-                      className="p-4 rounded-xl skeuo-card hover:border-zinc-300 dark:hover:border-zinc-700 transition-all flex flex-col justify-between group"
+                      className="p-4 rounded-xl skeuo-card hover:border-line transition-all flex flex-col justify-between group"
                     >
                       {/* Top: Avatar/Icon, Name, Status, Badges */}
                       <div>
@@ -2239,14 +2235,14 @@ export const UpstreamKeysTab: React.FC = () => {
                           <div className="flex items-center space-x-3 min-w-0">
                             <div
                               onClick={() => openConnectionsModal(item)}
-                              className="w-10 h-10 rounded-lg bg-gradient-to-b from-zinc-800 to-zinc-950 border border-zinc-700/80 flex items-center justify-center shrink-0 cursor-pointer shadow-sm group-hover:scale-105 transition-transform"
+                              className="w-10 h-10 rounded-lg bg-gradient-to-b from-surface-2 to-surface-2 border border-line flex items-center justify-center shrink-0 cursor-pointer shadow-sm group-hover:scale-105 transition-transform"
                             >
-                              <Bot className="w-5 h-5 text-indigo-400" />
+                              <Bot className="w-5 h-5 text-brand-300" />
                             </div>
                             <div className="min-w-0">
                               <h4
                                 onClick={() => openConnectionsModal(item)}
-                                className="font-bold text-sm text-zinc-900 dark:text-zinc-100 truncate cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400"
+                                className="font-bold text-sm text-fg truncate cursor-pointer hover:text-brand-300"
                               >
                                 {item.name}
                               </h4>
@@ -2254,14 +2250,14 @@ export const UpstreamKeysTab: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => openConnectionsModal(item)}
-                                  className="inline-flex items-center space-x-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                                  className="inline-flex items-center space-x-1 text-[10px] font-semibold text-success-fg hover:underline cursor-pointer"
                                   title="Manage or delete individual keys in pool"
                                 >
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  <span className="w-1.5 h-1.5 rounded-full bg-success-solid animate-pulse" />
                                   <span>{activeKeys}/{totalKeys} Keys</span>
                                 </button>
-                                <span className="text-zinc-300 dark:text-zinc-700">·</span>
-                                <span className="text-[10px] uppercase font-bold text-zinc-400">
+                                <span className="text-fg">·</span>
+                                <span className="text-[10px] uppercase font-bold text-fg-subtle">
                                   {item.provider}
                                 </span>
                               </div>
@@ -2272,21 +2268,21 @@ export const UpstreamKeysTab: React.FC = () => {
                           <div className="flex items-center space-x-1 shrink-0">
                             <button
                               onClick={() => openConnectionsModal(item)}
-                              className="p-1.5 rounded-md skeuo-btn text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
+                              className="p-1.5 rounded-md skeuo-btn text-brand-300 hover:bg-brand-subtle cursor-pointer"
                               title="Manage & Delete Keys"
                             >
                               <KeyRound className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => openEditModal(item)}
-                              className="p-1.5 rounded-md skeuo-btn text-zinc-600 dark:text-zinc-300 hover:text-indigo-600 cursor-pointer"
+                              className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-brand-400 cursor-pointer"
                               title="Edit Provider Settings"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => handleDelete(item.id, item.name)}
-                              className="p-1.5 rounded-md text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                              className="p-1.5 rounded-md text-fg-subtle hover:text-danger-fg hover:bg-danger-bg cursor-pointer"
                               title="Delete Entire Provider (All Keys & Settings)"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -2295,7 +2291,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         </div>
 
                         {/* Base URL Subtitle */}
-                        <div className="mt-2.5 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 truncate bg-zinc-100/70 dark:bg-zinc-900/60 px-2 py-1 rounded">
+                        <div className="mt-2.5 text-[11px] font-mono text-fg-subtle truncate bg-surface-2 px-2 py-1 rounded">
                           {item.baseUrl || (item.provider === "openai" ? "https://api.openai.com/v1" : "https://api.anthropic.com")}
                         </div>
 
@@ -2311,32 +2307,32 @@ export const UpstreamKeysTab: React.FC = () => {
                                     [item.id]: !prev[item.id],
                                   }))
                                 }
-                                className="text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer font-medium flex items-center space-x-1"
+                                className="text-brand-300 hover:underline cursor-pointer font-medium flex items-center space-x-1"
                               >
                                 <span>{expandedCardKeyIds[item.id] ? "▾ Hide Key List" : `▸ Quick Keys (${item.keyEntries.length})`}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => openConnectionsModal(item)}
-                                className="text-zinc-400 hover:text-indigo-500 hover:underline cursor-pointer text-[10px]"
+                                className="text-fg-subtle hover:text-brand-400 hover:underline cursor-pointer text-[10px]"
                               >
                                 Batch Delete
                               </button>
                             </div>
 
                             {expandedCardKeyIds[item.id] && (
-                              <div className="mt-1.5 p-1.5 rounded-lg bg-zinc-100/70 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 space-y-1 max-h-32 overflow-y-auto">
+                              <div className="mt-1.5 p-1.5 rounded-lg bg-surface-2 border border-line space-y-1 max-h-32 overflow-y-auto">
                                 {item.keyEntries.map((ke, idx) => (
                                   <div
                                     key={ke.id || idx}
-                                    className="flex items-center justify-between px-1.5 py-1 rounded bg-white dark:bg-zinc-800/80 border border-zinc-200/50 dark:border-zinc-700/50 text-[11px]"
+                                    className="flex items-center justify-between px-1.5 py-1 rounded bg-surface-3 border border-line text-[11px]"
                                   >
                                     <div className="min-w-0 flex-1 flex items-center space-x-1.5 mr-2">
-                                      <span className={`w-1.5 h-1.5 rounded-full ${ke.isActive ? "bg-emerald-500" : "bg-zinc-400"}`} />
-                                      <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate">
+                                      <span className={`w-1.5 h-1.5 rounded-full ${ke.isActive ? "bg-success-solid" : "bg-surface-4"}`} />
+                                      <span className="font-semibold text-fg truncate">
                                         {ke.name || `Key #${idx + 1}`}
                                       </span>
-                                      <span className="font-mono text-[10px] text-zinc-400 truncate">
+                                      <span className="font-mono text-[10px] text-fg-subtle truncate">
                                         {ke.maskedKey || (ke.key ? `${ke.key.slice(0, 6)}...${ke.key.slice(-4)}` : "")}
                                       </span>
                                     </div>
@@ -2346,7 +2342,7 @@ export const UpstreamKeysTab: React.FC = () => {
                                         e.stopPropagation();
                                         handleDeleteKeyDirect(item.id, ke.id, ke.name);
                                       }}
-                                      className="p-1 rounded text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer shrink-0 transition-colors"
+                                      className="p-1 rounded text-fg-subtle hover:text-danger-fg hover:bg-danger-bg cursor-pointer shrink-0 transition-colors"
                                       title={`Delete "${ke.name || "this key"}"`}
                                     >
                                       <Trash2 className="w-3 h-3" />
@@ -2360,20 +2356,20 @@ export const UpstreamKeysTab: React.FC = () => {
                       </div>
 
                       {/* Bottom Footer Details */}
-                      <div className="mt-4 pt-2.5 border-t border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between text-xs">
+                      <div className="mt-4 pt-2.5 border-t border-line flex items-center justify-between text-xs">
                         {/* Models pill */}
                         <button
                           onClick={() => openModelsModal(item)}
                           className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer"
                         >
-                          <Cpu className="w-3 h-3 text-indigo-400" />
+                          <Cpu className="w-3 h-3 text-brand-300" />
                           <span>Models</span>
                           {modelsCount > 0 ? (
-                            <span className="font-bold text-emerald-500">
+                            <span className="font-bold text-success-fg">
                               {enabledCount}/{modelsCount}
                             </span>
                           ) : (
-                            <span className="text-zinc-400 italic">Off</span>
+                            <span className="text-fg-subtle italic">Off</span>
                           )}
                         </button>
 
@@ -2381,14 +2377,14 @@ export const UpstreamKeysTab: React.FC = () => {
                         <div className="flex items-center space-x-2">
                           {isRoundRobin ? (
                             <span
-                              className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-500/30 flex items-center space-x-1"
+                              className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-bold border border-brand-500 flex items-center space-x-1"
                               title="Round-robin rotation across active keys"
                             >
                               <RotateCw className="w-2.5 h-2.5 mr-0.5" />
                               <span>RR</span>
                             </span>
                           ) : (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-500/10 text-zinc-400 font-medium">
+                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-4 text-fg-subtle font-medium">
                               Primary
                             </span>
                           )}
@@ -2399,7 +2395,7 @@ export const UpstreamKeysTab: React.FC = () => {
                             disabled={testingId === item.id}
                             className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer"
                           >
-                            <Wifi className={`w-3 h-3 ${testingId === item.id ? "animate-pulse text-emerald-400" : ""}`} />
+                            <Wifi className={`w-3 h-3 ${testingId === item.id ? "animate-pulse text-success-fg" : ""}`} />
                             <span>{testingId === item.id ? "..." : "Test"}</span>
                           </button>
                         </div>
@@ -2415,14 +2411,14 @@ export const UpstreamKeysTab: React.FC = () => {
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center space-x-2">
-                  <Rocket className="w-4 h-4 text-indigo-500" />
+                <h3 className="text-sm font-bold text-fg flex items-center space-x-2">
+                  <Rocket className="w-4 h-4 text-brand-400" />
                   <span>OAuth Providers</span>
-                  <span className="text-xs font-normal text-zinc-400">
+                  <span className="text-xs font-normal text-fg-subtle">
                     ({PRESET_PROVIDERS.filter((p) => p.category === "oauth").length})
                   </span>
                 </h3>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                <p className="text-[11px] text-fg-subtle mt-0.5">
                   Connect accounts via official OAuth. Store multiple accounts with automatic round-robin request routing between active accounts.
                 </p>
               </div>
@@ -2447,7 +2443,7 @@ export const UpstreamKeysTab: React.FC = () => {
                           openCreateModal(preset);
                         }
                       }}
-                      className="p-4 rounded-xl skeuo-card hover:border-zinc-300 dark:hover:border-zinc-700 transition-all cursor-pointer flex flex-col justify-between group"
+                      className="p-4 rounded-xl skeuo-card hover:border-line transition-all cursor-pointer flex flex-col justify-between group"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
@@ -2467,45 +2463,45 @@ export const UpstreamKeysTab: React.FC = () => {
                                       if (fallback) (fallback as HTMLElement).style.display = "block";
                                     }}
                                   />
-                                  <Rocket className="antigravity-fallback hidden w-5 h-5 text-white" />
+                                  <Rocket className="antigravity-fallback hidden w-5 h-5 text-fg" />
                                 </>
                               ) : preset.id === "openai-codex" ? (
-                                <OpenAIIcon className="w-5 h-5 text-white" />
+                                <OpenAIIcon className="w-5 h-5 text-fg" />
                               ) : (
-                                <GithubIcon className="w-5 h-5 text-white" />
+                                <GithubIcon className="w-5 h-5 text-fg" />
                               )}
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center space-x-1.5">
-                                <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100 truncate">
+                                <h4 className="font-bold text-sm text-fg truncate">
                                   {preset.name}
                                 </h4>
-                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 font-semibold border border-zinc-500/20">
+                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-4 text-fg-muted font-semibold border border-line-strong">
                                   {preset.badge || "OAuth Flow"}
                                 </span>
                               </div>
                               <div className="flex items-center space-x-1.5 text-[11px] mt-0.5">
                                 {isConnected ? (
-                                  <span className="inline-flex items-center text-emerald-600 dark:text-emerald-400 font-semibold">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 animate-pulse" />
+                                  <span className="inline-flex items-center text-success-fg font-semibold">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1 animate-pulse" />
                                     <span>{activeKeysCount} of {totalKeysCount} Active Accounts</span>
                                   </span>
                                 ) : (
-                                  <span className="text-zinc-400">No accounts saved yet</span>
+                                  <span className="text-fg-subtle">No accounts saved yet</span>
                                 )}
                               </div>
                             </div>
                           </div>
                         </div>
 
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-3 leading-relaxed">
+                        <p className="text-xs text-fg-subtle mt-3 leading-relaxed">
                           {preset.description}
                         </p>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-zinc-200/60 dark:border-zinc-800/60 flex items-center justify-between text-xs">
+                      <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
                         <div className="flex items-center space-x-2">
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-500/10 text-zinc-500 dark:text-zinc-400 font-mono flex items-center space-x-1">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-4 text-fg-subtle font-mono flex items-center space-x-1">
                             <RotateCw className="w-2.5 h-2.5" />
                             <span>Round-Robin</span>
                           </span>
@@ -2516,22 +2512,22 @@ export const UpstreamKeysTab: React.FC = () => {
                                 e.stopPropagation();
                                 openModelsModal(connected);
                               }}
-                              className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer text-zinc-700 dark:text-zinc-300 hover:border-indigo-500/40"
+                              className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer text-fg-muted hover:border-brand-500"
                               title="Manage & toggle active models"
                             >
-                              <Cpu className="w-3 h-3 text-indigo-400" />
+                              <Cpu className="w-3 h-3 text-brand-300" />
                               <span>Models</span>
                               {connected.totalModelsCount && connected.totalModelsCount > 0 ? (
-                                <span className="font-bold text-emerald-500">
+                                <span className="font-bold text-success-fg">
                                   {connected.enabledModelsCount || 0}/{connected.totalModelsCount}
                                 </span>
                               ) : (
-                                <span className="text-zinc-400 italic">None</span>
+                                <span className="text-fg-subtle italic">None</span>
                               )}
                             </button>
                           )}
                         </div>
-                        <span className="text-zinc-900 dark:text-zinc-100 font-semibold group-hover:underline flex items-center space-x-1">
+                        <span className="text-fg font-semibold group-hover:underline flex items-center space-x-1">
                           <span>
                             {isConnected
                               ? "Manage Accounts"
@@ -2554,14 +2550,14 @@ export const UpstreamKeysTab: React.FC = () => {
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center space-x-2">
-                  <Sparkles className="w-4 h-4 text-purple-400" />
+                <h3 className="text-sm font-bold text-fg flex items-center space-x-2">
+                  <Sparkles className="w-4 h-4 text-brand-300" />
                   <span>API Providers</span>
-                  <span className="text-xs font-normal text-zinc-400">
+                  <span className="text-xs font-normal text-fg-subtle">
                     ({PRESET_PROVIDERS.filter((p) => p.category === "api_provider").length})
                   </span>
                 </h3>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                <p className="text-[11px] text-fg-subtle mt-0.5">
                   Pre-configured AI API providers. Choose between zero-key pass-through or custom key pool rotation.
                 </p>
               </div>
@@ -2591,7 +2587,7 @@ export const UpstreamKeysTab: React.FC = () => {
                           }
                         }
                       }}
-                      className="p-4 rounded-xl skeuo-card hover:border-zinc-300 dark:hover:border-zinc-700 transition-all cursor-pointer flex flex-col justify-between group"
+                      className="p-4 rounded-xl skeuo-card hover:border-line transition-all cursor-pointer flex flex-col justify-between group"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
@@ -2610,17 +2606,17 @@ export const UpstreamKeysTab: React.FC = () => {
                                 }}
                               />
                               {isFollow ? (
-                                <Radio className="bb-fallback hidden w-5 h-5 text-white" />
+                                <Radio className="bb-fallback hidden w-5 h-5 text-fg" />
                               ) : (
-                                <KeyRound className="bb-fallback hidden w-5 h-5 text-white" />
+                                <KeyRound className="bb-fallback hidden w-5 h-5 text-fg" />
                               )}
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center space-x-1.5">
-                                <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100 truncate">
+                                <h4 className="font-bold text-sm text-fg truncate">
                                   {preset.name}
                                 </h4>
-                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 font-semibold border border-zinc-500/20">
+                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-4 text-fg-muted font-semibold border border-line-strong">
                                   {preset.badge || "API Provider"}
                                 </span>
                               </div>
@@ -2630,39 +2626,39 @@ export const UpstreamKeysTab: React.FC = () => {
                                     const linkedKeys = getPassThroughLinkedKeys(connected?.id);
                                     const isActive = linkedKeys.length > 0;
                                     return isActive ? (
-                                      <span className="inline-flex items-center text-emerald-600 dark:text-emerald-400 font-semibold">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 animate-pulse" />
+                                      <span className="inline-flex items-center text-success-fg font-semibold">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1 animate-pulse" />
                                         <span>Pass-Through Active ({linkedKeys.length} Secret Key{linkedKeys.length > 1 ? "s" : ""})</span>
                                       </span>
                                     ) : (
-                                      <span className="inline-flex items-center text-zinc-400 font-medium">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-zinc-500 mr-1" />
+                                      <span className="inline-flex items-center text-fg-subtle font-medium">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-surface-4 mr-1" />
                                         <span>Inactive (Not Setup in Secret Keys)</span>
                                       </span>
                                     );
                                   })()
                                 ) : isConnected && activeKeysCount > 0 ? (
-                                  <span className="inline-flex items-center text-emerald-600 dark:text-emerald-400 font-semibold">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 animate-pulse" />
+                                  <span className="inline-flex items-center text-success-fg font-semibold">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1 animate-pulse" />
                                     <span>{activeKeysCount} of {totalKeysCount} Active Keys</span>
                                   </span>
                                 ) : (
-                                  <span className="text-zinc-400">No API keys added yet</span>
+                                  <span className="text-fg-subtle">No API keys added yet</span>
                                 )}
                               </div>
                             </div>
                           </div>
                         </div>
 
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-3 leading-relaxed">
+                        <p className="text-xs text-fg-subtle mt-3 leading-relaxed">
                           {preset.description}
                         </p>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-zinc-200/60 dark:border-zinc-800/60 flex items-center justify-between text-xs">
+                      <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
                         <div className="flex items-center space-x-2">
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-500/10 text-zinc-500 dark:text-zinc-400 font-mono flex items-center space-x-1">
-                            {isFollow ? <Radio className="w-2.5 h-2.5 text-purple-400" /> : <RotateCw className="w-2.5 h-2.5" />}
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-4 text-fg-subtle font-mono flex items-center space-x-1">
+                            {isFollow ? <Radio className="w-2.5 h-2.5 text-brand-300" /> : <RotateCw className="w-2.5 h-2.5" />}
                             <span>{isFollow ? "Pass-Through Mode" : "Round-Robin"}</span>
                           </span>
                           {isConnected && connected && !isFollow && (
@@ -2672,22 +2668,22 @@ export const UpstreamKeysTab: React.FC = () => {
                                 e.stopPropagation();
                                 openModelsModal(connected);
                               }}
-                              className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer text-zinc-700 dark:text-zinc-300 hover:border-indigo-500/40"
+                              className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer text-fg-muted hover:border-brand-500"
                               title="Manage & view models"
                             >
-                              <Cpu className="w-3 h-3 text-indigo-400" />
+                              <Cpu className="w-3 h-3 text-brand-300" />
                               <span>Models</span>
                               {connected.totalModelsCount && connected.totalModelsCount > 0 ? (
-                                <span className="font-bold text-emerald-500">
+                                <span className="font-bold text-success-fg">
                                   {connected.enabledModelsCount || 0}/{connected.totalModelsCount}
                                 </span>
                               ) : (
-                                <span className="text-zinc-400 italic">None</span>
+                                <span className="text-fg-subtle italic">None</span>
                               )}
                             </button>
                           )}
                         </div>
-                        <span className="text-zinc-900 dark:text-zinc-100 font-semibold group-hover:underline flex items-center space-x-1">
+                        <span className="text-fg font-semibold group-hover:underline flex items-center space-x-1">
                           <span>
                             {isConnected
                               ? isFollow
@@ -2711,7 +2707,7 @@ export const UpstreamKeysTab: React.FC = () => {
         <div className="skeuo-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-medium">
+              <thead className="border-b border-line bg-surface-2 text-fg-subtle font-medium">
                 <tr>
                   <th className="px-5 py-3">Provider</th>
                   <th className="px-5 py-3">Alias / Name</th>
@@ -2723,10 +2719,10 @@ export const UpstreamKeysTab: React.FC = () => {
                   <th className="px-5 py-3 text-right">Verification & Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200/50 dark:divide-zinc-800/50 text-zinc-700 dark:text-zinc-300">
+              <tbody className="divide-y divide-line-subtle text-fg-muted">
                 {filteredTableUpstreams.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-5 py-12 text-center text-zinc-500 dark:text-zinc-400">
+                    <td colSpan={8} className="px-5 py-12 text-center text-fg-subtle">
                       <Layers className="w-8 h-8 mx-auto mb-2 opacity-40" />
                       <p className="font-medium">No upstream providers configured</p>
                       <p className="text-[11px] mt-1">
@@ -2744,18 +2740,15 @@ export const UpstreamKeysTab: React.FC = () => {
                     const isAccountItem = isOAuthUpstream(item);
 
                     return (
-                      <tr key={item.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/20 transition-colors">
+                      <tr key={item.id} className="hover:bg-surface-3 transition-colors">
                         <td className="px-5 py-3.5">
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${item.provider === "openai"
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                              : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
-                              }`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${item.provider === "openai" ? "bg-success-bg text-success-fg border border-success-border" : "bg-warning-bg text-warning-fg border border-warning-border" }`}
                           >
                             {item.provider}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 font-medium text-zinc-900 dark:text-zinc-100">
+                        <td className="px-5 py-3.5 font-medium text-fg">
                           {item.name}
                         </td>
                         <td className="px-5 py-3.5">
@@ -2763,41 +2756,41 @@ export const UpstreamKeysTab: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => openPassThroughModal(item)}
-                              className="skeuo-card-subtle px-2.5 py-1 rounded inline-flex items-center space-x-1.5 text-[11px] text-purple-600 dark:text-purple-400 border border-purple-500/30 hover:border-purple-500/50 transition-colors cursor-pointer"
+                              className="skeuo-card-subtle px-2.5 py-1 rounded inline-flex items-center space-x-1.5 text-[11px] text-brand-300 border border-brand-500 hover:border-brand-500 transition-colors cursor-pointer"
                               title="Pass-Through mode (client-supplied credentials)"
                             >
-                              <Radio className="w-3.5 h-3.5 text-purple-400" />
+                              <Radio className="w-3.5 h-3.5 text-brand-300" />
                               <span className="font-semibold">Pass-Through</span>
                             </button>
                           ) : (
                             <button
                               onClick={() => openConnectionsModal(item)}
-                              className="skeuo-card-subtle px-2.5 py-1 rounded inline-flex items-center space-x-2 text-[11px] hover:border-indigo-500/40 transition-colors cursor-pointer"
+                              className="skeuo-card-subtle px-2.5 py-1 rounded inline-flex items-center space-x-2 text-[11px] hover:border-brand-500 transition-colors cursor-pointer"
                               title="Manage connection pool, toggle individual keys, and test connections"
                             >
-                              <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
-                              <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                              <KeyRound className="w-3.5 h-3.5 text-brand-400" />
+                              <span className="font-semibold text-fg">
                                 {activeKeys}/{totalKeys} Active
                               </span>
                               {isRoundRobin ? (
                                 <span
-                                  className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-500/30 flex items-center space-x-1"
+                                  className="text-[9px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-bold border border-brand-500 flex items-center space-x-1"
                                   title="Round-robin rotation enabled for active keys"
                                 >
                                   <RotateCw className="w-2.5 h-2.5 inline mr-0.5" />
                                   <span>RR</span>
                                 </span>
                               ) : (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded bg-zinc-500/10 text-zinc-400 font-medium border border-zinc-500/20">
+                                <span className="text-[9px] px-1.5 py-0.2 rounded bg-surface-4 text-fg-subtle font-medium border border-line-strong">
                                   Primary
                                 </span>
                               )}
                             </button>
                           )}
                         </td>
-                        <td className="px-5 py-3.5 text-zinc-500 dark:text-zinc-400">
+                        <td className="px-5 py-3.5 text-fg-subtle">
                           {isAccountItem ? (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-500/10 text-zinc-400 font-mono">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-4 text-fg-subtle font-mono">
                               Managed OAuth
                             </span>
                           ) : item.baseUrl ? (
@@ -2805,20 +2798,20 @@ export const UpstreamKeysTab: React.FC = () => {
                               {item.baseUrl}
                             </span>
                           ) : (
-                            <span className="text-[11px] text-zinc-400 italic">Default</span>
+                            <span className="text-[11px] text-fg-subtle italic">Default</span>
                           )}
                         </td>
-                        <td className="px-5 py-3.5 font-semibold text-zinc-800 dark:text-zinc-200">
+                        <td className="px-5 py-3.5 font-semibold text-fg">
                           {item.weight}x
                         </td>
                         <td className="px-5 py-3.5">
                           {item.followUpstream ? (
                             <div className="flex items-center space-x-1.5">
                               <span
-                                className="text-[10px] px-2 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 font-medium border border-purple-500/20 inline-flex items-center space-x-1"
+                                className="text-[10px] px-2 py-0.5 rounded bg-brand-subtle text-brand-300 font-medium border border-brand-500 inline-flex items-center space-x-1"
                                 title="Models dynamically follow upstream endpoint"
                               >
-                                <Radio className="w-2.5 h-2.5 text-purple-400" />
+                                <Radio className="w-2.5 h-2.5 text-brand-300" />
                                 <span>Pass-Through</span>
                               </span>
                               <button
@@ -2826,10 +2819,10 @@ export const UpstreamKeysTab: React.FC = () => {
                                 className="skeuo-btn px-2 py-0.5 rounded-md inline-flex items-center space-x-1 text-[10px] font-medium cursor-pointer"
                                 title="View Upstream Models"
                               >
-                                <Cpu className="w-3 h-3 text-purple-400" />
+                                <Cpu className="w-3 h-3 text-brand-300" />
                                 <span>Models</span>
                                 {modelsCount > 0 ? (
-                                  <span className="ml-0.5 text-[10px] font-bold text-emerald-500">
+                                  <span className="ml-0.5 text-[10px] font-bold text-success-fg">
                                     {enabledCount}/{modelsCount}
                                   </span>
                                 ) : null}
@@ -2840,14 +2833,14 @@ export const UpstreamKeysTab: React.FC = () => {
                               onClick={() => openModelsModal(item)}
                               className="skeuo-btn px-2.5 py-1 rounded-md inline-flex items-center space-x-1.5 text-[11px] font-medium cursor-pointer"
                             >
-                              <Cpu className="w-3.5 h-3.5 text-indigo-400" />
+                              <Cpu className="w-3.5 h-3.5 text-brand-300" />
                               <span>Models</span>
                               {modelsCount > 0 ? (
-                                <span className="ml-1 text-[10px] font-bold text-emerald-500">
+                                <span className="ml-1 text-[10px] font-bold text-success-fg">
                                   {enabledCount}/{modelsCount}
                                 </span>
                               ) : (
-                                <span className="ml-1 text-[10px] text-zinc-400 italic">Off</span>
+                                <span className="ml-1 text-[10px] text-fg-subtle italic">Off</span>
                               )}
                             </button>
                           )}
@@ -2859,15 +2852,15 @@ export const UpstreamKeysTab: React.FC = () => {
                           >
                             {item.isActive ? (
                               <>
-                                <ToggleRight className="w-5 h-5 text-emerald-500" />
-                                <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                                <ToggleRight className="w-5 h-5 text-success-fg" />
+                                <span className="text-[11px] font-medium text-success-fg">
                                   Active
                                 </span>
                               </>
                             ) : (
                               <>
-                                <ToggleLeft className="w-5 h-5 text-zinc-400" />
-                                <span className="text-[11px] font-medium text-zinc-400">
+                                <ToggleLeft className="w-5 h-5 text-fg-subtle" />
+                                <span className="text-[11px] font-medium text-fg-subtle">
                                   Disabled
                                 </span>
                               </>
@@ -2879,28 +2872,28 @@ export const UpstreamKeysTab: React.FC = () => {
                             <button
                               onClick={() => handleTestConnection(item.id)}
                               disabled={testingId === item.id}
-                              className="skeuo-btn px-2.5 py-1 rounded-md text-zinc-700 dark:text-zinc-300 flex items-center space-x-1 text-[11px] cursor-pointer"
+                              className="skeuo-btn px-2.5 py-1 rounded-md text-fg-muted flex items-center space-x-1 text-[11px] cursor-pointer"
                             >
-                              <Wifi className={`w-3 h-3 ${testingId === item.id ? "animate-pulse text-emerald-400" : ""}`} />
+                              <Wifi className={`w-3 h-3 ${testingId === item.id ? "animate-pulse text-success-fg" : ""}`} />
                               <span>{testingId === item.id ? "Testing..." : "Test"}</span>
                             </button>
                             <button
                               onClick={() => item.followUpstream ? openPassThroughModal(item) : openConnectionsModal(item)}
-                              className="p-1.5 rounded-md skeuo-btn text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 cursor-pointer"
+                              className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-success-fg cursor-pointer"
                               title={item.followUpstream ? "Pass-Through Settings" : "Manage & Delete Keys"}
                             >
-                              {item.followUpstream ? <Radio className="w-3.5 h-3.5 text-purple-400" /> : <KeyRound className="w-3.5 h-3.5" />}
+                              {item.followUpstream ? <Radio className="w-3.5 h-3.5 text-brand-300" /> : <KeyRound className="w-3.5 h-3.5" />}
                             </button>
                             <button
                               onClick={() => openEditModal(item)}
-                              className="p-1.5 rounded-md skeuo-btn text-zinc-600 dark:text-zinc-300 hover:text-indigo-600 cursor-pointer"
+                              className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-brand-400 cursor-pointer"
                               title="Edit Provider Settings"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => handleDelete(item.id, item.name)}
-                              className="p-1.5 rounded-md text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                              className="p-1.5 rounded-md text-fg-subtle hover:text-danger-fg hover:bg-danger-bg cursor-pointer"
                               title="Delete Entire Provider (All Keys & Settings)"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -2920,26 +2913,26 @@ export const UpstreamKeysTab: React.FC = () => {
       {/* Modal 1: Add OpenAI/Anthropic Compatible (Matching 9Router screenshot 3) */}
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4"
           onClick={() => setIsModalOpen(false)}
         >
           <div
-            className="w-full max-w-lg skeuo-card p-6 max-h-[92vh] overflow-y-auto"
+            className="w-full max-w-lg skeuo-modal rounded-lg p-6 max-h-[92vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Window Top Controls style matching 9Router */}
-            <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
               <div className="flex items-center space-x-1.5">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-600 transition-colors inline-block cursor-pointer"
+                  className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
                   title="Close"
                 />
-                <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block" />
-                <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block" />
+                <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
+                <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
               </div>
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              <h3 className="text-sm font-bold text-fg">
                 {activePreset
                   ? editingUpstream
                     ? `Edit ${activePreset.name}`
@@ -2966,28 +2959,28 @@ export const UpstreamKeysTab: React.FC = () => {
 
             {/* Antigravity / Codex / Copilot OAuth Mode Guide Banner */}
             {isAccountMode && (
-              <div className="mb-4 p-3 rounded-lg border border-zinc-700/60 bg-zinc-900/40 text-zinc-200 text-xs space-y-2">
+              <div className="mb-4 p-3 rounded-lg border border-line bg-surface-2 text-fg text-xs space-y-2">
                 {isCurrentAntigravityPreset ? (
                   <>
                     <div className="flex items-center justify-between">
-                      <div className="font-semibold flex items-center space-x-1.5 text-zinc-100">
-                        <Rocket className="w-4 h-4 text-indigo-400 shrink-0" />
+                      <div className="font-semibold flex items-center space-x-1.5 text-fg">
+                        <Rocket className="w-4 h-4 text-brand-300 shrink-0" />
                         <span>Antigravity</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => startAntigravityOAuth()}
-                        className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-[11px] inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                        className="px-2.5 py-1 rounded bg-brand hover:bg-brand-hover text-fg font-semibold text-[11px] inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
                       >
                         <GoogleIcon className="w-3.5 h-3.5" />
                         <span>+ Login via Google</span>
                       </button>
                     </div>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    <p className="text-[11px] text-fg-subtle leading-relaxed">
                       Connect your Google accounts via Cloud Code OAuth. Store multiple accounts below and Neko-Router will automatically rotate requests using Round-Robin across active accounts.
                     </p>
-                    <div className="text-[10px] text-zinc-400 bg-zinc-950/60 p-2.5 rounded-md border border-zinc-800 space-y-1">
-                      <div className="font-medium text-zinc-300">How to Connect:</div>
+                    <div className="text-[10px] text-fg-subtle bg-canvas p-2.5 rounded-md border border-line space-y-1">
+                      <div className="font-medium text-fg-muted">How to Connect:</div>
                       <div>1. Click <strong>+ Login via Google</strong> above to open the official Google OAuth consent screen.</div>
                       <div>2. After approval, copy and paste the redirected callback URL or authorization code into the prompt.</div>
                       <div>3. You can also manually paste existing active Google access tokens (<code>ya29...</code>) below.</div>
@@ -2996,24 +2989,24 @@ export const UpstreamKeysTab: React.FC = () => {
                 ) : isCurrentCodexPreset ? (
                   <>
                     <div className="flex items-center justify-between">
-                      <div className="font-semibold flex items-center space-x-1.5 text-zinc-100">
-                        <OpenAIIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <div className="font-semibold flex items-center space-x-1.5 text-fg">
+                        <OpenAIIcon className="w-4 h-4 text-success-fg shrink-0" />
                         <span>OpenAI Codex</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => startCodexOAuth()}
-                        className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                        className="px-2.5 py-1 rounded bg-success-solid hover:bg-success-solid text-fg-inverse font-semibold text-[11px] inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
                       >
-                        <OpenAIIcon className="w-3.5 h-3.5 text-white" />
+                        <OpenAIIcon className="w-3.5 h-3.5 text-fg" />
                         <span>+ Login via OpenAI</span>
                       </button>
                     </div>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    <p className="text-[11px] text-fg-subtle leading-relaxed">
                       Connect your OpenAI accounts via Codex CLI OAuth. Store multiple ChatGPT accounts below and Neko-Router will automatically rotate requests using Round-Robin across active accounts.
                     </p>
-                    <div className="text-[10px] text-zinc-400 bg-zinc-950/60 p-2.5 rounded-md border border-zinc-800 space-y-1">
-                      <div className="font-medium text-zinc-300">How to Connect:</div>
+                    <div className="text-[10px] text-fg-subtle bg-canvas p-2.5 rounded-md border border-line space-y-1">
+                      <div className="font-medium text-fg-muted">How to Connect:</div>
                       <div>1. Click <strong>+ Login via OpenAI</strong> above to open the official OpenAI OAuth login screen.</div>
                       <div>2. Sign in and approve authorization. The local callback on port 1455 will automatically catch and link the account.</div>
                       <div>3. You can also manually paste existing ChatGPT access tokens (<code>eyJ...</code>) or the callback URL into the prompt below.</div>
@@ -3022,26 +3015,26 @@ export const UpstreamKeysTab: React.FC = () => {
                 ) : isCurrentCopilotPreset ? (
                   <>
                     <div className="flex items-center justify-between">
-                      <div className="font-semibold flex items-center space-x-1.5 text-zinc-100">
-                        <GithubIcon className="w-4 h-4 text-white shrink-0" />
+                      <div className="font-semibold flex items-center space-x-1.5 text-fg">
+                        <GithubIcon className="w-4 h-4 text-fg shrink-0" />
                         <span>GitHub Copilot</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => startCopilotOAuth()}
-                        className="px-2.5 py-1 rounded bg-white text-zinc-900 hover:bg-zinc-100 font-semibold text-[11px] inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                        className="px-2.5 py-1 rounded bg-surface-2 text-fg hover:bg-surface-3 font-semibold text-[11px] inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
                       >
-                        <GithubIcon className="w-3.5 h-3.5 text-zinc-900" />
+                        <GithubIcon className="w-3.5 h-3.5 text-fg" />
                         <span>+ Login via GitHub</span>
                       </button>
                     </div>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    <p className="text-[11px] text-fg-subtle leading-relaxed">
                       Connect your GitHub account via Device Code OAuth. Store multiple GitHub Copilot accounts below and Neko-Router will automatically rotate requests using Round-Robin across active accounts.
                     </p>
-                    <div className="text-[10px] text-zinc-400 bg-zinc-950/60 p-2.5 rounded-md border border-zinc-800 space-y-1">
-                      <div className="font-medium text-zinc-300">How to Connect:</div>
+                    <div className="text-[10px] text-fg-subtle bg-canvas p-2.5 rounded-md border border-line space-y-1">
+                      <div className="font-medium text-fg-muted">How to Connect:</div>
                       <div>1. Click <strong>+ Login via GitHub (Device Flow)</strong> above to obtain a verification code.</div>
-                      <div>2. Enter the code at <a href="https://github.com/login/device" target="_blank" rel="noreferrer" className="underline text-indigo-400 font-medium">github.com/login/device</a> and approve authorization.</div>
+                      <div>2. Enter the code at <a href="https://github.com/login/device" target="_blank" rel="noreferrer" className="underline text-brand-300 font-medium">github.com/login/device</a> and approve authorization.</div>
                       <div>3. The account will automatically be added to the list below. You can also manually paste existing <code>ghu_...</code> tokens.</div>
                     </div>
                   </>
@@ -3050,14 +3043,14 @@ export const UpstreamKeysTab: React.FC = () => {
             )}
 
             {modalError && (
-              <div className="mb-4 p-2.5 rounded-md bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs">
+              <div className="mb-4 p-2.5 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs">
                 {modalError}
               </div>
             )}
 
             <form onSubmit={handleSaveUpstream} className="space-y-3.5 text-xs">
               {activePreset && !isAccountMode ? (
-                <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs">
+                <div className="p-3.5 rounded-xl bg-surface-2 border border-line flex items-center justify-between text-xs">
                   <div className="flex items-center space-x-3">
                     <div className={`w-9 h-9 rounded-lg ${activePreset.iconBg} flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden shadow-xs`}>
                       <img
@@ -3068,18 +3061,18 @@ export const UpstreamKeysTab: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <div className="font-bold text-sm text-zinc-900 dark:text-zinc-100 flex items-center space-x-2">
+                      <div className="font-bold text-sm text-fg flex items-center space-x-2">
                         <span>{activePreset.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-400 font-semibold border border-purple-500/30">
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-semibold border border-brand-500">
                           {activePreset.badge || "Template Provider"}
                         </span>
                       </div>
-                      <div className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      <div className="font-mono text-[11px] text-fg-subtle mt-0.5">
                         {baseUrl}
                       </div>
                     </div>
                   </div>
-                  <span className="text-[10px] text-emerald-500 font-semibold px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20">
+                  <span className="text-[10px] text-success-fg font-semibold px-2 py-0.5 rounded bg-success-bg border border-success-border">
                     Template Preconfigured
                   </span>
                 </div>
@@ -3087,7 +3080,7 @@ export const UpstreamKeysTab: React.FC = () => {
                 <>
                   {/* Name */}
                   <div>
-                    <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    <label className="block font-medium text-fg-muted mb-1">
                       Name *
                     </label>
                     <input
@@ -3100,16 +3093,16 @@ export const UpstreamKeysTab: React.FC = () => {
                           ? "OpenAI Compatible (Prod)"
                           : "Anthropic Compatible"
                       }
-                      className="w-full px-3 py-2 rounded-md skeuo-inset text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-zinc-600"
+                      className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
                     />
-                    <p className="mt-1 text-[10px] text-zinc-400">
+                    <p className="mt-1 text-[10px] text-fg-subtle">
                       Required. A friendly label for this node.
                     </p>
                   </div>
 
                   {/* Prefix */}
                   <div>
-                    <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    <label className="block font-medium text-fg-muted mb-1">
                       Prefix (optional)
                     </label>
                     <input
@@ -3117,22 +3110,22 @@ export const UpstreamKeysTab: React.FC = () => {
                       value={prefix}
                       onChange={(e) => setPrefix(e.target.value)}
                       placeholder="e.g. oc-prod"
-                      className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-zinc-600"
+                      className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring"
                     />
-                    <p className="mt-1 text-[10px] text-zinc-400">
+                    <p className="mt-1 text-[10px] text-fg-subtle">
                       Optional. Used as the provider prefix for model IDs (e.g. codex/gpt-5.4).
                     </p>
                   </div>
 
                   {/* API Type */}
                   <div>
-                    <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    <label className="block font-medium text-fg-muted mb-1">
                       API Type
                     </label>
                     <select
                       value={apiType}
                       onChange={(e) => setApiType(e.target.value)}
-                      className="w-full px-3 py-2 rounded-md skeuo-inset text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-zinc-600 cursor-pointer"
+                      className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
                     >
                       <option value="Chat Completions">Chat Completions</option>
                       <option value="Anthropic Messages">Messages API</option>
@@ -3142,7 +3135,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
                   {/* Base URL */}
                   <div>
-                    <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    <label className="block font-medium text-fg-muted mb-1">
                       Base URL *
                     </label>
                     <input
@@ -3151,9 +3144,9 @@ export const UpstreamKeysTab: React.FC = () => {
                       value={baseUrl}
                       onChange={(e) => setBaseUrl(e.target.value)}
                       placeholder={provider === "openai" ? "https://api.openai.com/v1" : "https://api.anthropic.com"}
-                      className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-zinc-600"
+                      className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring"
                     />
-                    <p className="mt-1 text-[10px] text-zinc-400">
+                    <p className="mt-1 text-[10px] text-fg-subtle">
                       Use the base URL (ending in /v1 for OpenAI compatible).
                     </p>
                   </div>
@@ -3161,20 +3154,20 @@ export const UpstreamKeysTab: React.FC = () => {
               ) : null}
 
               {/* Multi-Key Pool / Account Pool & Round Robin */}
-              <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800">
+              <div className="pt-2 border-t border-line">
                 <div className="flex items-center justify-between mb-2">
                   <div>
-                    <label className="font-semibold text-zinc-800 dark:text-zinc-200 text-xs flex items-center space-x-1.5">
+                    <label className="font-semibold text-fg text-xs flex items-center space-x-1.5">
                       {isAccountMode ? (
                         isCurrentAntigravityPreset ? (
-                          <Rocket className="w-3.5 h-3.5 text-indigo-400" />
+                          <Rocket className="w-3.5 h-3.5 text-brand-300" />
                         ) : isCurrentCodexPreset ? (
-                          <OpenAIIcon className="w-3.5 h-3.5 text-emerald-400" />
+                          <OpenAIIcon className="w-3.5 h-3.5 text-success-fg" />
                         ) : (
-                          <GithubIcon className="w-3.5 h-3.5 text-zinc-700 dark:text-zinc-300" />
+                          <GithubIcon className="w-3.5 h-3.5 text-fg-muted" />
                         )
                       ) : (
-                        <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
+                        <KeyRound className="w-3.5 h-3.5 text-brand-400" />
                       )}
                       <span>
                         {isAccountMode
@@ -3186,7 +3179,7 @@ export const UpstreamKeysTab: React.FC = () => {
                           : `API Key Pool (${formKeys.length} keys) *`}
                       </span>
                     </label>
-                    <p className="text-[10px] text-zinc-400">
+                    <p className="text-[10px] text-fg-subtle">
                       {isAccountMode
                         ? "Store multiple OAuth accounts. Neko-Router automatically round-robins requests across active accounts."
                         : "Configure keys. Toggle on/off individually."}
@@ -3195,7 +3188,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
                   {/* Round Robin toggle */}
                   <div className="flex items-center space-x-1.5">
-                    <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    <span className="text-[11px] font-medium text-fg-subtle">
                       Round Robin
                     </span>
                     <button
@@ -3205,9 +3198,9 @@ export const UpstreamKeysTab: React.FC = () => {
                       title="Rotate requests across active accounts/keys in this pool"
                     >
                       {roundRobin ? (
-                        <ToggleRight className="w-5 h-5 text-emerald-500" />
+                        <ToggleRight className="w-5 h-5 text-success-fg" />
                       ) : (
-                        <ToggleLeft className="w-5 h-5 text-zinc-400" />
+                        <ToggleLeft className="w-5 h-5 text-fg-subtle" />
                       )}
                     </button>
                   </div>
@@ -3217,10 +3210,7 @@ export const UpstreamKeysTab: React.FC = () => {
                   {formKeys.map((k, idx) => (
                     <div
                       key={k.id}
-                      className={`p-2.5 rounded-lg border transition-all ${k.isActive
-                        ? "skeuo-card-subtle border-zinc-200 dark:border-zinc-800"
-                        : "bg-zinc-100/60 dark:bg-zinc-900/30 border-dashed border-zinc-300 dark:border-zinc-800 opacity-60"
-                        }`}
+                      className={`p-2.5 rounded-lg border transition-all ${k.isActive ? "skeuo-card-subtle border-line" : "bg-surface-2 border-dashed border-line opacity-60" }`}
                     >
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         <input
@@ -3236,7 +3226,7 @@ export const UpstreamKeysTab: React.FC = () => {
                                   : `@github-account-${idx + 1}`
                               : `Key #${idx + 1}`
                           }
-                          className="text-xs font-semibold px-2 py-0.5 rounded bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 flex-1 max-w-[200px]"
+                          className="text-xs font-semibold px-2 py-0.5 rounded bg-surface-3 border border-line text-fg flex-1 max-w-[200px]"
                         />
 
                         <div className="flex items-center space-x-1">
@@ -3247,15 +3237,15 @@ export const UpstreamKeysTab: React.FC = () => {
                             title={k.isActive ? "Disable account" : "Enable account"}
                           >
                             {k.isActive ? (
-                              <ToggleRight className="w-5 h-5 text-emerald-500" />
+                              <ToggleRight className="w-5 h-5 text-success-fg" />
                             ) : (
-                              <ToggleLeft className="w-5 h-5 text-zinc-400" />
+                              <ToggleLeft className="w-5 h-5 text-fg-subtle" />
                             )}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleRemoveKey(idx)}
-                            className="p-1 text-zinc-400 hover:text-red-500 cursor-pointer transition-colors"
+                            className="p-1 text-fg-subtle hover:text-danger-fg cursor-pointer transition-colors"
                             title={formKeys.length > 1 ? "Remove this key" : "Clear this key"}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -3282,25 +3272,25 @@ export const UpstreamKeysTab: React.FC = () => {
                                 ? "sk-proj-... (or paste multiple keys)"
                                 : "sk-ant-..."
                           }
-                          className="w-full px-3 py-1.5 pr-8 pl-7 rounded-md skeuo-inset font-mono text-xs text-zinc-900 dark:text-zinc-100"
+                          className="w-full px-3 py-1.5 pr-8 pl-7 rounded-md skeuo-inset font-mono text-xs text-fg"
                         />
                         {isAccountMode ? (
                           isCurrentAntigravityPreset ? (
-                            <Rocket className="w-3.5 h-3.5 text-indigo-400 absolute left-2 top-2" />
+                            <Rocket className="w-3.5 h-3.5 text-brand-300 absolute left-2 top-2" />
                           ) : isCurrentCodexPreset ? (
-                            <OpenAIIcon className="w-3.5 h-3.5 text-emerald-400 absolute left-2 top-2" />
+                            <OpenAIIcon className="w-3.5 h-3.5 text-success-fg absolute left-2 top-2" />
                           ) : isCurrentCopilotPreset ? (
-                            <GithubIcon className="w-3.5 h-3.5 text-zinc-400 absolute left-2 top-2" />
+                            <GithubIcon className="w-3.5 h-3.5 text-fg-subtle absolute left-2 top-2" />
                           ) : (
-                            <KeyRound className="w-3.5 h-3.5 text-zinc-400 absolute left-2 top-2" />
+                            <KeyRound className="w-3.5 h-3.5 text-fg-subtle absolute left-2 top-2" />
                           )
                         ) : (
-                          <KeyRound className="w-3.5 h-3.5 text-zinc-400 absolute left-2 top-2" />
+                          <KeyRound className="w-3.5 h-3.5 text-fg-subtle absolute left-2 top-2" />
                         )}
                         <button
                           type="button"
                           onClick={() => handleToggleShowSecret(idx)}
-                          className="absolute right-2 top-1.5 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+                          className="absolute right-2 top-1.5 text-fg-subtle hover:text-fg-muted cursor-pointer"
                         >
                           {k.showSecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
@@ -3316,7 +3306,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => startAntigravityOAuth()}
-                          className="inline-flex items-center space-x-1 text-[11px] font-semibold text-white bg-indigo-600 px-2.5 py-0.5 rounded hover:bg-indigo-500 cursor-pointer shadow-xs"
+                          className="inline-flex items-center space-x-1 text-[11px] font-semibold text-fg bg-brand px-2.5 py-0.5 rounded hover:bg-brand-hover cursor-pointer shadow-xs"
                         >
                           <GoogleIcon className="w-3 h-3" />
                           <span>+ Login via Google</span>
@@ -3325,7 +3315,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => startCodexOAuth()}
-                          className="inline-flex items-center space-x-1 text-[11px] font-semibold text-white bg-emerald-600 px-2.5 py-0.5 rounded hover:bg-emerald-500 cursor-pointer shadow-xs"
+                          className="inline-flex items-center space-x-1 text-[11px] font-semibold text-fg-inverse bg-success-solid px-2.5 py-0.5 rounded hover:bg-success-solid cursor-pointer shadow-xs"
                         >
                           <OpenAIIcon className="w-3 h-3" />
                           <span>+ Login via OpenAI</span>
@@ -3334,7 +3324,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => startCopilotOAuth()}
-                          className="inline-flex items-center space-x-1 text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-200/80 dark:bg-zinc-800 px-2 py-0.5 rounded hover:bg-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
+                          className="inline-flex items-center space-x-1 text-[11px] font-semibold text-fg bg-surface-3 px-2 py-0.5 rounded hover:bg-surface-4 cursor-pointer"
                         >
                           <GithubIcon className="w-3 h-3" />
                           <span>+ Login via GitHub</span>
@@ -3344,7 +3334,7 @@ export const UpstreamKeysTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleAddKey}
-                      className="inline-flex items-center space-x-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                      className="inline-flex items-center space-x-1 text-[11px] font-medium text-brand-300 hover:underline cursor-pointer"
                     >
                       <Plus className="w-3 h-3" />
                       <span>{isAccountMode ? "Add Manual Token Row" : "Add Key Row"}</span>
@@ -3352,13 +3342,13 @@ export const UpstreamKeysTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIsBulkPasteOpen(!isBulkPasteOpen)}
-                      className="inline-flex items-center space-x-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 hover:underline cursor-pointer"
+                      className="inline-flex items-center space-x-1 text-[11px] font-medium text-fg-subtle hover:underline cursor-pointer"
                     >
                       <UploadCloud className="w-3 h-3" />
                       <span>{isAccountMode ? "Bulk Paste Multiple Accounts" : "Bulk Paste Keys"}</span>
                     </button>
                   </div>
-                  <span className="text-[10px] text-zinc-400 italic">
+                  <span className="text-[10px] text-fg-subtle italic">
                     {isAccountMode
                       ? isCurrentAntigravityPreset
                         ? "Format: @email:ya29... or one token/code per line"
@@ -3370,16 +3360,16 @@ export const UpstreamKeysTab: React.FC = () => {
                 </div>
 
                 {isBulkPasteOpen && (
-                  <div className="mt-2.5 p-3 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-500/5 space-y-2">
-                    <div className="flex items-center justify-between text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                  <div className="mt-2.5 p-3 rounded-lg border border-line bg-surface-4 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-semibold text-fg">
                       <span className="flex items-center space-x-1">
-                        <UploadCloud className="w-3.5 h-3.5 text-zinc-500" />
+                        <UploadCloud className="w-3.5 h-3.5 text-fg-muted" />
                         <span>{isAccountMode ? "Bulk Paste Multiple Accounts" : "Paste Multiple Keys"}</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => setIsBulkPasteOpen(false)}
-                        className="text-zinc-400 hover:text-zinc-600 text-xs cursor-pointer"
+                        className="text-fg-subtle hover:text-fg-muted text-xs cursor-pointer"
                       >
                         Close
                       </button>
@@ -3397,7 +3387,7 @@ export const UpstreamKeysTab: React.FC = () => {
                               : "@user1:ghu_xxxx...\n@user2:ghu_yyyy...\nor paste tokens directly one per line..."
                           : "Paste keys here (one per line, comma separated, or Label: Key)..."
                       }
-                      className="w-full px-2.5 py-1.5 rounded bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-mono text-zinc-900 dark:text-zinc-100"
+                      className="w-full px-2.5 py-1.5 rounded bg-surface-3 border border-line text-xs font-mono text-fg"
                     />
                     <div className="flex justify-end">
                       <button
@@ -3421,24 +3411,21 @@ export const UpstreamKeysTab: React.FC = () => {
                   className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {checkingConnection ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-500" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-400" />
                   ) : (
-                    <Wifi className="w-3.5 h-3.5 text-zinc-400" />
+                    <Wifi className="w-3.5 h-3.5 text-fg-subtle" />
                   )}
                   <span>{checkingConnection ? "Checking..." : "Check"}</span>
                 </button>
 
                 {checkStatus && (
                   <div
-                    className={`mt-2 p-2 rounded-md text-xs flex items-center space-x-2 ${checkStatus.success
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
-                      : "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/25"
-                      }`}
+                    className={`mt-2 p-2 rounded-md text-xs flex items-center space-x-2 ${checkStatus.success ? "bg-success-bg text-success-fg border border-success-border" : "bg-danger-bg text-danger-fg border border-danger-border" }`}
                   >
                     {checkStatus.success ? (
-                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" />
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-success-fg" />
                     ) : (
-                      <XCircle className="w-4 h-4 shrink-0 text-red-500" />
+                      <XCircle className="w-4 h-4 shrink-0 text-danger-fg" />
                     )}
                     <span className="truncate">
                       {checkStatus.success
@@ -3450,7 +3437,7 @@ export const UpstreamKeysTab: React.FC = () => {
               </div>
 
               {/* Modal Actions */}
-              <div className="flex items-center justify-between pt-3 border-t border-zinc-200 dark:border-zinc-800">
+              <div className="flex items-center justify-between pt-3 border-t border-line">
                 {editingUpstream ? (
                   <button
                     type="button"
@@ -3460,7 +3447,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         setIsModalOpen(false);
                       }
                     }}
-                    className="px-3 py-2 rounded-md text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 border border-red-500/20 cursor-pointer flex items-center space-x-1"
+                    className="px-3 py-2 rounded-md text-xs font-semibold text-danger-fg hover:bg-danger-bg border border-danger-border cursor-pointer flex items-center space-x-1"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete Provider</span>
@@ -3497,11 +3484,11 @@ export const UpstreamKeysTab: React.FC = () => {
       {/* Modal 2: Dedicated Connections Manager (9Router style) */}
       {activeConnectionsUpstream && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4"
           onClick={() => setActiveConnectionsUpstream(null)}
         >
           <div
-            className="w-full max-w-3xl skeuo-card p-5 sm:p-6 flex flex-col max-h-[88vh] shadow-2xl rounded-2xl border border-zinc-200/80 dark:border-zinc-800"
+            className="w-full max-w-3xl skeuo-modal rounded-lg p-5 sm:p-6 flex flex-col max-h-[88vh] shadow-2xl rounded-2xl border border-line"
             onClick={(e) => e.stopPropagation()}
           >
             {(() => {
@@ -3522,33 +3509,25 @@ export const UpstreamKeysTab: React.FC = () => {
               return (
                 <>
                   {/* Clean Header with Logo, Title, Badge & Close Button */}
-                  <div className="flex items-start justify-between pb-3.5 border-b border-zinc-200 dark:border-zinc-800">
+                  <div className="flex items-start justify-between pb-3.5 border-b border-line">
                     <div className="flex items-center space-x-3 min-w-0">
                       <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border shadow-xs ${
-                          isCopilotProvider
-                            ? "bg-zinc-900 border-zinc-700 text-white"
-                            : isAntigravityProvider
-                            ? "bg-indigo-950/60 border-indigo-700/60 text-white"
-                            : isCodexProvider
-                            ? "bg-emerald-950/60 border-emerald-700/60 text-white"
-                            : "bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200"
-                        }`}
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border shadow-xs ${ isCopilotProvider ? "bg-surface-2 border-line text-fg" : isAntigravityProvider ? "bg-brand-subtle border-brand-500 text-fg" : isCodexProvider ? "bg-success-solid border-success-border text-fg-inverse" : "bg-surface-3 border-line text-fg" }`}
                       >
                         {isCopilotProvider ? (
-                          <GithubIcon className="w-5 h-5 text-white" />
+                          <GithubIcon className="w-5 h-5 text-fg" />
                         ) : isAntigravityProvider ? (
-                          <Rocket className="w-5 h-5 text-indigo-400" />
+                          <Rocket className="w-5 h-5 text-brand-300" />
                         ) : isCodexProvider ? (
-                          <OpenAIIcon className="w-5 h-5 text-emerald-400" />
+                          <OpenAIIcon className="w-5 h-5 text-success-fg" />
                         ) : (
-                          <KeyRound className="w-5 h-5 text-indigo-500" />
+                          <KeyRound className="w-5 h-5 text-brand-400" />
                         )}
                       </div>
 
                       <div className="min-w-0">
                         <div className="flex items-center space-x-2">
-                          <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                          <h3 className="text-base font-bold text-fg truncate">
                             {isCopilotProvider
                               ? "GitHub Copilot Accounts"
                               : isAntigravityProvider
@@ -3558,15 +3537,7 @@ export const UpstreamKeysTab: React.FC = () => {
                               : `${activeConnectionsUpstream.name} Keys`}
                           </h3>
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider shrink-0 ${
-                              isCopilotProvider
-                                ? "bg-zinc-800 text-zinc-200 border border-zinc-700"
-                                : isAntigravityProvider
-                                ? "bg-indigo-500/15 text-indigo-400 border border-indigo-500/30"
-                                : isCodexProvider
-                                ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                                : "bg-zinc-500/10 text-zinc-400 border border-zinc-500/20"
-                            }`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider shrink-0 ${ isCopilotProvider ? "bg-surface-3 text-fg border border-line" : isAntigravityProvider ? "bg-brand-subtle text-brand-300 border border-brand-500" : isCodexProvider ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-4 text-fg-subtle border border-line-strong" }`}
                           >
                             {isCopilotProvider
                               ? "OAuth Device Flow"
@@ -3577,13 +3548,13 @@ export const UpstreamKeysTab: React.FC = () => {
                               : activeConnectionsUpstream.provider}
                           </span>
                         </div>
-                        <div className="flex items-center space-x-2 text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                          <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                        <div className="flex items-center space-x-2 text-xs text-fg-subtle mt-0.5">
+                          <span className="font-medium text-fg-muted">
                             {activeConnectionsUpstream.name}
                           </span>
                           <span>•</span>
                           <span className="inline-flex items-center">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1.5 animate-pulse" />
                             {connectionsList.filter((k) => k.isActive).length} of {connectionsList.length} {isAccountProvider ? "accounts active" : "keys active"}
                           </span>
                           {!isAccountProvider && activeConnectionsUpstream.baseUrl && (
@@ -3599,7 +3570,7 @@ export const UpstreamKeysTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setActiveConnectionsUpstream(null)}
-                      className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-3 transition-colors cursor-pointer"
                       title="Close"
                     >
                       <X className="w-4 h-4" />
@@ -3607,21 +3578,17 @@ export const UpstreamKeysTab: React.FC = () => {
                   </div>
 
                   {/* Balanced Toolbar: Pool Controls on Left, Account Actions on Right */}
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 py-3 border-b border-zinc-100 dark:border-zinc-800/60">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 py-3 border-b border-line">
                     <div className="flex items-center space-x-2 shrink-0">
                       <button
                         type="button"
                         onClick={handleToggleRoundRobinInConnections}
-                        className={`h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer transition-all border whitespace-nowrap shadow-xs ${
-                          activeConnectionsUpstream.roundRobin !== false
-                            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15"
-                            : "bg-zinc-100 dark:bg-zinc-800/80 border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400"
-                        }`}
+                        className={`h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer transition-all border whitespace-nowrap shadow-xs ${ activeConnectionsUpstream.roundRobin !== false ? "bg-success-bg border-success-border text-success-fg hover:bg-success-bg" : "bg-surface-3 border-line text-fg-subtle" }`}
                         title="Toggle round-robin load balancing across active keys"
                       >
                         <RotateCw className="w-3 h-3" />
                         <span>Round-Robin: {activeConnectionsUpstream.roundRobin !== false ? "ON" : "OFF"}</span>
-                        <span className={`w-1.5 h-1.5 rounded-full ${activeConnectionsUpstream.roundRobin !== false ? "bg-emerald-500 shadow-xs shadow-emerald-500/50" : "bg-zinc-400"}`} />
+                        <span className={`w-1.5 h-1.5 rounded-full ${activeConnectionsUpstream.roundRobin !== false ? "bg-success-solid shadow-xs shadow-[0_0_6px_var(--success-border)]" : "bg-surface-4"}`} />
                       </button>
 
                       <button
@@ -3631,17 +3598,17 @@ export const UpstreamKeysTab: React.FC = () => {
                         className="skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shadow-xs"
                         title="Sequentially ping and verify every key/account in this pool"
                       >
-                        <RefreshCw className={`w-3.5 h-3.5 ${testingOneByOne ? "animate-spin text-indigo-500" : ""}`} />
+                        <RefreshCw className={`w-3.5 h-3.5 ${testingOneByOne ? "animate-spin text-brand-400" : ""}`} />
                         <span>{testingOneByOne ? "Testing..." : "Test All"}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => openModelsModal(activeConnectionsUpstream)}
-                        className="skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer text-zinc-700 dark:text-zinc-300 hover:border-indigo-500/50 whitespace-nowrap shadow-xs"
+                        className="skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer text-fg-muted hover:border-brand-500 whitespace-nowrap shadow-xs"
                         title="Manage models for this provider"
                       >
-                        <Cpu className="w-3.5 h-3.5 text-indigo-400" />
+                        <Cpu className="w-3.5 h-3.5 text-brand-300" />
                         <span>Models ({activeConnectionsUpstream.totalModelsCount || activeConnectionsUpstream.models?.length || 0})</span>
                       </button>
                     </div>
@@ -3655,9 +3622,7 @@ export const UpstreamKeysTab: React.FC = () => {
                           setMassImportError("");
                           setMassImportSuccess("");
                         }}
-                        className={`skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer whitespace-nowrap shadow-xs ${
-                          isMassImportOpen ? "border-indigo-500 text-indigo-500" : "text-zinc-600 dark:text-zinc-400"
-                        }`}
+                        className={`skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer whitespace-nowrap shadow-xs ${ isMassImportOpen ? "border-brand-500 text-brand-400" : "text-fg-subtle" }`}
                         title="Import multiple credentials in bulk"
                       >
                         <UploadCloud className="w-3.5 h-3.5" />
@@ -3670,9 +3635,7 @@ export const UpstreamKeysTab: React.FC = () => {
                           setIsAddingConnection(!isAddingConnection);
                           setIsMassImportOpen(false);
                         }}
-                        className={`skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer whitespace-nowrap shadow-xs ${
-                          isAddingConnection ? "border-indigo-500 text-indigo-500" : "text-zinc-600 dark:text-zinc-400"
-                        }`}
+                        className={`skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer whitespace-nowrap shadow-xs ${ isAddingConnection ? "border-brand-500 text-brand-400" : "text-fg-subtle" }`}
                         title="Add account token or key manually"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -3683,7 +3646,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => startCopilotOAuth(activeConnectionsUpstream)}
-                          className="h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center space-x-1.5 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-xs whitespace-nowrap transition-transform active:scale-95"
+                          className="h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center space-x-1.5 cursor-pointer bg-surface-2 text-fg hover:bg-surface-4 shadow-xs whitespace-nowrap transition-transform active:scale-95"
                           title="Connect a GitHub account via OAuth Device Flow"
                         >
                           <GithubIcon className="w-3.5 h-3.5" />
@@ -3694,7 +3657,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => startAntigravityOAuth(activeConnectionsUpstream)}
-                          className="h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center space-x-1.5 cursor-pointer bg-indigo-600 text-white hover:bg-indigo-500 shadow-xs whitespace-nowrap transition-transform active:scale-95"
+                          className="h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center space-x-1.5 cursor-pointer bg-brand text-fg hover:bg-brand-hover shadow-xs whitespace-nowrap transition-transform active:scale-95"
                           title="Connect a Google account via OAuth"
                         >
                           <Rocket className="w-3.5 h-3.5" />
@@ -3705,7 +3668,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => startCodexOAuth(activeConnectionsUpstream)}
-                          className="h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center space-x-1.5 cursor-pointer bg-emerald-600 text-white hover:bg-emerald-500 shadow-xs whitespace-nowrap transition-transform active:scale-95"
+                          className="h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center space-x-1.5 cursor-pointer bg-success-solid text-fg-inverse hover:bg-success-solid shadow-xs whitespace-nowrap transition-transform active:scale-95"
                           title="Connect an OpenAI account via OAuth"
                         >
                           <OpenAIIcon className="w-3.5 h-3.5" />
@@ -3722,33 +3685,33 @@ export const UpstreamKeysTab: React.FC = () => {
             {isMassImportOpen && (
               <form
                 onSubmit={handleMassImportKeys}
-                className="my-3 p-3.5 rounded-xl border border-indigo-500/40 bg-indigo-500/5 dark:bg-indigo-950/20 space-y-3"
+                className="my-3 p-3.5 rounded-xl border border-brand-500 bg-brand-subtle space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
-                    <UploadCloud className="w-4 h-4 text-indigo-500" />
-                    <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">Mass Import Accounts / Keys</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-600 dark:text-indigo-400">
+                    <UploadCloud className="w-4 h-4 text-brand-400" />
+                    <span className="text-xs font-bold text-fg">Mass Import Accounts / Keys</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-subtle text-brand-300">
                       ⚡ {detectedKeysCount} keys detected
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsMassImportOpen(false)}
-                    className="text-zinc-400 hover:text-zinc-600 text-xs cursor-pointer"
+                    className="text-fg-subtle hover:text-fg-muted text-xs cursor-pointer"
                   >
                     Cancel
                   </button>
                 </div>
 
                 {massImportError && (
-                  <div className="text-[11px] text-red-500 bg-red-500/10 border border-red-500/20 p-2 rounded">
+                  <div className="text-[11px] text-danger-fg bg-danger-bg border border-danger-border p-2 rounded">
                     {massImportError}
                   </div>
                 )}
 
                 {massImportSuccess && (
-                  <div className="text-[11px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 p-2 rounded flex items-center space-x-1.5">
+                  <div className="text-[11px] text-success-fg bg-success-bg border border-success-border p-2 rounded flex items-center space-x-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     <span>{massImportSuccess}</span>
                   </div>
@@ -3769,27 +3732,27 @@ export const UpstreamKeysTab: React.FC = () => {
                         ? "@user1:ghu_...\n@user2:ghu_...\natau paste token ghu_... langsung per baris..."
                         : "Paste hundreds of keys here (one key per line, or comma-separated, or Label: Key)\nsk-proj-abc123456789...\nsk-proj-def987654321...\nBackup Key 3: sk-proj-111..."
                     }
-                    className="w-full px-3 py-2 rounded-md bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-mono text-zinc-900 dark:text-zinc-100 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 rounded-md bg-surface-3 border border-line text-xs font-mono text-fg focus:outline-hidden focus:ring-1 focus:ring-ring"
                   />
-                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-1">
+                  <p className="text-[10px] text-fg-subtle mt-1">
                     Mendukung format <code>@user:ghu_token</code>, atau token langsung per baris.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                   <div>
-                    <label className="text-[10px] text-zinc-500 block mb-1">Prefix / Default Label</label>
+                    <label className="text-[10px] text-fg-muted block mb-1">Prefix / Default Label</label>
                     <input
                       type="text"
                       value={massImportPrefix}
                       onChange={(e) => setMassImportPrefix(e.target.value)}
                       placeholder={activeConnectionsUpstream.name.toLowerCase().includes("copilot") ? "@github-user" : "e.g. API Key"}
-                      className="w-full px-2.5 py-1.5 rounded bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-900 dark:text-zinc-100"
+                      className="w-full px-2.5 py-1.5 rounded bg-surface-3 border border-line text-xs text-fg"
                     />
                   </div>
 
                   <div className="flex items-center space-x-3 pt-2 sm:pt-4">
-                    <label className="flex items-center space-x-1.5 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                    <label className="flex items-center space-x-1.5 text-xs text-fg-muted cursor-pointer">
                       <input
                         type="checkbox"
                         checked={massImportActive}
@@ -3801,7 +3764,7 @@ export const UpstreamKeysTab: React.FC = () => {
                   </div>
 
                   <div className="flex items-center space-x-3 pt-2 sm:pt-4">
-                    <label className="flex items-center space-x-1.5 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                    <label className="flex items-center space-x-1.5 text-xs text-fg-muted cursor-pointer">
                       <input
                         type="checkbox"
                         checked={massImportSkipDuplicates}
@@ -3837,8 +3800,8 @@ export const UpstreamKeysTab: React.FC = () => {
 
             {/* Inline Add Key Box */}
             {isAddingConnection && (
-              <form onSubmit={handleSaveNewConnection} className="my-3 p-3.5 rounded-xl border border-indigo-500/30 bg-indigo-500/5 space-y-2.5">
-                <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center justify-between">
+              <form onSubmit={handleSaveNewConnection} className="my-3 p-3.5 rounded-xl border border-brand-500 bg-brand-subtle space-y-2.5">
+                <div className="text-xs font-bold text-fg flex items-center justify-between">
                   <span>
                     {activeConnectionsUpstream.name.toLowerCase().includes("copilot")
                       ? "Add GitHub Copilot Account (Token)"
@@ -3847,14 +3810,14 @@ export const UpstreamKeysTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsAddingConnection(false)}
-                    className="text-zinc-400 hover:text-zinc-600 text-xs cursor-pointer"
+                    className="text-fg-subtle hover:text-fg-muted text-xs cursor-pointer"
                   >
                     Cancel
                   </button>
                 </div>
 
                 {addingConnError && (
-                  <div className="text-[11px] text-red-500 bg-red-500/10 p-1.5 rounded">
+                  <div className="text-[11px] text-danger-fg bg-danger-bg p-1.5 rounded">
                     {addingConnError}
                   </div>
                 )}
@@ -3869,7 +3832,7 @@ export const UpstreamKeysTab: React.FC = () => {
                     }
                     value={newConnName}
                     onChange={(e) => setNewConnName(e.target.value)}
-                    className="px-2.5 py-1.5 rounded bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-900 dark:text-zinc-100"
+                    className="px-2.5 py-1.5 rounded bg-surface-3 border border-line text-xs text-fg"
                   />
                   <input
                     type="password"
@@ -3881,12 +3844,12 @@ export const UpstreamKeysTab: React.FC = () => {
                     }
                     value={newConnKey}
                     onChange={(e) => setNewConnKey(e.target.value)}
-                    className="px-2.5 py-1.5 rounded bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-mono text-zinc-900 dark:text-zinc-100"
+                    className="px-2.5 py-1.5 rounded bg-surface-3 border border-line text-xs font-mono text-fg"
                   />
                 </div>
 
                 <div className="flex items-center justify-between pt-1">
-                  <label className="flex items-center space-x-1.5 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
+                  <label className="flex items-center space-x-1.5 text-xs text-fg-subtle cursor-pointer">
                     <input
                       type="checkbox"
                       checked={newConnActive}
@@ -3907,9 +3870,9 @@ export const UpstreamKeysTab: React.FC = () => {
 
             {/* Multi-Key Selection Toolbar */}
             {connectionsList.length > 0 && (
-              <div className="flex items-center justify-between px-3 py-2 bg-zinc-100/80 dark:bg-zinc-900/60 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 text-xs mt-2">
+              <div className="flex items-center justify-between px-3 py-2 bg-surface-2 rounded-xl border border-line text-xs mt-2">
                 <div className="flex items-center space-x-2.5">
-                  <label className="flex items-center space-x-2 cursor-pointer font-medium text-zinc-700 dark:text-zinc-300 select-none">
+                  <label className="flex items-center space-x-2 cursor-pointer font-medium text-fg-muted select-none">
                     <input
                       type="checkbox"
                       checked={connectionsList.length > 0 && selectedConnKeyIds.size === connectionsList.length}
@@ -3925,12 +3888,12 @@ export const UpstreamKeysTab: React.FC = () => {
                           setSelectedConnKeyIds(new Set());
                         }
                       }}
-                      className="rounded border-zinc-300 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer"
                     />
                     <span>Select All</span>
                   </label>
                   {selectedConnKeyIds.size > 0 && (
-                    <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-full border border-indigo-500/20">
+                    <span className="text-[11px] font-bold text-brand-300 bg-brand-subtle px-2 py-0.5 rounded-full border border-brand-500">
                       {selectedConnKeyIds.size} of {connectionsList.length} selected
                     </span>
                   )}
@@ -3942,7 +3905,7 @@ export const UpstreamKeysTab: React.FC = () => {
                       type="button"
                       onClick={handleDeleteSelectedConnectionKeys}
                       disabled={deletingBatch}
-                      className="px-3 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30 text-xs font-bold flex items-center space-x-1.5 cursor-pointer transition-all shadow-xs disabled:opacity-50"
+                      className="px-3 py-1 rounded-lg bg-danger-bg hover:bg-danger-bg text-danger-fg border border-danger-border text-xs font-bold flex items-center space-x-1.5 cursor-pointer transition-all shadow-xs disabled:opacity-50"
                       title="Delete all selected keys in one go"
                     >
                       {deletingBatch ? (
@@ -3953,7 +3916,7 @@ export const UpstreamKeysTab: React.FC = () => {
                       <span>Delete Selected ({selectedConnKeyIds.size})</span>
                     </button>
                   ) : (
-                    <span className="text-[11px] text-zinc-400">
+                    <span className="text-[11px] text-fg-subtle">
                       {connectionsList.length} connection{connectionsList.length > 1 ? "s" : ""}
                     </span>
                   )}
@@ -3962,17 +3925,17 @@ export const UpstreamKeysTab: React.FC = () => {
             )}
 
             {/* Connections Cards List */}
-            <div className="flex-1 overflow-y-auto min-h-[220px] max-h-[380px] border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 space-y-2 mt-2">
+            <div className="flex-1 overflow-y-auto min-h-[220px] max-h-[380px] border border-line rounded-xl p-2.5 space-y-2 mt-2">
               {loadingConnections ? (
-                <div className="py-12 text-center text-xs text-zinc-400 flex items-center justify-center space-x-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+                <div className="py-12 text-center text-xs text-fg-subtle flex items-center justify-center space-x-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-brand-400" />
                   <span>Loading connections...</span>
                 </div>
               ) : connectionsList.length === 0 ? (
-                <div className="py-12 text-center text-xs text-zinc-400">
+                <div className="py-12 text-center text-xs text-fg-subtle">
                   <KeyRound className="w-7 h-7 mx-auto mb-2 opacity-30" />
-                  <p className="font-semibold text-zinc-600 dark:text-zinc-300">No credentials configured yet.</p>
-                  <p className="text-[11px] text-zinc-400 mt-1">
+                  <p className="font-semibold text-fg-muted">No credentials configured yet.</p>
+                  <p className="text-[11px] text-fg-subtle mt-1">
                     Connect your account via OAuth or add a token/key above to activate this provider.
                   </p>
                 </div>
@@ -3993,10 +3956,7 @@ export const UpstreamKeysTab: React.FC = () => {
                   return (
                     <div
                       key={conn.id}
-                      className={`p-3 rounded-xl border transition-all ${conn.isActive
-                        ? "skeuo-card-subtle border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 shadow-xs"
-                        : "bg-zinc-100/60 dark:bg-zinc-900/30 border-dashed border-zinc-300 dark:border-zinc-800/80 opacity-60"
-                        }`}
+                      className={`p-3 rounded-xl border transition-all ${conn.isActive ? "skeuo-card-subtle border-line bg-surface-2 shadow-xs" : "bg-surface-2 border-dashed border-line opacity-60" }`}
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center space-x-2.5 min-w-0 flex-1">
@@ -4015,25 +3975,17 @@ export const UpstreamKeysTab: React.FC = () => {
                                 return next;
                               });
                             }}
-                            className="rounded border-zinc-300 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
+                            className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer shrink-0"
                           />
                           <div
-                            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border shadow-xs ${
-                              isCop
-                                ? "bg-zinc-800 text-white border-zinc-700"
-                                : isAnti
-                                ? "bg-indigo-950/40 text-indigo-400 border-indigo-800/40"
-                                : isCdx
-                                ? "bg-emerald-950/40 text-emerald-400 border-emerald-800/40"
-                                : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700"
-                            }`}
+                            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border shadow-xs ${ isCop ? "bg-surface-3 text-fg border-line" : isAnti ? "bg-brand-subtle text-brand-300 border-brand-500" : isCdx ? "bg-success-solid text-success-fg border-success-border" : "bg-surface-3 text-fg border-line" }`}
                           >
                             {isCop ? (
                               <GithubIcon className="w-4 h-4" />
                             ) : isAnti ? (
-                              <Rocket className="w-4 h-4 text-indigo-400" />
+                              <Rocket className="w-4 h-4 text-brand-300" />
                             ) : isCdx ? (
-                              <OpenAIIcon className="w-4 h-4 text-emerald-400" />
+                              <OpenAIIcon className="w-4 h-4 text-success-fg" />
                             ) : (
                               <KeyRound className="w-4 h-4" />
                             )}
@@ -4051,12 +4003,12 @@ export const UpstreamKeysTab: React.FC = () => {
                                     if (e.key === "Enter") handleSaveRenameKey(conn.id);
                                     if (e.key === "Escape") setEditingKeyId(null);
                                   }}
-                                  className="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 border border-indigo-500 text-xs font-bold text-zinc-900 dark:text-zinc-100 focus:outline-none"
+                                  className="px-2 py-0.5 rounded bg-surface-3 border border-brand-500 text-xs font-bold text-fg focus:outline-none"
                                 />
                                 <button
                                   type="button"
                                   onClick={() => handleSaveRenameKey(conn.id)}
-                                  className="p-1 rounded text-emerald-500 hover:bg-emerald-500/10 cursor-pointer"
+                                  className="p-1 rounded text-success-fg hover:bg-success-bg cursor-pointer"
                                   title="Save Name"
                                 >
                                   <Check className="w-3.5 h-3.5" />
@@ -4064,7 +4016,7 @@ export const UpstreamKeysTab: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => setEditingKeyId(null)}
-                                  className="p-1 rounded text-zinc-400 hover:text-zinc-600 cursor-pointer"
+                                  className="p-1 rounded text-fg-subtle hover:text-fg-muted cursor-pointer"
                                   title="Cancel"
                                 >
                                   <X className="w-3.5 h-3.5" />
@@ -4072,7 +4024,7 @@ export const UpstreamKeysTab: React.FC = () => {
                               </div>
                             ) : (
                               <div className="flex items-center space-x-1.5">
-                                <span className="font-bold text-xs text-zinc-900 dark:text-zinc-100 truncate">
+                                <span className="font-bold text-xs text-fg truncate">
                                   {conn.name ||
                                     (isAnti
                                       ? `Antigravity Account #${idx + 1}`
@@ -4085,28 +4037,24 @@ export const UpstreamKeysTab: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => handleStartRenameKey(conn.id, conn.name || "")}
-                                  className="p-0.5 rounded text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer opacity-70 hover:opacity-100"
+                                  className="p-0.5 rounded text-fg-subtle hover:text-fg cursor-pointer opacity-70 hover:opacity-100"
                                   title="Rename account label"
                                 >
                                   <Edit3 className="w-3 h-3" />
                                 </button>
                                 <span
-                                  className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold ${conn.isActive
-                                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                                    : "bg-zinc-500/15 text-zinc-500 dark:text-zinc-400 border border-zinc-500/30"
-                                    }`}
+                                  className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold ${conn.isActive ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-4 text-fg-subtle border border-line-strong" }`}
                                 >
                                   <span
-                                    className={`w-1.5 h-1.5 rounded-full mr-1 ${conn.isActive ? "bg-emerald-500 animate-pulse" : "bg-zinc-400"
-                                      }`}
+                                    className={`w-1.5 h-1.5 rounded-full mr-1 ${conn.isActive ? "bg-success-solid animate-pulse" : "bg-surface-4" }`}
                                   />
                                   {conn.isActive ? "active" : "disabled"}
                                 </span>
                               </div>
                             )}
 
-                            <div className="flex items-center space-x-2 mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
-                              <span className="text-[10px] text-zinc-400">
+                            <div className="flex items-center space-x-2 mt-0.5 text-[11px] text-fg-subtle font-mono">
+                              <span className="text-[10px] text-fg-subtle">
                                 {isAcc ? `Account #${idx + 1}` : `API Key #${idx + 1}`}
                               </span>
                               <span>•</span>
@@ -4119,7 +4067,7 @@ export const UpstreamKeysTab: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => toggleRevealKey(conn.id)}
-                                  className="p-0.5 rounded text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                                  className="p-0.5 rounded text-fg-subtle hover:text-fg cursor-pointer"
                                   title={revealedKeyIds[conn.id] ? "Hide Secret" : "Reveal Secret"}
                                 >
                                   {revealedKeyIds[conn.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
@@ -4129,10 +4077,10 @@ export const UpstreamKeysTab: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => handleCopyKey(conn.id, conn.key)}
-                                  className="p-0.5 rounded text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                                  className="p-0.5 rounded text-fg-subtle hover:text-fg cursor-pointer"
                                   title="Copy Token"
                                 >
-                                  {copiedKeyId === conn.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                                  {copiedKeyId === conn.id ? <Check className="w-3 h-3 text-success-fg" /> : <Copy className="w-3 h-3" />}
                                 </button>
                               )}
                             </div>
@@ -4142,20 +4090,17 @@ export const UpstreamKeysTab: React.FC = () => {
                         <div className="flex items-center space-x-2 shrink-0">
                           {testInfo && !testInfo.testing && (
                             <span
-                              className={`text-[10px] font-semibold px-2 py-0.5 rounded flex items-center space-x-1 ${testInfo.success
-                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                                : "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20"
-                                }`}
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded flex items-center space-x-1 ${testInfo.success ? "bg-success-bg text-success-fg border border-success-border" : "bg-danger-bg text-danger-fg border border-danger-border" }`}
                               title={testInfo.error}
                             >
                               {testInfo.success ? (
                                 <>
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                                  <CheckCircle2 className="w-3 h-3 text-success-fg" />
                                   <span>{testInfo.latencyMs}ms</span>
                                 </>
                               ) : (
                                 <>
-                                  <XCircle className="w-3 h-3 text-red-500" />
+                                  <XCircle className="w-3 h-3 text-danger-fg" />
                                   <span>Failed</span>
                                 </>
                               )}
@@ -4169,14 +4114,14 @@ export const UpstreamKeysTab: React.FC = () => {
                             className="skeuo-btn px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center space-x-1 cursor-pointer"
                             title="Test this single connection"
                           >
-                            <Wifi className={`w-3 h-3 ${testInfo?.testing ? "animate-pulse text-indigo-500" : ""}`} />
+                            <Wifi className={`w-3 h-3 ${testInfo?.testing ? "animate-pulse text-brand-400" : ""}`} />
                             <span>{testInfo?.testing ? "Testing..." : "Test"}</span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => handleDeleteConnectionKey(conn.id, conn.name)}
-                            className="p-1 rounded text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer transition-colors"
+                            className="p-1 rounded text-fg-subtle hover:text-danger-fg hover:bg-danger-bg cursor-pointer transition-colors"
                             title="Delete this key"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -4187,16 +4132,12 @@ export const UpstreamKeysTab: React.FC = () => {
                             role="switch"
                             aria-checked={conn.isActive}
                             onClick={() => handleToggleConnectionKey(conn.id, conn.isActive)}
-                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                              conn.isActive ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-700"
-                            }`}
+                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${ conn.isActive ? "bg-success-solid" : "bg-surface-4" }`}
                             title={conn.isActive ? "Disable this account" : "Enable this account"}
                           >
                             <span
                               aria-hidden="true"
-                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                                conn.isActive ? "translate-x-4" : "translate-x-0"
-                              }`}
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-md ring-0 transition duration-200 ease-in-out ${ conn.isActive ? "translate-x-4" : "translate-x-0" }`}
                             />
                           </button>
                         </div>
@@ -4208,7 +4149,7 @@ export const UpstreamKeysTab: React.FC = () => {
             </div>
 
             {/* Footer with Delete Provider and Done */}
-            <div className="mt-4 pt-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs">
+            <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -4217,14 +4158,14 @@ export const UpstreamKeysTab: React.FC = () => {
                     setActiveConnectionsUpstream(null);
                   }
                 }}
-                className="px-3 py-1.5 rounded-md text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 border border-red-500/20 cursor-pointer flex items-center space-x-1"
+                className="px-3 py-1.5 rounded-md text-xs font-semibold text-danger-fg hover:bg-danger-bg border border-danger-border cursor-pointer flex items-center space-x-1"
                 title="Delete this entire upstream provider"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete Provider</span>
               </button>
               <div className="flex items-center space-x-3">
-                <span className="text-zinc-400 text-[11px]">
+                <span className="text-fg-subtle text-[11px]">
                   {connectionsList.filter((k) => k.isActive).length} active connections
                 </span>
                 <button
@@ -4243,56 +4184,56 @@ export const UpstreamKeysTab: React.FC = () => {
       {/* Modal 3: Manage & Toggle Models for Upstream */}
       {activeModelsUpstream && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4"
           onClick={() => setActiveModelsUpstream(null)}
         >
           <div
-            className="w-full max-w-xl skeuo-card p-6 flex flex-col max-h-[88vh]"
+            className="w-full max-w-xl skeuo-modal rounded-lg p-6 flex flex-col max-h-[88vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center space-x-3 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center space-x-3 pb-3 border-b border-line">
               <div className="flex items-center space-x-1.5">
                 <button
                   type="button"
                   onClick={() => setActiveModelsUpstream(null)}
-                  className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-600 transition-colors inline-block cursor-pointer"
+                  className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
                   title="Close"
                 />
-                <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block" />
-                <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block" />
+                <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
+                <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                <h3 className="text-sm font-bold text-fg">
                   Model Routing Catalog: {activeModelsUpstream.name}
                 </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                <p className="text-xs text-fg-subtle mt-0.5">
                   Provider: <span className="uppercase font-semibold">{activeModelsUpstream.provider}</span> · {totalEnabledInModal} of {modelsList.length} models active
                 </p>
               </div>
             </div>
 
-            <div className="my-3 p-3 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs flex items-start space-x-2.5">
-              <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+            <div className="my-3 p-3 rounded-md bg-warning-bg border border-warning-border text-warning-fg text-xs flex items-start space-x-2.5">
+              <AlertCircle className="w-4 h-4 text-warning-fg shrink-0 mt-0.5" />
               <div className="leading-relaxed">
                 <span className="font-semibold">Security & Cost Policy:</span> All fetched models are set to <strong>OFF by default</strong>. Explicitly toggle ON only the models you want clients to be able to route through this upstream provider.
               </div>
             </div>
 
             {modelsError && (
-              <div className="mb-3 p-2.5 rounded-md bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs">
+              <div className="mb-3 p-2.5 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs">
                 {modelsError}
               </div>
             )}
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 mb-3">
               <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-2.5" />
+                <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-3 top-2.5" />
                 <input
                   type="text"
                   value={modelsSearch}
                   onChange={(e) => setModelsSearch(e.target.value)}
                   placeholder="Filter models (e.g. 4o, sonnet)..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-md skeuo-inset text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-zinc-600"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-md skeuo-inset text-xs text-fg focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
@@ -4320,7 +4261,7 @@ export const UpstreamKeysTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleToggleAllModels(false)}
-                      className="skeuo-btn px-2 py-1.5 rounded-md text-[11px] font-medium text-red-500 cursor-pointer"
+                      className="skeuo-btn px-2 py-1.5 rounded-md text-[11px] font-medium text-danger-fg cursor-pointer"
                       title="Turn OFF all models"
                     >
                       Disable All
@@ -4330,32 +4271,31 @@ export const UpstreamKeysTab: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto min-h-[220px] max-h-[360px] border border-zinc-200 dark:border-zinc-800 rounded-md p-1 divide-y divide-zinc-200/40 dark:divide-zinc-800/40">
+            <div className="flex-1 overflow-y-auto min-h-[220px] max-h-[360px] border border-line rounded-md p-1 divide-y divide-line-subtle">
               {modelsList.length === 0 ? (
-                <div className="py-12 text-center text-xs text-zinc-400 dark:text-zinc-500">
+                <div className="py-12 text-center text-xs text-fg-muted">
                   <Cpu className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p className="font-semibold text-zinc-700 dark:text-zinc-300">No models discovered yet</p>
+                  <p className="font-semibold text-fg-muted">No models discovered yet</p>
                   <p className="mt-1 text-[11px]">
                     Click <strong>"Fetch Models from Provider"</strong> above to auto-discover all models supported by this upstream.
                   </p>
                 </div>
               ) : filteredModels.length === 0 ? (
-                <div className="py-8 text-center text-xs text-zinc-400">
+                <div className="py-8 text-center text-xs text-fg-subtle">
                   No models matching "{modelsSearch}"
                 </div>
               ) : (
                 filteredModels.map((m) => (
                   <div
                     key={m.id}
-                    className="flex items-center justify-between p-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/30 rounded-md transition-colors"
+                    className="flex items-center justify-between p-2.5 hover:bg-surface-3 rounded-md transition-colors"
                   >
                     <div className="flex items-center space-x-2.5 min-w-0 pr-2">
                       <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${m.enabled ? "bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]" : "bg-zinc-500/40"
-                          }`}
+                        className={`w-2 h-2 rounded-full shrink-0 ${m.enabled ? "bg-success-solid shadow-[0_0_6px_var(--success-border)]" : "bg-surface-4" }`}
                       />
                       <div className="min-w-0">
-                        <span className="font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate block">
+                        <span className="font-mono text-xs font-semibold text-fg truncate block">
                           {m.id}
                         </span>
                       </div>
@@ -4363,10 +4303,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
                     <div className="flex items-center space-x-3 shrink-0">
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded ${m.enabled
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                          : "bg-zinc-200/60 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
-                          }`}
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded ${m.enabled ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-3 text-fg-subtle" }`}
                       >
                         {m.enabled ? "ENABLED" : "OFF"}
                       </span>
@@ -4377,14 +4314,10 @@ export const UpstreamKeysTab: React.FC = () => {
                         aria-checked={m.enabled}
                         disabled={togglingModelId === m.id}
                         onClick={() => handleToggleModel(m.id, m.enabled)}
-                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-zinc-700/50 transition-colors duration-150 ease-in-out focus:outline-none ${m.enabled
-                          ? "bg-emerald-600 shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)]"
-                          : "bg-zinc-300 dark:bg-zinc-800"
-                          }`}
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-150 ease-in-out focus:outline-none ${m.enabled ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3" }`}
                       >
                         <span
-                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-150 ease-in-out ${m.enabled ? "translate-x-4" : "translate-x-0"
-                            }`}
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-150 ease-in-out ${m.enabled ? "translate-x-4" : "translate-x-0" }`}
                         />
                       </button>
                     </div>
@@ -4393,8 +4326,8 @@ export const UpstreamKeysTab: React.FC = () => {
               )}
             </div>
 
-            <div className="mt-4 pt-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs">
-              <span className="text-zinc-400 text-[11px]">
+            <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
+              <span className="text-fg-subtle text-[11px]">
                 Showing {filteredModels.length} of {modelsList.length} models
               </span>
               <button
@@ -4412,26 +4345,26 @@ export const UpstreamKeysTab: React.FC = () => {
       {/* GitHub Copilot Device Code Flow Modal */}
       {copilotModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4"
           onClick={closeCopilotModal}
         >
           <div
-            className="skeuo-card max-w-md w-full p-6 rounded-2xl border border-zinc-300 dark:border-zinc-700 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150"
+            className="skeuo-modal rounded-lg max-w-md w-full p-6 rounded-2xl border border-line shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center justify-between pb-3 border-b border-line">
               <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center border border-zinc-700 shadow-xs">
-                  <GithubIcon className="w-4 h-4 text-white" />
+                <div className="w-8 h-8 rounded-lg bg-surface-2 text-fg flex items-center justify-center border border-line shadow-xs">
+                  <GithubIcon className="w-4 h-4 text-fg" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center space-x-1.5">
+                  <h3 className="text-sm font-bold text-fg flex items-center space-x-1.5">
                     <span>Connect GitHub Copilot</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-300 font-semibold border border-zinc-700">
+                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-3 text-fg-muted font-semibold border border-line">
                       OAuth 2.0
                     </span>
                   </h3>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className="text-[11px] text-fg-subtle">
                     Device Code Authorization Flow
                   </p>
                 </div>
@@ -4439,21 +4372,21 @@ export const UpstreamKeysTab: React.FC = () => {
               <button
                 type="button"
                 onClick={closeCopilotModal}
-                className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-600 transition-colors inline-block cursor-pointer"
+                className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
                 title="Close"
               />
             </div>
 
             {copilotLoading ? (
               <div className="py-10 text-center space-y-3">
-                <Loader2 className="w-8 h-8 mx-auto animate-spin text-zinc-600 dark:text-zinc-300" />
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                <Loader2 className="w-8 h-8 mx-auto animate-spin text-fg-muted" />
+                <p className="text-xs text-fg-subtle">
                   {copilotStatusText || "Connecting to GitHub..."}
                 </p>
               </div>
             ) : copilotError ? (
-              <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs space-y-3 text-center">
-                <AlertCircle className="w-6 h-6 mx-auto text-red-500" />
+              <div className="p-4 rounded-xl bg-danger-bg border border-danger-border text-danger-fg text-xs space-y-3 text-center">
+                <AlertCircle className="w-6 h-6 mx-auto text-danger-fg" />
                 <p className="font-semibold">{copilotError}</p>
                 <div className="flex items-center justify-center space-x-2 pt-1">
                   <button
@@ -4466,7 +4399,7 @@ export const UpstreamKeysTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={closeCopilotModal}
-                    className="px-3 py-1.5 rounded-md text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                    className="px-3 py-1.5 rounded-md text-xs text-fg-subtle hover:text-fg cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -4475,11 +4408,11 @@ export const UpstreamKeysTab: React.FC = () => {
             ) : copilotDeviceInfo ? (
               <div className="space-y-4">
                 {/* Step 1: User Code */}
-                <div className="p-4 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-center space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">
+                <div className="p-4 rounded-xl bg-surface-2 border border-line text-center space-y-2">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
                     Step 1: Copy Verification Code
                   </span>
-                  <div className="text-2xl font-mono font-extrabold tracking-widest text-zinc-900 dark:text-zinc-100 select-all">
+                  <div className="text-2xl font-mono font-extrabold tracking-widest text-fg select-all">
                     {copilotDeviceInfo.user_code}
                   </div>
                   <button
@@ -4491,11 +4424,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         setTimeout(() => setCopilotCopied(false), 3000);
                       } catch (e) { }
                     }}
-                    className={`px-3.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer transition-colors shadow-xs ${
-                      copilotCopied
-                        ? "bg-emerald-500 text-white"
-                        : "bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-300 dark:hover:bg-zinc-700 border border-zinc-300/60 dark:border-zinc-700"
-                    }`}
+                    className={`px-3.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer transition-colors shadow-xs ${ copilotCopied ? "bg-success-solid text-fg-inverse" : "bg-surface-3 text-fg hover:bg-surface-4 border border-line" }`}
                   >
                     {copilotCopied ? (
                       <>
@@ -4513,7 +4442,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
                 {/* Step 2: Open GitHub link */}
                 <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block text-center">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block text-center">
                     Step 2: Enter Code on GitHub
                   </span>
                   <a
@@ -4526,7 +4455,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         setCopilotCopied(true);
                       } catch (e) { }
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
+                    className="w-full py-2.5 px-4 rounded-xl bg-surface-2 text-fg hover:bg-surface-3 font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
                   >
                     <GithubIcon className="w-4 h-4" />
                     <span>Open github.com/login/device</span>
@@ -4535,11 +4464,11 @@ export const UpstreamKeysTab: React.FC = () => {
                 </div>
 
                 {/* Step 3: Polling Status & Manual Check */}
-                <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-2.5 text-center">
+                <div className="pt-2 border-t border-line space-y-2.5 text-center">
                   {copilotStatus === "polling" && (
                     <div className="space-y-2">
-                      <div className="flex items-center justify-center space-x-2 text-xs text-zinc-500 dark:text-zinc-400">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                      <div className="flex items-center justify-center space-x-2 text-xs text-fg-subtle">
+                        <span className="w-2 h-2 rounded-full bg-success-solid animate-ping" />
                         <span className="text-[11px]">{copilotStatusText}</span>
                       </div>
                       <button
@@ -4549,14 +4478,14 @@ export const UpstreamKeysTab: React.FC = () => {
                         className="skeuo-btn px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
                         title="Click to check right away if you just approved on GitHub"
                       >
-                        <RefreshCw className={`w-3.5 h-3.5 ${copilotChecking ? "animate-spin text-emerald-500" : ""}`} />
+                        <RefreshCw className={`w-3.5 h-3.5 ${copilotChecking ? "animate-spin text-success-fg" : ""}`} />
                         <span>{copilotChecking ? "Checking authorization..." : "Check Authorization Now"}</span>
                       </button>
                     </div>
                   )}
                   {copilotStatus === "success" && (
-                    <div className="flex items-center justify-center space-x-2 text-xs text-emerald-600 dark:text-emerald-400 font-bold animate-in fade-in py-1">
-                      <CheckCircle2 className="w-4.5 h-4.5 text-emerald-500" />
+                    <div className="flex items-center justify-center space-x-2 text-xs text-success-fg font-bold animate-in fade-in py-1">
+                      <CheckCircle2 className="w-4.5 h-4.5 text-success-fg" />
                       <span>{copilotStatusText}</span>
                     </div>
                   )}
@@ -4580,26 +4509,26 @@ export const UpstreamKeysTab: React.FC = () => {
       {/* Antigravity Google OAuth Flow Modal */}
       {antigravityModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setAntigravityModalOpen(false)}
         >
           <div
-            className="skeuo-card max-w-md w-full p-6 rounded-2xl border border-zinc-300 dark:border-zinc-700 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150"
+            className="skeuo-modal rounded-lg max-w-md w-full p-6 rounded-2xl border border-line shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center justify-between pb-3 border-b border-line">
               <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center border border-indigo-500 shadow-xs">
-                  <Rocket className="w-4 h-4 text-white" />
+                <div className="w-8 h-8 rounded-lg bg-brand text-fg flex items-center justify-center border border-brand-500 shadow-xs">
+                  <Rocket className="w-4 h-4 text-fg" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center space-x-1.5">
+                  <h3 className="text-sm font-bold text-fg flex items-center space-x-1.5">
                     <span>Connect Antigravity</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold border border-indigo-500/20">
+                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-semibold border border-brand-500">
                       Google OAuth
                     </span>
                   </h3>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className="text-[11px] text-fg-subtle">
                     Cloud Code Assist Authorization
                   </p>
                 </div>
@@ -4607,21 +4536,21 @@ export const UpstreamKeysTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAntigravityModalOpen(false)}
-                className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-600 transition-colors inline-block cursor-pointer"
+                className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
                 title="Close"
               />
             </div>
 
             {antigravityLoading && antigravityStatus === "idle" ? (
               <div className="py-10 text-center space-y-3">
-                <Loader2 className="w-8 h-8 mx-auto animate-spin text-indigo-500" />
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                <Loader2 className="w-8 h-8 mx-auto animate-spin text-brand-400" />
+                <p className="text-xs text-fg-subtle">
                   {antigravityStatusText || "Generating authorization link..."}
                 </p>
               </div>
             ) : antigravityError && antigravityStatus === "error" && !antigravityAuthUrl ? (
-              <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs space-y-3 text-center">
-                <AlertCircle className="w-6 h-6 mx-auto text-red-500" />
+              <div className="p-4 rounded-xl bg-danger-bg border border-danger-border text-danger-fg text-xs space-y-3 text-center">
+                <AlertCircle className="w-6 h-6 mx-auto text-danger-fg" />
                 <p className="font-semibold">{antigravityError}</p>
                 <button
                   type="button"
@@ -4635,27 +4564,27 @@ export const UpstreamKeysTab: React.FC = () => {
               <div className="space-y-4">
                 {/* Step 1: Open Google Sign-In */}
                 <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
                     Step 1: Sign In & Authorize with Google
                   </span>
                   <a
                     href={antigravityAuthUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
+                    className="w-full py-2.5 px-4 rounded-xl bg-brand hover:bg-brand-hover text-fg font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
                   >
-                    <GoogleIcon className="w-4 h-4 bg-white p-0.5 rounded-full" />
+                    <GoogleIcon className="w-4 h-4 bg-surface-2 p-0.5 rounded-full" />
                     <span>Open Google Sign-In Page</span>
                     <ExternalLink className="w-3.5 h-3.5 opacity-80" />
                   </a>
-                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                  <p className="text-[10px] text-fg-subtle leading-relaxed">
                     Sign in to your Google account and grant Cloud Code permissions. After approval, you will be redirected to the callback URL.
                   </p>
                 </div>
 
                 {/* Step 2: Paste Callback URL or Code */}
                 <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
                     Step 2: Paste Callback URL, Code, or ya29 Token
                   </span>
                   <div className="space-y-1.5">
@@ -4666,17 +4595,17 @@ export const UpstreamKeysTab: React.FC = () => {
                         setAntigravityError("");
                       }}
                       placeholder="Paste redirected callback URL (http://localhost:51121/oauth-callback?code=...) or code parameter or active ya29 token"
-                      className="w-full h-20 px-3 py-2 text-xs font-mono rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className="w-full h-20 px-3 py-2 text-xs font-mono rounded-lg border border-line bg-surface-2 text-fg focus:outline-none focus:ring-1 focus:ring-ring"
                     />
                     {antigravityError && (
-                      <p className="text-[11px] text-red-500 font-medium">{antigravityError}</p>
+                      <p className="text-[11px] text-danger-fg font-medium">{antigravityError}</p>
                     )}
                   </div>
                   <button
                     type="button"
                     onClick={handleExchangeAntigravity}
                     disabled={antigravityLoading || !antigravityCode.trim()}
-                    className="w-full py-2 px-4 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 font-bold text-xs flex items-center justify-center space-x-2 cursor-pointer transition-all disabled:opacity-50"
+                    className="w-full py-2 px-4 rounded-lg bg-surface-2 text-fg hover:bg-surface-4 font-bold text-xs flex items-center justify-center space-x-2 cursor-pointer transition-all disabled:opacity-50"
                   >
                     {antigravityLoading ? (
                       <>
@@ -4694,9 +4623,9 @@ export const UpstreamKeysTab: React.FC = () => {
 
                 {/* Status indicator */}
                 {antigravityStatus === "success" && (
-                  <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 text-center">
-                    <div className="flex items-center justify-center space-x-2 text-xs text-emerald-600 dark:text-emerald-400 font-bold animate-in fade-in">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <div className="pt-2 border-t border-line text-center">
+                    <div className="flex items-center justify-center space-x-2 text-xs text-success-fg font-bold animate-in fade-in">
+                      <CheckCircle2 className="w-4 h-4 text-success-fg" />
                       <span>{antigravityStatusText}</span>
                     </div>
                   </div>
@@ -4720,26 +4649,26 @@ export const UpstreamKeysTab: React.FC = () => {
       {/* OpenAI Codex OAuth Flow Modal */}
       {codexModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setCodexModalOpen(false)}
         >
           <div
-            className="skeuo-card max-w-md w-full p-6 rounded-2xl border border-zinc-300 dark:border-zinc-700 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150"
+            className="skeuo-modal rounded-lg max-w-md w-full p-6 rounded-2xl border border-line shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center justify-between pb-3 border-b border-line">
               <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center border border-emerald-500 shadow-xs">
-                  <OpenAIIcon className="w-4 h-4 text-white" />
+                <div className="w-8 h-8 rounded-lg bg-success-solid text-fg-inverse flex items-center justify-center border border-success-border shadow-xs">
+                  <OpenAIIcon className="w-4 h-4 text-fg" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center space-x-1.5">
+                  <h3 className="text-sm font-bold text-fg flex items-center space-x-1.5">
                     <span>Connect OpenAI Codex</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/20">
+                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-success-bg text-success-fg font-semibold border border-success-border">
                       OAuth PKCE
                     </span>
                   </h3>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className="text-[11px] text-fg-subtle">
                     ChatGPT Codex CLI Authorization
                   </p>
                 </div>
@@ -4747,21 +4676,21 @@ export const UpstreamKeysTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCodexModalOpen(false)}
-                className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-600 transition-colors inline-block cursor-pointer"
+                className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
                 title="Close"
               />
             </div>
 
             {codexLoading && codexStatus === "idle" ? (
               <div className="py-10 text-center space-y-3">
-                <Loader2 className="w-8 h-8 mx-auto animate-spin text-emerald-500" />
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                <Loader2 className="w-8 h-8 mx-auto animate-spin text-success-fg" />
+                <p className="text-xs text-fg-subtle">
                   {codexStatusText || "Starting local listener and generating authorization link..."}
                 </p>
               </div>
             ) : codexError && codexStatus === "error" && !codexAuthUrl ? (
-              <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs space-y-3 text-center">
-                <AlertCircle className="w-6 h-6 mx-auto text-red-500" />
+              <div className="p-4 rounded-xl bg-danger-bg border border-danger-border text-danger-fg text-xs space-y-3 text-center">
+                <AlertCircle className="w-6 h-6 mx-auto text-danger-fg" />
                 <p className="font-semibold">{codexError}</p>
                 <button
                   type="button"
@@ -4775,27 +4704,27 @@ export const UpstreamKeysTab: React.FC = () => {
               <div className="space-y-4">
                 {/* Step 1: Open OpenAI Sign-In */}
                 <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
                     Step 1: Sign In & Authorize with OpenAI
                   </span>
                   <a
                     href={codexAuthUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
+                    className="w-full py-2.5 px-4 rounded-xl bg-success-solid hover:bg-success-solid text-fg-inverse font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
                   >
-                    <OpenAIIcon className="w-4 h-4 text-white" />
+                    <OpenAIIcon className="w-4 h-4 text-fg" />
                     <span>Open OpenAI Authorization Page</span>
                     <ExternalLink className="w-3.5 h-3.5 opacity-80" />
                   </a>
-                  <div className="p-2.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[11px] text-zinc-600 dark:text-zinc-400 flex items-start space-x-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping mt-1 shrink-0" />
+                  <div className="p-2.5 rounded-lg bg-surface-2 border border-line text-[11px] text-fg-subtle flex items-start space-x-2">
+                    <span className="w-2 h-2 rounded-full bg-success-solid animate-ping mt-1 shrink-0" />
                     <div>
-                      <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                      <p className="font-semibold text-fg">
                         Automatic Callback Listener Active
                       </p>
                       <p className="text-[10px] mt-0.5">
-                        Listening on <code className="text-emerald-600 dark:text-emerald-400 font-mono">http://localhost:{codexLocalPort}</code>. Once approved in your browser, Neko-Router will automatically complete the connection!
+                        Listening on <code className="text-success-fg font-mono">http://localhost:{codexLocalPort}</code>. Once approved in your browser, Neko-Router will automatically complete the connection!
                       </p>
                     </div>
                   </div>
@@ -4803,7 +4732,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
                 {/* Step 2: Fallback paste */}
                 <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
                     Step 2: Manual Fallback (Paste URL, Code, or Token)
                   </span>
                   <div className="space-y-1.5">
@@ -4814,17 +4743,17 @@ export const UpstreamKeysTab: React.FC = () => {
                         setCodexError("");
                       }}
                       placeholder="Paste redirected callback URL (http://localhost:1455/auth/callback?code=...), code parameter, or active ChatGPT session token"
-                      className="w-full h-20 px-3 py-2 text-xs font-mono rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full h-20 px-3 py-2 text-xs font-mono rounded-lg border border-line bg-surface-2 text-fg focus:outline-none focus:ring-1 focus:ring-ring"
                     />
                     {codexError && (
-                      <p className="text-[11px] text-red-500 font-medium">{codexError}</p>
+                      <p className="text-[11px] text-danger-fg font-medium">{codexError}</p>
                     )}
                   </div>
                   <button
                     type="button"
                     onClick={handleExchangeCodex}
                     disabled={codexLoading || !codexCode.trim()}
-                    className="w-full py-2 px-4 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 font-bold text-xs flex items-center justify-center space-x-2 cursor-pointer transition-all disabled:opacity-50"
+                    className="w-full py-2 px-4 rounded-lg bg-surface-2 text-fg hover:bg-surface-4 font-bold text-xs flex items-center justify-center space-x-2 cursor-pointer transition-all disabled:opacity-50"
                   >
                     {codexLoading ? (
                       <>
@@ -4842,9 +4771,9 @@ export const UpstreamKeysTab: React.FC = () => {
 
                 {/* Status indicator */}
                 {codexStatus === "success" && (
-                  <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 text-center">
-                    <div className="flex items-center justify-center space-x-2 text-xs text-emerald-600 dark:text-emerald-400 font-bold animate-in fade-in">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <div className="pt-2 border-t border-line text-center">
+                    <div className="flex items-center justify-center space-x-2 text-xs text-success-fg font-bold animate-in fade-in">
+                      <CheckCircle2 className="w-4 h-4 text-success-fg" />
                       <span>{codexStatusText}</span>
                     </div>
                   </div>
@@ -4868,36 +4797,36 @@ export const UpstreamKeysTab: React.FC = () => {
       {/* BandelBanget Pass-Through Information & Controls Modal */}
       {passThroughModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setPassThroughModalOpen(false)}
         >
           <div
-            className="skeuo-card max-w-lg w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="skeuo-modal rounded-lg max-w-lg w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* macOS Dot Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center justify-between pb-3 border-b border-line">
               <div className="flex items-center space-x-3">
                 <div className="flex items-center space-x-1.5">
                   <button
                     type="button"
                     onClick={() => setPassThroughModalOpen(false)}
-                    className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-600 transition-colors inline-block cursor-pointer"
+                    className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
                     title="Close"
                   />
-                  <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block" />
-                  <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block" />
+                  <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
+                  <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
                 </div>
                 <div>
                   <div className="flex items-center space-x-2">
-                    <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    <h3 className="text-sm font-bold text-fg">
                       BandelBanget
                     </h3>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-400 font-bold border border-purple-500/30">
+                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-bold border border-brand-500">
                       Follow Upstream
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className="text-[11px] text-fg-subtle">
                     Zero-Key Transparent Forwarding Proxy
                   </p>
                 </div>
@@ -4911,12 +4840,12 @@ export const UpstreamKeysTab: React.FC = () => {
 
               if (isActive) {
                 return (
-                  <div className="p-4 rounded-xl bg-purple-950/20 border border-purple-800/40 text-xs space-y-2">
-                    <div className="flex items-center space-x-2 text-purple-300 font-bold">
-                      <Radio className="w-4 h-4 text-purple-400 animate-pulse" />
+                  <div className="p-4 rounded-xl bg-brand-subtle border border-brand-500 text-xs space-y-2">
+                    <div className="flex items-center space-x-2 text-brand-300 font-bold">
+                      <Radio className="w-4 h-4 text-brand-300 animate-pulse" />
                       <span>Direct Pass-Through Active ({modalLinkedKeys.length} Secret Key{modalLinkedKeys.length > 1 ? "s" : ""} Linked)</span>
                     </div>
-                    <p className="text-zinc-300 text-[11px] leading-relaxed">
+                    <p className="text-fg-muted text-[11px] leading-relaxed">
                       Requests to BandelBanget models are forwarded transparently using client-supplied credentials (pass-through). Model validation is 100% bypassed to follow upstream directly. <strong>Neko-Router does not require, store, or rotate API keys</strong> for this mode.
                     </p>
                   </div>
@@ -4925,12 +4854,12 @@ export const UpstreamKeysTab: React.FC = () => {
 
               if (passThroughUpstream) {
                 return (
-                  <div className="p-4 rounded-xl bg-zinc-900/40 border border-zinc-800 text-xs space-y-2">
-                    <div className="flex items-center space-x-2 text-emerald-400 font-bold">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs space-y-2">
+                    <div className="flex items-center space-x-2 text-success-fg font-bold">
+                      <span className="w-2 h-2 rounded-full bg-success-solid" />
                       <span>Pass-Through Ready</span>
                     </div>
-                    <p className="text-zinc-400 text-[11px] leading-relaxed">
+                    <p className="text-fg-subtle text-[11px] leading-relaxed">
                       Provider is enabled. It is considered actively routed once configured in <strong>Create AI Proxy Secret Key</strong> (Endpoint & Keys menu) by enabling BandelBanget [Pass-Through].
                     </p>
                   </div>
@@ -4938,12 +4867,12 @@ export const UpstreamKeysTab: React.FC = () => {
               }
 
               return (
-                <div className="p-4 rounded-xl bg-zinc-900/40 border border-zinc-800 text-xs space-y-2">
-                  <div className="flex items-center space-x-2 text-zinc-400 font-bold">
-                    <span className="w-2 h-2 rounded-full bg-zinc-500" />
+                <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs space-y-2">
+                  <div className="flex items-center space-x-2 text-fg-subtle font-bold">
+                    <span className="w-2 h-2 rounded-full bg-surface-4" />
                     <span>Pass-Through Not Configured</span>
                   </div>
-                  <p className="text-zinc-400 text-[11px] leading-relaxed">
+                  <p className="text-fg-subtle text-[11px] leading-relaxed">
                     Click <strong>Enable Pass-Through</strong> below to add BandelBanget. No API keys or secret strings are required. Model filtering is bypassed to follow upstream directly.
                   </p>
                 </div>
@@ -4952,34 +4881,34 @@ export const UpstreamKeysTab: React.FC = () => {
 
             {/* Configuration Details Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-1">
-                <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
+              <div className="p-3 rounded-lg bg-surface-2 border border-line space-y-1">
+                <span className="text-[10px] font-bold text-fg-subtle uppercase tracking-wider block">
                   Target Endpoint
                 </span>
-                <span className="font-mono text-zinc-800 dark:text-zinc-200 truncate block font-semibold text-[11px]">
+                <span className="font-mono text-fg truncate block font-semibold text-[11px]">
                   {passThroughUpstream?.baseUrl || "https://bandelbanget.xyz/v1"}
                 </span>
               </div>
 
-              <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-1">
-                <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
+              <div className="p-3 rounded-lg bg-surface-2 border border-line space-y-1">
+                <span className="text-[10px] font-bold text-fg-subtle uppercase tracking-wider block">
                   Auth Mode
                 </span>
-                <span className="text-emerald-500 font-semibold text-[11px] flex items-center space-x-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 animate-pulse" />
+                <span className="text-success-fg font-semibold text-[11px] flex items-center space-x-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1 animate-pulse" />
                   <span>Client-supplied Token (Zero Keys)</span>
                 </span>
               </div>
             </div>
 
             {/* Footer with Actions */}
-            <div className="flex items-center justify-between pt-3 border-t border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center justify-between pt-3 border-t border-line">
               {passThroughUpstream ? (
                 <button
                   type="button"
                   onClick={handleDisablePassThrough}
                   disabled={passThroughLoading}
-                  className="px-3 py-1.5 rounded-md text-xs font-semibold text-red-500 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-md text-xs font-semibold text-danger-fg hover:text-danger-fg hover:bg-danger-bg transition-colors cursor-pointer"
                 >
                   {passThroughLoading ? "Removing..." : "Remove Pass-Through"}
                 </button>
@@ -4988,7 +4917,7 @@ export const UpstreamKeysTab: React.FC = () => {
                   type="button"
                   onClick={handleEnablePassThrough}
                   disabled={passThroughLoading}
-                  className="skeuo-btn-primary px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer text-white bg-emerald-600 hover:bg-emerald-500"
+                  className="skeuo-btn-primary px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer text-fg-inverse bg-success-solid hover:bg-success-solid"
                 >
                   {passThroughLoading ? "Enabling..." : "Enable Pass-Through"}
                 </button>
