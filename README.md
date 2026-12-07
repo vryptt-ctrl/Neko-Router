@@ -18,9 +18,10 @@ High-performance, ultra-low overhead headless AI Gateway & Router designed for O
   - **Caveman Mode**: Injects ultra-dense conciseness directives to strip conversational fluff, preambles, greetings, and apologies, slashing completion tokens.
   - **Whitespace & Prompt Minifier**: Normalizes excessive line breaks and trailing whitespace before tokenizer processing.
 - **Client Key Management & Token Quota Limiting**: Generate client access keys with standard `sk-neko-...` prefix, protected by both a requests-per-minute rate limiter and a total cumulative **Token Quota Limiter** (HTTP 429 `insufficient_quota` on exhaustion).
+- **Built-in Playground**: Chat-test any routed model from the dashboard using OpenAI Chat or Anthropic Messages format, with streaming, per-response latency, TTFT, token, TPS and cost metrics. Client keys stay server-side.
 - **Upstream Providers, Multi-Key Pools & Model Routing**: Configure OpenAI and Anthropic providers with multi-key pools for automatic key rotation and load balancing, custom base URLs (e.g. Ollama, vLLM, OpenRouter), priority weights, request timeouts, and live connection testing.
 - **Elysia Eden Ready**: Directly export `App` type (`export type App = typeof app`) for 100% end-to-end type-safe consumption in any frontend or service using `@elysiajs/eden`.
-- **6-Digit Master PIN Security**: Default PIN `123456` secures admin and configuration endpoints, secured with `Bun.password` (bcrypt) hashing and signed HTTP-only cookie sessions.
+- **Multi-User Auth with Invite Codes**: Owner-created invite codes let team members register with a username and password. Roles (`owner`, `admin`) gate access, sessions are signed HTTP-only JWT cookies, and passwords are hashed with `Bun.password` (bcrypt).
 - **SQLite Database Management**: Export checkpointed `.sqlite` backups; import databases with automatic SQLite magic header and schema integrity checks.
 - **HTTPS-Only API Enforcement**: Optional global switch in Settings to reject unencrypted HTTP requests to AI proxy endpoints, enforcing TLS encryption and inspecting `X-Forwarded-Proto` reverse proxy headers.
 - **Interactive API Documentation**: Built-in Swagger/OpenAPI UI available at `/swagger` and complete integration docs in `API_Docs.md`.
@@ -40,7 +41,9 @@ Neko-Router/
 │   ├── middleware/
 │   │   └── auth.ts             # Cookie, Bearer JWT, and client key auth guard
 │   ├── routes/
-│   │   ├── auth.ts             # Status, login, change-pin, logout
+│   │   ├── auth.ts             # Status, setup, register, login, logout
+│   │   ├── users.ts            # Owner-only user & role management
+│   │   ├── invites.ts          # Owner-only invite code generation
 │   │   ├── keys.ts             # Client API keys CRUD (sk-neko-...)
 │   │   ├── api-keys.ts         # Router integration API keys
 │   │   ├── upstreams.ts        # Upstream keys CRUD, alias generator & test
@@ -49,7 +52,7 @@ Neko-Router/
 │ │ ├── tools.ts # /v1/tools/search & /v1/tools/fetch
 │ │ └── proxy.ts # /v1/chat/completions, /v1/models, /v1/models/status, /v1/messages
 │   ├── services/
-│   │   ├── auth.ts             # 6-digit PIN bcrypt verification & client key validation
+│   │   ├── auth.ts             # User, invite & password verification helpers
 │   │   ├── router.ts           # Upstream selection & load balancing
 │   │   ├── telemetry.ts        # Asynchronous telemetry logger & cached token counters
 │ │ ├── optimizer.ts # RTK compression, Caveman mode, response cache engine
@@ -93,6 +96,11 @@ Server endpoints:
 - **API Root**: [http://localhost:3000](http://localhost:3000)
 - **Interactive Swagger OpenAPI Docs**: [http://localhost:3000/swagger](http://localhost:3000/swagger)
 - **Health Check**: [http://localhost:3000/health](http://localhost:3000/health)
+
+### Security-related environment variables
+- `JWT_SECRET` — optional. Leave blank to auto-generate a strong secret persisted in the database. Weak/known placeholders are ignored.
+- `CORS_ORIGINS` — comma-separated allowlist of browser origins. Empty means same-origin only (recommended).
+- `SETUP_TOKEN` — optional token required by the first-owner setup endpoint. Recommended when the instance is reachable from the network before setup.
 
 ---
 
@@ -208,9 +216,17 @@ curl -N http://localhost:3000/v1/chat/completions \
 |---|---|---|---|
 | `GET` | `/health` | Healthcheck & system status | No |
 | `GET` | `/swagger` | Interactive Swagger API docs | No |
-| `GET` | `/api/auth/status` | Check default PIN & session status | No |
-| `POST` | `/api/auth/login` | Login with 6-digit Master PIN | No |
-| `POST` | `/api/auth/change-pin` | Change 6-digit Master PIN | Session / Key |
+| `GET` | `/api/auth/status` | Check setup requirement & session status | No |
+| `POST` | `/api/auth/setup` | Create the first owner account | No (only when empty) |
+| `POST` | `/api/auth/register` | Register with an invite code | Invite code |
+| `POST` | `/api/auth/login` | Login with username & password | No |
+| `POST` | `/api/auth/change-password` | Change your own password | Session |
+| `POST` | `/api/auth/logout-all` | Invalidate every session for your account | Session |
+| `GET` | `/api/users` | List dashboard users | Owner session |
+| `GET` | `/api/invites` | List invite codes | Owner session |
+| `GET` | `/api/playground/bootstrap` | List sanitized client keys for Playground | Session |
+| `POST` | `/api/playground/chat` | Playground chat (OpenAI format, streaming supported) | Session |
+| `POST` | `/api/playground/messages` | Playground chat (Anthropic Messages format) | Session |
 | `GET` | `/api/keys` | List client access keys & token quotas | Session / Key |
 | `POST` | `/api/keys` | Generate new client access key (`sk-neko-...`) | Session / Key |
 | `GET` | `/api/upstreams` | List configured upstream provider keys | Session / Key |

@@ -23,12 +23,13 @@ Comprehensive API integration documentation for **Neko-Router**, a high-performa
    - [cURL Streaming & Non-Streaming](#e-curl-examples)
    - [Elysia Eden Treaty (TypeScript End-to-End Type Safety)](#f-elysia-eden-treaty-typescript)
 5. [Router Management APIs](#5-router-management-apis)
-   - [Authentication & PIN Endpoints](#a-authentication--pin-endpoints)
+   - [Authentication & Account Endpoints](#a-authentication--account-endpoints)
    - [Client Access Keys Management](#b-client-keys-endpoints)
    - [Upstream Router Keys Management](#c-upstream-router-keys-endpoints)
    - [Telemetry & Token Analytics](#d-telemetry--token-logs-endpoints)
    - [Database & System Diagnostics](#e-database--system-endpoints)
    - [Global Prompt & Token Optimizers](#f-global-prompt--token-optimizers)
+   - [Playground Endpoints](#g-playground-endpoints)
 6. [Response Codes & Error Handling](#6-response-codes--error-handling)
 
 ---
@@ -60,10 +61,12 @@ Every client key can have:
 - **Token Quota Limiter (`tokenLimit`):** Maximum cumulative tokens (Prompt + Completion) allowed. When exhausted, the router immediately blocks requests with HTTP `429 Too Many Requests` (`insufficient_quota`).
 - **Rate Limiter (`rateLimit`):** Maximum requests allowed per 60-second sliding window.
 
-### D. Master PIN / Admin Session
+### D. Multi-User Admin Session
 Used to secure the administrative router dashboard.
+- On first boot, `/api/auth/setup` creates the first **owner** account (username + password).
+- Owners generate invite codes (`/api/invites`) that allow others to register via `/api/auth/register`.
 - Logging in via `/api/auth/login` issues a signed HTTP-only cookie (`session`) and a JWT bearer token.
-- Factory default PIN: `123456` (strictly requires setting a new 6-digit PIN on initial setup).
+- Roles: `owner` (full access + user/invite management) and `admin` (router management).
 
 ---
 
@@ -534,9 +537,10 @@ console.log(health?.status); // "ok"
 const { data: models } = await api.v1.models.get();
 console.log(models?.data); // Array of Model objects
 
-// 3. Authenticate with Master PIN
+// 3. Authenticate with username & password
 const { data: authResult } = await api.api.auth.login.post({
-  pin: "123456",
+  username: "owner",
+  password: "my-secret-password",
 });
 
 const token = authResult?.token;
@@ -572,55 +576,88 @@ console.log("Generated Key:", newKey?.key); // "sk-neko-..."
 
 All `/api/*` management endpoints can be authenticated via an **Admin Session Cookie**, an **Admin Bearer Token** (`Authorization: Bearer <admin-token>`), or a **Client Key** (`Authorization: Bearer <client-key>` / `x-api-key: <client-key>`).
 
-### A. Authentication & PIN / Password Endpoints
+### A. Authentication & Account Endpoints
 
 #### 1. Check Authentication Status
 - **`GET /api/auth/status`**
 - **Response:**
   ```json
   {
-    "isDefaultPin": false,
+    "setupRequired": false,
     "authenticated": true,
-    "hasPassword": true
+    "user": {
+      "id": "usr_...",
+      "username": "owner",
+      "role": "owner",
+      "isActive": true,
+      "createdAt": 1796614572025,
+      "lastLoginAt": null
+    },
+    "turnstileEnabled": false,
+    "turnstileSiteKey": ""
   }
   ```
-- `hasPassword` indicates whether a master password has been configured. When `true`, login requires both PIN and password.
+- `setupRequired` is `true` while no user account exists yet.
 
-#### 2. Login with Master PIN (+ Password when configured)
+#### 2. First-Time Owner Setup
+- **`POST /api/auth/setup`**
+- **Body:** `{ "username": "owner", "password": "my-secret-password", "setupToken": "optional" }`
+- Only allowed while no accounts exist. `setupToken` is required when the server is configured with `SETUP_TOKEN`. Sets the session cookie and returns `{ success, token, user }`.
+
+#### 3. Register with Invite Code
+- **`POST /api/auth/register`**
+- **Body:** `{ "inviteCode": "...", "username": "alice", "password": "my-secret-password" }`
+- The invite must be active, unused, and unexpired. Sets the session cookie and returns `{ success, token, user }`.
+
+#### 4. Login
 - **`POST /api/auth/login`**
-- **Body:** `{ "pin": "654321", "password": "my-secret-password" }`
-- `password` is required once a master password has been set via `/api/auth/change-password`; otherwise login is PIN-only.
+- **Body:** `{ "username": "owner", "password": "my-secret-password", "turnstileToken": "..." }`
+- `turnstileToken` is required only when Cloudflare Turnstile is configured.
 - **Response:**
   ```json
   {
     "success": true,
     "token": "eyJhbGciOiJIUzI1NiIsIn...",
-    "isDefaultPin": false
+    "user": { "id": "usr_...", "username": "owner", "role": "owner" }
   }
   ```
 
-#### 3. Change 6-Digit Master PIN
-- **`POST /api/auth/change-pin`**
-- **Body:** `{ "currentPin": "123456", "newPin": "654321" }`
-- **Response:**
+#### 5. Current User
+- **`GET /api/auth/me`**
+- **Response:** `{ "success": true, "user": { ... } }`
+
+#### 6. Change Own Password
+- **`POST /api/auth/change-password`**
+- **Body:** `{ "currentPassword": "old-password", "newPassword": "my-secret-password" }`
+- `newPassword` must be at least 8 characters. Existing sessions are invalidated, and a fresh session token is returned.
+- **Response:** `{ "success": true, "message": "Password updated successfully", "token": "..." }`
+
+#### 7. Logout
+- **`POST /api/auth/logout`**
+- **Response:** `{ "success": true }`
+
+#### 8. Logout From All Devices
+- **`POST /api/auth/logout-all`**
+- Invalidates every existing session for the account by bumping its token version.
+
+#### 9. User Management (Owner only)
+- **`GET /api/users`** → `{ success, users: [...] }`
+- **`PATCH /api/users/:id`** → body `{ "role": "owner" | "admin", "isActive": true }`
+- **`POST /api/users/:id/reset-password`** → body `{ "newPassword": "..." }`
+- **`DELETE /api/users/:id`** → delete an account
+- The last active owner cannot be demoted, deactivated, or deleted.
+
+#### 10. Invite Management (Owner only)
+- **`GET /api/invites`** → list invites with `status` (`active` | `used` | `expired`)
+- **`POST /api/invites`** → body `{ "role": "admin", "expiresInHours": 48 }`
   ```json
   {
     "success": true,
-    "message": "PIN updated successfully",
-    "token": "..."
+    "code": "single-use-code-shown-once",
+    "invite": { "id": "inv_...", "role": "admin", "status": "active" }
   }
   ```
-
-#### 4. Set / Change Master Password
-- **`POST /api/auth/change-password`**
-- **Body (first time, no password set):** `{ "currentPin": "654321", "newPassword": "my-secret-password" }`
-- **Body (password already set):** `{ "currentPassword": "old-password", "newPassword": "my-secret-password" }`
-- `newPassword` must be at least 8 characters. Once set, login requires both the PIN and this password.
-- **Response:** `{ "success": true, "message": "Password updated successfully" }`
-
-#### 5. Logout
-- **`POST /api/auth/logout`**
-- **Response:** `{ "success": true }`
+- **`DELETE /api/invites/:id`** → revoke an invite
 
 ---
 
@@ -1156,6 +1193,45 @@ These optimizations are applied **globally** across all inbound OpenAI and Anthr
 - **`POST /api/admin/cache/clear`**
 - Clears all cached response entries from SQLite.
 - **Response:** `{ "cleared": 14 }`
+
+---
+
+### G. Playground Endpoints
+
+Dashboard-only chat testing. Requires a logged-in dashboard session (API keys are not accepted). The selected client key is resolved server-side and never returned to the browser.
+
+#### 1. Playground Bootstrap
+- **`GET /api/playground/bootstrap`**
+- **Response:**
+  ```json
+  {
+    "success": true,
+    "keys": [
+      {
+        "id": "ck_...",
+        "name": "Playground Key",
+        "isActive": true,
+        "rateLimit": null,
+        "tokenLimit": null,
+        "usedTokens": 0,
+        "allowedProviders": "[\"up_...\"]",
+        "isFollowUpstream": false
+      }
+    ]
+  }
+  ```
+
+#### 2. OpenAI-format Chat
+- **`POST /api/playground/chat`**
+- **Body:** `{ "clientKeyId": "ck_...", "model": "gpt-4o", "messages": [{ "role": "user", "content": "hi" }], "system": "optional", "temperature": 0.7, "max_tokens": 1024, "stream": true }`
+- Returns the same response shape as `/v1/chat/completions` (including SSE streaming).
+
+#### 3. Anthropic Messages
+- **`POST /api/playground/messages`**
+- **Body:** `{ "clientKeyId": "ck_...", "model": "claude-3-5-sonnet", "messages": [{ "role": "user", "content": "hi" }], "system": "optional", "max_tokens": 1024, "stream": true }`
+- Returns the same response shape as `/v1/messages` (including SSE streaming).
+
+Playground requests use the real client key on the server, so rate limits, token quotas and telemetry behave exactly like production traffic. Messages are not persisted.
 
 ---
 
