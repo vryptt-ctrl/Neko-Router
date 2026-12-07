@@ -40,12 +40,45 @@ export async function apiRequest<T = any>(
   return res as unknown as T;
 }
 
+export interface AuthUser {
+  id: string;
+  username: string;
+  role: "owner" | "admin";
+  isActive: boolean;
+  createdAt: number;
+  lastLoginAt: number | null;
+}
+
 export interface AuthStatus {
-  isDefaultPin: boolean;
+  setupRequired: boolean;
+  setupTokenRequired?: boolean;
   authenticated: boolean;
-  hasPassword?: boolean;
+  user: AuthUser | null;
   turnstileEnabled?: boolean;
   turnstileSiteKey?: string;
+}
+
+export interface InviteItem {  id: string;
+  role: "owner" | "admin";
+  createdBy: string;
+  createdByName: string | null;
+  expiresAt: number;
+  usedBy: string | null;
+  usedByName: string | null;
+  usedAt: number | null;
+  createdAt: number;
+  status: "active" | "used" | "expired";
+}
+
+export interface PlaygroundKeyInfo {
+  id: string;
+  name: string;
+  isActive: boolean;
+  rateLimit: number | null;
+  tokenLimit: number | null;
+  usedTokens: number;
+  allowedProviders: string;
+  isFollowUpstream: boolean;
 }
 
 export interface ApiKeyItem {

@@ -1,15 +1,20 @@
 import React, { useState } from "react";
-import { ShieldAlert, KeyRound, Lock, ArrowRight, CheckCircle2 } from "lucide-react";
+import { ShieldAlert, UserRound, Lock, ArrowRight, CheckCircle2, KeyRound } from "lucide-react";
 import { apiRequest } from "../lib/api";
 
 interface SetupScreenProps {
   onSetupSuccess: () => void;
+  setupTokenRequired?: boolean;
 }
 
-export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess }) => {
-  const [currentPin, setCurrentPin] = useState("123456");
-  const [newPin, setNewPin] = useState("");
-  const [confirmPin, setConfirmPin] = useState("");
+export const SetupScreen: React.FC<SetupScreenProps> = ({
+  onSetupSuccess,
+  setupTokenRequired,
+}) => {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [setupToken, setSetupToken] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -17,115 +22,141 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess }) => {
     e.preventDefault();
     setError("");
 
-    if (newPin.length !== 6) {
-      setError("New PIN must be exactly 6 digits");
+    if (username.trim().length < 3) {
+      setError("Username must be at least 3 characters");
       return;
     }
 
-    if (newPin === "123456") {
-      setError("New PIN cannot be the default PIN (123456)");
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters");
       return;
     }
 
-    if (newPin !== confirmPin) {
-      setError("New PIN and confirmation PIN do not match");
+    if (password !== confirmPassword) {
+      setError("Password and confirmation do not match");
+      return;
+    }
+
+    if (setupTokenRequired && !setupToken.trim()) {
+      setError("Setup token is required");
       return;
     }
 
     setLoading(true);
     try {
-      await apiRequest("/api/auth/change-pin", {
+      await apiRequest("/api/auth/setup", {
         method: "POST",
-        body: JSON.stringify({ currentPin, newPin }),
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+          setupToken: setupTokenRequired ? setupToken.trim() : undefined,
+        }),
       });
       onSetupSuccess();
     } catch (err: any) {
-      setError(err.message || "Failed to update PIN. Please verify your current PIN.");
+      setError(err.message || "Failed to create the owner account.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-zinc-950 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
       <div className="w-full max-w-md skeuo-card p-8">
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-lg bg-amber-500/10 text-amber-500 mb-4 border border-amber-500/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-lg bg-warning-bg text-warning-fg mb-4 border border-warning-border shadow-[var(--highlight-top)]">
             <ShieldAlert className="w-7 h-7" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+          <h1 className="text-2xl font-bold tracking-tight text-fg">
             First Setup Required
           </h1>
-          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            Your Neko-Router is currently using the factory default PIN (<code className="font-mono text-zinc-900 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 rounded">123456</code>).
-            For security, please set a new personalized 6-digit master PIN.
+          <p className="mt-2 text-sm text-fg-subtle">
+            No accounts exist yet. Create the first owner account to secure this
+            Neko-Router instance. Additional members can join later with an invite
+            code.
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-md bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-center space-x-2">
+          <div className="mb-4 p-3 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs flex items-center space-x-2">
             <span>{error}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-              Current Default PIN (6 digits)
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              Owner Username
+            </label>
+            <div className="relative">
+              <input
+                type="text"
+                required
+                autoFocus
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                placeholder="e.g. neko"
+              />
+              <UserRound className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
+            </div>
+          </div>
+
+          {setupTokenRequired && (
+            <div>
+              <label className="block text-xs font-medium text-fg-muted mb-1">
+                Setup Token
+              </label>
+              <div className="relative">
+                <input
+                  type="password"
+                  required
+                  value={setupToken}
+                  onChange={(e) => setSetupToken(e.target.value)}
+                  className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                  placeholder="Token from SETUP_TOKEN"
+                />
+                <KeyRound className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              Owner Password (min 8 characters)
             </label>
             <div className="relative">
               <input
                 type="password"
                 required
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                value={currentPin}
-                onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-zinc-900 dark:text-zinc-100 text-sm font-mono tracking-widest focus:outline-none focus:ring-1 focus:ring-zinc-600"
-                placeholder="123456"
+                minLength={8}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                placeholder="••••••••"
               />
-              <KeyRound className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
+              <Lock className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-              New Master PIN (6 digits)
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              Confirm Password
             </label>
             <div className="relative">
               <input
                 type="password"
                 required
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                value={newPin}
-                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-zinc-900 dark:text-zinc-100 text-sm font-mono tracking-widest focus:outline-none focus:ring-1 focus:ring-zinc-600"
-                placeholder="••••••"
+                minLength={8}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                placeholder="••••••••"
               />
-              <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-              Confirm New PIN (6 digits)
-            </label>
-            <div className="relative">
-              <input
-                type="password"
-                required
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                value={confirmPin}
-                onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-zinc-900 dark:text-zinc-100 text-sm font-mono tracking-widest focus:outline-none focus:ring-1 focus:ring-zinc-600"
-                placeholder="••••••"
-              />
-              <CheckCircle2 className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
+              <CheckCircle2 className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
             </div>
           </div>
 
@@ -134,13 +165,13 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess }) => {
             disabled={loading}
             className="w-full mt-6 py-2.5 px-4 rounded-md skeuo-btn-primary font-medium text-sm flex items-center justify-center space-x-2 disabled:opacity-50"
           >
-            <span>{loading ? "Securing Router..." : "Save PIN & Launch Gateway"}</span>
+            <span>{loading ? "Securing Router..." : "Create Owner & Launch Gateway"}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
-        <div className="mt-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
-          This PIN will be securely hashed with bcrypt on the local Bun runtime.
+        <div className="mt-6 text-center text-xs text-fg-subtle">
+          Passwords are hashed with bcrypt on the local Bun runtime.
         </div>
       </div>
     </div>

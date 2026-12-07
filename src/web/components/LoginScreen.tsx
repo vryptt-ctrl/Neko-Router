@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Lock, ArrowRight, KeyRound, ShieldCheck } from "lucide-react";
+import { Lock, ArrowRight, UserRound, ShieldCheck } from "lucide-react";
 import { apiRequest, type AuthStatus } from "../lib/api";
 
 declare global {
@@ -25,22 +25,17 @@ interface LoginScreenProps {
   onLoginSuccess: () => void;
   turnstileSiteKey?: string;
   turnstileEnabled?: boolean;
-  hasPassword?: boolean;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onLoginSuccess,
   turnstileSiteKey,
   turnstileEnabled,
-  hasPassword,
 }) => {
-  const [pin, setPin] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [passwordRequired, setPasswordRequired] = useState<boolean>(
-    Boolean(hasPassword)
-  );
 
   const [siteKey, setSiteKey] = useState<string>(turnstileSiteKey || "");
   const [turnstileActive, setTurnstileActive] = useState<boolean>(
@@ -51,12 +46,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
 
-  // Sync or fetch Turnstile config + password requirement
+  // Sync or fetch Turnstile config
   useEffect(() => {
-    if (hasPassword !== undefined) {
-      setPasswordRequired(Boolean(hasPassword));
-    }
-
     if (turnstileSiteKey !== undefined) {
       setSiteKey(turnstileSiteKey);
       setTurnstileActive(Boolean(turnstileEnabled && turnstileSiteKey));
@@ -67,13 +58,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             setSiteKey(res.turnstileSiteKey);
             setTurnstileActive(true);
           }
-          if (res?.hasPassword !== undefined) {
-            setPasswordRequired(Boolean(res.hasPassword));
-          }
         })
         .catch(() => {});
     }
-  }, [turnstileSiteKey, turnstileEnabled, hasPassword]);
+  }, [turnstileSiteKey, turnstileEnabled]);
 
   // Load and render Turnstile widget
   useEffect(() => {
@@ -155,14 +143,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       await apiRequest("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({
-          pin,
-          password: passwordRequired ? password : undefined,
+          username: username.trim(),
+          password,
           turnstileToken: turnstileActive ? turnstileToken : undefined,
         }),
       });
       onLoginSuccess();
     } catch (err: any) {
-      setError(err.message || "Invalid PIN. Access denied.");
+      setError(err.message || "Invalid username or password.");
       if (turnstileActive && widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.reset(widgetIdRef.current);
@@ -175,78 +163,65 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-zinc-950 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
       <div className="w-full max-w-sm skeuo-card p-8">
         <div className="text-center mb-6">
-<img
-src="/android-chrome-192x192.png"
-alt="Neko-Router"
-className="inline-block w-12 h-12 rounded-lg border border-zinc-700/60 shadow-[0_2px_8px_rgba(0,0,0,0.4)] mb-3"
-/>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+          <img
+            src="/android-chrome-192x192.png"
+            alt="Neko-Router"
+            className="inline-block w-12 h-12 rounded-lg border border-line shadow-popover mb-3"
+          />
+          <h1 className="text-xl font-bold tracking-tight text-fg">
             Neko-Router Gateway
           </h1>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            {passwordRequired
-              ? "Enter your Master PIN and password to unlock the router control dashboard"
-              : "Enter your Master PIN to unlock the router control dashboard"}
+          <p className="mt-1 text-xs text-fg-subtle">
+            Sign in to unlock the router control dashboard
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-md bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs text-center">
+          <div className="mb-4 p-3 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs text-center">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-              Master PIN
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              Username
+            </label>
+            <div className="relative">
+              <input
+                type="text"
+                required
+                autoFocus
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full px-3 py-2.5 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                placeholder="your username"
+              />
+              <UserRound className="w-4 h-4 text-fg-subtle absolute left-3 top-3" />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-fg-muted mb-1">
+              Password
             </label>
             <div className="relative">
               <input
                 type="password"
                 required
-                autoFocus
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                className="w-full px-3 py-2.5 pl-9 rounded-md skeuo-inset text-zinc-900 dark:text-zinc-100 text-center tracking-widest text-lg font-mono focus:outline-none focus:ring-1 focus:ring-zinc-600"
-                placeholder="••••••"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-3 py-2.5 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                placeholder="••••••••"
               />
-              <KeyRound className="w-4 h-4 text-zinc-400 absolute left-3 top-3.5" />
+              <Lock className="w-4 h-4 text-fg-subtle absolute left-3 top-3" />
             </div>
           </div>
-
-          {passwordRequired && (
-            <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                Master Password
-              </label>
-              <div className="relative">
-                <input
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3 py-2.5 pl-9 rounded-md skeuo-inset text-zinc-900 dark:text-zinc-100 text-center tracking-widest text-lg font-mono focus:outline-none focus:ring-1 focus:ring-zinc-600"
-                  placeholder="Enter your password"
-                />
-                <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-3.5" />
-              </div>
-            </div>
-          )}
-
-          {!passwordRequired && (
-            <div className="p-2.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-[11px] leading-relaxed">
-              PIN-only login is active. For protection against brute-force, set a password in
-              <span className="font-semibold"> Settings → Change Password</span>.
-            </div>
-          )}
 
           {/* Cloudflare Turnstile Container */}
           {turnstileActive && (
@@ -257,7 +232,7 @@ className="inline-block w-12 h-12 rounded-lg border border-zinc-700/60 shadow-[0
 
           <button
             type="submit"
-                        disabled={loading || !pin || (passwordRequired && !password) || (turnstileActive && !turnstileToken)}
+            disabled={loading || !username || !password || (turnstileActive && !turnstileToken)}
             className="w-full mt-4 py-2.5 px-4 rounded-md skeuo-btn-primary font-medium text-sm flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
           >
             <span>{loading ? "Verifying..." : "Unlock Dashboard"}</span>
@@ -265,17 +240,23 @@ className="inline-block w-12 h-12 rounded-lg border border-zinc-700/60 shadow-[0
           </button>
         </form>
 
-        <div className="mt-6 text-center text-xs text-zinc-400 dark:text-zinc-500 flex flex-col items-center justify-center space-y-1">
+        <div className="mt-6 text-center text-xs text-fg-muted flex flex-col items-center justify-center space-y-1">
           <div className="flex items-center space-x-1">
             <Lock className="w-3 h-3" />
             <span>Protected by Bun.password bcrypt auth</span>
           </div>
           {turnstileActive && (
-            <div className="flex items-center space-x-1 text-[11px] text-zinc-400 dark:text-zinc-400">
-              <ShieldCheck className="w-3 h-3 text-emerald-400" />
+            <div className="flex items-center space-x-1 text-[11px] text-fg-subtle">
+              <ShieldCheck className="w-3 h-3 text-success-fg" />
               <span>Cloudflare Turnstile Active</span>
             </div>
           )}
+          <a
+            href="/register"
+            className="mt-2 text-fg-muted hover:text-fg-muted underline underline-offset-2"
+          >
+            Have an invite code? Create an account
+          </a>
         </div>
       </div>
     </div>

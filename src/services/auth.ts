@@ -1,27 +1,337 @@
 import { sqlite, db } from "../db";
-import { clientKeys, apiKeys, upstreamKeys, type ClientKey, type ApiKey } from "../db/schema";
-import { eq, and, or } from "drizzle-orm";
+import {
+  clientKeys,
+  apiKeys,
+  users,
+  invites,
+  type ClientKey,
+  type ApiKey,
+  type User,
+  type Invite,
+} from "../db/schema";
+import { eq, desc } from "drizzle-orm";
+import { createHash, randomBytes } from "crypto";
+
+let processJwtFallback: string | null = null;
 
 export function getJwtSecret(): string {
   try {
     const row = sqlite
       .query("SELECT value FROM settings WHERE key = 'jwt_secret'")
       .get() as { value: string } | null;
-    return row?.value || process.env.JWT_SECRET || "neko-router-default-secret-key-32";
+    if (row?.value) return row.value;
   } catch (e) {
-    return process.env.JWT_SECRET || "neko-router-default-secret-key-32";
+    // Fall through to env/random below.
+  }
+
+  const envSecret = (process.env.JWT_SECRET || "").trim();
+  if (envSecret.length >= 32 && !envSecret.toLowerCase().includes("change-me")) {
+    return envSecret;
+  }
+
+  // Fail safe: never fall back to a known constant secret. Keep one random
+  // value per process so middleware and routes stay in sync.
+  if (!processJwtFallback) processJwtFallback = randomBytes(32).toString("hex");
+  return processJwtFallback;
+}
+
+export type UserRole = "owner" | "admin";
+
+export interface PublicUser {
+  id: string;
+  username: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: number;
+  lastLoginAt: number | null;
+}
+
+export function toPublicUser(user: User): PublicUser {
+  return {
+    id: user.id,
+    username: user.username,
+    role: user.role as UserRole,
+    isActive: Boolean(user.isActive),
+    createdAt: user.createdAt,
+    lastLoginAt: user.lastLoginAt ?? null,
+  };
+}
+
+function normalizeUsername(username: string): string {
+  return (username || "").trim().toLowerCase();
+}
+
+export function hasAnyUser(): boolean {
+  try {
+    const row = sqlite.query("SELECT COUNT(*) AS count FROM users").get() as {
+      count: number;
+    };
+    return Number(row?.count || 0) > 0;
+  } catch (e) {
+    return false;
   }
 }
 
-export function isDefaultPin(): boolean {
+export function countOwners(): number {
   try {
     const row = sqlite
-      .query("SELECT value FROM settings WHERE key = 'is_default_pin'")
-      .get() as { value: string } | null;
-    return row?.value === "1";
+      .query("SELECT COUNT(*) AS count FROM users WHERE role = 'owner' AND is_active = 1")
+      .get() as { count: number };
+    return Number(row?.count || 0);
   } catch (e) {
-    return true;
+    return 0;
   }
+}
+
+export function findUserByUsername(username: string): User | null {
+  const normalized = normalizeUsername(username);
+  if (!normalized) return null;
+  return (
+    db.select().from(users).where(eq(users.username, normalized)).get() ?? null
+  );
+}
+
+export function findUserById(id: string): User | null {
+  if (!id) return null;
+  return db.select().from(users).where(eq(users.id, id)).get() ?? null;
+}
+
+export function listUsers(): User[] {
+  return db.select().from(users).orderBy(desc(users.createdAt)).all();
+}
+
+export async function createUser(input: {
+  username: string;
+  password: string;
+  role: UserRole;
+  onlyIfNoUsers?: boolean;
+}): Promise<{ user?: User; error?: string }> {
+  const username = normalizeUsername(input.username);
+
+  if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
+    return {
+      error:
+        "Username must be 3-32 characters and contain only letters, numbers, dots, dashes or underscores",
+    };
+  }
+
+  if (!input.password || input.password.length < 8) {
+    return { error: "Password must be at least 8 characters" };
+  }
+
+  if (findUserByUsername(username)) {
+    return { error: "Username is already taken" };
+  }
+
+  const passwordHash = await Bun.password.hash(input.password, {
+    algorithm: "bcrypt",
+    cost: 10,
+  });
+
+  // Re-check after the async hash. Check + insert below run synchronously, so
+  // only one first-owner setup can win even with concurrent requests.
+  if (input.onlyIfNoUsers && hasAnyUser()) {
+    return { error: "Setup has already been completed" };
+  }
+
+  const user: User = {
+    id: `usr_${crypto.randomUUID()}`,
+    username,
+    passwordHash,
+    role: input.role,
+    isActive: 1,
+    tokenVersion: 0,
+    createdAt: Date.now(),
+    lastLoginAt: null,
+  };
+
+  db.insert(users).values(user).run();
+  return { user };
+}
+
+export async function verifyUserPassword(
+  user: User,
+  password: string
+): Promise<boolean> {
+  if (!user?.passwordHash || !password) return false;
+  try {
+    return await Bun.password.verify(password, user.passwordHash);
+  } catch (e) {
+    console.error("Error verifying user password:", e);
+    return false;
+  }
+}
+
+export async function updateUserPassword(
+  userId: string,
+  newPassword: string
+): Promise<{ success: boolean; error?: string }> {
+  if (!newPassword || newPassword.length < 8) {
+    return { success: false, error: "Password must be at least 8 characters" };
+  }
+
+  const user = findUserById(userId);
+  if (!user) return { success: false, error: "User not found" };
+
+  const passwordHash = await Bun.password.hash(newPassword, {
+    algorithm: "bcrypt",
+    cost: 10,
+  });
+
+  db.update(users)
+    .set({ passwordHash, tokenVersion: user.tokenVersion + 1 })
+    .where(eq(users.id, userId))
+    .run();
+
+  return { success: true };
+}
+
+export function touchLastLogin(userId: string): void {
+  try {
+    db.update(users)
+      .set({ lastLoginAt: Date.now() })
+      .where(eq(users.id, userId))
+      .run();
+  } catch (e) {}
+}
+
+export function bumpTokenVersion(userId: string): void {
+  const user = findUserById(userId);
+  if (!user) return;
+  db.update(users)
+    .set({ tokenVersion: user.tokenVersion + 1 })
+    .where(eq(users.id, userId))
+    .run();
+}
+
+export function updateUser(
+  userId: string,
+  patch: { role?: UserRole; isActive?: boolean }
+): void {
+  const user = findUserById(userId);
+  if (!user) return;
+
+  const nextRole = patch.role ?? (user.role as UserRole);
+  const nextActive =
+    patch.isActive === undefined ? user.isActive : patch.isActive ? 1 : 0;
+
+  const invalidate =
+    nextRole !== user.role || nextActive !== user.isActive;
+
+  db.update(users)
+    .set({
+      role: nextRole,
+      isActive: nextActive,
+      ...(invalidate ? { tokenVersion: user.tokenVersion + 1 } : {}),
+    })
+    .where(eq(users.id, userId))
+    .run();
+}
+
+export function deleteUser(userId: string): void {
+  db.delete(users).where(eq(users.id, userId)).run();
+}
+
+// ---------------------------------------------------------------------------
+// Invite codes
+// ---------------------------------------------------------------------------
+
+export function hashInviteCode(code: string): string {
+  return createHash("sha256").update(code.trim()).digest("hex");
+}
+
+export function createInvite(
+  createdBy: string,
+  role: UserRole = "admin",
+  expiresInHours = 48
+): { code: string; invite: Invite } {
+  const code = randomBytes(32).toString("base64url");
+  const invite: Invite = {
+    id: `inv_${crypto.randomUUID()}`,
+    codeHash: hashInviteCode(code),
+    role,
+    createdBy,
+    expiresAt: Date.now() + Math.max(1, expiresInHours) * 60 * 60 * 1000,
+    usedBy: null,
+    usedAt: null,
+    createdAt: Date.now(),
+  };
+
+  db.insert(invites).values(invite).run();
+  return { code, invite };
+}
+
+export function getValidInvite(code: string): Invite | null {
+  if (!code?.trim()) return null;
+  const invite = db
+    .select()
+    .from(invites)
+    .where(eq(invites.codeHash, hashInviteCode(code)))
+    .get();
+
+  if (!invite) return null;
+  if (invite.usedAt || invite.usedBy) return null;
+  if (invite.expiresAt <= Date.now()) return null;
+
+  return invite;
+}
+
+/**
+ * Atomically claims an unused invite. Returns true only for the request that
+ * won the claim, preventing concurrent double-use.
+ */
+export function claimInvite(inviteId: string, claimId: string): boolean {
+  const result = sqlite.run(
+    "UPDATE invites SET used_by = ?, used_at = ? WHERE id = ? AND used_by IS NULL AND used_at IS NULL",
+    [claimId, Date.now(), inviteId]
+  );
+  return Number(result.changes) === 1;
+}
+
+export function finalizeInvite(inviteId: string, userId: string): void {
+  sqlite.run("UPDATE invites SET used_by = ? WHERE id = ?", [userId, inviteId]);
+}
+
+export function releaseInvite(inviteId: string): void {
+  sqlite.run(
+    "UPDATE invites SET used_by = NULL, used_at = NULL WHERE id = ?",
+    [inviteId]
+  );
+}
+
+export function listInvites(): Invite[] {
+  return db.select().from(invites).orderBy(desc(invites.createdAt)).all();
+}
+
+export function revokeInvite(inviteId: string): void {
+  db.delete(invites).where(eq(invites.id, inviteId)).run();
+}
+
+// ---------------------------------------------------------------------------
+// Login rate limiting (in-memory, per IP + username)
+// ---------------------------------------------------------------------------
+
+const loginAttempts = new Map<string, number[]>();
+
+export function isLoginRateLimited(
+  key: string,
+  maxAttempts = 10,
+  windowMs = 5 * 60 * 1000
+): boolean {
+  const now = Date.now();
+  const recent = (loginAttempts.get(key) || []).filter((t) => t > now - windowMs);
+  loginAttempts.set(key, recent);
+  return recent.length >= maxAttempts;
+}
+
+export function recordLoginFailure(key: string): void {
+  const attempts = loginAttempts.get(key) || [];
+  attempts.push(Date.now());
+  loginAttempts.set(key, attempts);
+}
+
+export function clearLoginFailures(key: string): void {
+  loginAttempts.delete(key);
 }
 
 export function getTurnstileConfig(): {
@@ -108,121 +418,6 @@ export async function verifyTurnstileToken(
   }
 }
 
-export function hasPassword(): boolean {
-  try {
-    const row = sqlite
-      .query("SELECT value FROM settings WHERE key = 'auth_password_hash'")
-      .get() as { value: string } | null;
-    return Boolean(row?.value);
-  } catch (e) {
-    return false;
-  }
-}
-
-export async function verifyPassword(password: string): Promise<boolean> {
-  if (!password) return false;
-  try {
-    const row = sqlite
-      .query("SELECT value FROM settings WHERE key = 'auth_password_hash'")
-      .get() as { value: string } | null;
-    if (!row?.value) return false;
-    return await Bun.password.verify(password, row.value);
-  } catch (e) {
-    console.error("Error verifying password:", e);
-    return false;
-  }
-}
-
-export async function changePassword(
-  currentPassword: string,
-  newPassword: string,
-  currentPin?: string
-): Promise<{ success: boolean; error?: string }> {
-  if (!newPassword || newPassword.length < 8) {
-    return { success: false, error: "New password must be at least 8 characters" };
-  }
-
-  if (hasPassword()) {
-    const isValidCurrent = await verifyPassword(currentPassword);
-    if (!isValidCurrent) {
-      return { success: false, error: "Current password is incorrect" };
-    }
-  } else {
-    const isValidPin = await verifyPin(currentPin || "");
-    if (!isValidPin) {
-      return { success: false, error: "Current PIN is incorrect" };
-    }
-  }
-
-  const newHash = await Bun.password.hash(newPassword, {
-    algorithm: "bcrypt",
-    cost: 10,
-  });
-
-  const now = Date.now();
-  const existing = sqlite
-    .query("SELECT key FROM settings WHERE key = 'auth_password_hash'")
-    .get() as { key: string } | null;
-
-  if (existing) {
-    sqlite.run(
-      "UPDATE settings SET value = ?, updated_at = ? WHERE key = 'auth_password_hash'",
-      [newHash, now]
-    );
-  } else {
-    sqlite.run(
-      "INSERT INTO settings (key, value, updated_at) VALUES ('auth_password_hash', ?, ?)",
-      [newHash, now]
-    );
-  }
-
-  return { success: true };
-}
-
-export async function verifyPin(pin: string): Promise<boolean> {
-  try {
-    const row = sqlite
-      .query("SELECT value FROM settings WHERE key = 'auth_pin_hash'")
-      .get() as { value: string } | null;
-    if (!row?.value) return false;
-    return await Bun.password.verify(pin, row.value);
-  } catch (e) {
-    console.error("Error verifying PIN:", e);
-    return false;
-  }
-}
-
-export async function changePin(
-  currentPin: string,
-  newPin: string
-): Promise<{ success: boolean; error?: string }> {
-  if (!newPin || newPin.length < 6) {
-    return { success: false, error: "New PIN must be at least 6 characters" };
-  }
-
-  const isValidCurrent = await verifyPin(currentPin);
-  if (!isValidCurrent) {
-    return { success: false, error: "Current PIN is incorrect" };
-  }
-
-  const newHash = await Bun.password.hash(newPin, {
-    algorithm: "bcrypt",
-    cost: 10,
-  });
-
-  const now = Date.now();
-  sqlite.run(
-    "UPDATE settings SET value = ?, updated_at = ? WHERE key = 'auth_pin_hash'",
-    [newHash, now]
-  );
-  sqlite.run(
-    "UPDATE settings SET value = '0', updated_at = ? WHERE key = 'is_default_pin'",
-    [now]
-  );
-
-  return { success: true };
-}
-
 export async function validateApiKey(
   providedKey: string
 ): Promise<ApiKey | null> {
@@ -268,89 +463,8 @@ export async function validateClientKey(
     return keyRecord;
   }
 
-  // Jika key menggunakan format internal sk-neko- tetapi tidak ditemukan di DB, maka invalid
-  if (providedKey.startsWith("sk-neko-")) {
-    return null;
-  }
-
-  // Cek apakah request ini adalah upstream key atau mode pass-through:
-  // 1. Ada upstream aktif dengan flag followUpstream = 1
-  // 2. Atau key ini cocok dengan apiKey / apiKeys pada upstream providers yang aktif
-  const followUpstream = db
-    .select()
-    .from(upstreamKeys)
-    .where(and(eq(upstreamKeys.followUpstream, 1), eq(upstreamKeys.isActive, 1)))
-    .get();
-
-  let isKnownUpstreamKey = false;
-  if (!followUpstream) {
-    const allActiveUpstreams = db
-      .select()
-      .from(upstreamKeys)
-      .where(eq(upstreamKeys.isActive, 1))
-      .all();
-
-    for (const u of allActiveUpstreams) {
-      if (u.apiKey && u.apiKey.trim() === providedKey.trim()) {
-        isKnownUpstreamKey = true;
-        break;
-      }
-      if (u.apiKeys) {
-        try {
-          const parsed = JSON.parse(u.apiKeys);
-          if (Array.isArray(parsed)) {
-            for (const item of parsed) {
-              const k = typeof item === "string" ? item.trim() : item?.key?.trim();
-              if (k === providedKey.trim()) {
-                isKnownUpstreamKey = true;
-                break;
-              }
-            }
-          }
-        } catch (e) {}
-      }
-      if (isKnownUpstreamKey) break;
-    }
-  }
-
-  if (followUpstream || isKnownUpstreamKey) {
-    const followClientKey = db
-      .select()
-      .from(clientKeys)
-      .where(or(eq(clientKeys.isFollowUpstream, 1), eq(clientKeys.key, "bb-default")))
-      .get();
-
-    if (followClientKey && followClientKey.isActive) {
-      try {
-        db.update(clientKeys)
-          .set({ lastUsedAt: Date.now() })
-          .where(eq(clientKeys.id, followClientKey.id))
-          .run();
-      } catch (e) {}
-      return {
-        ...followClientKey,
-        key: providedKey,
-        isFollowUpstream: 1,
-      };
-    }
-
-    return {
-      id: "ck_passthrough_upstream",
-      apiKeyId: null,
-      name: "Pass-Through Upstream",
-      key: providedKey,
-      isActive: 1,
-      rateLimit: null,
-      tokenLimit: null,
-      usedTokens: 0,
-      allowedProviders: "[]",
-      roundRobinProviders: 0,
-      isFollowUpstream: 1,
-      createdAt: Date.now(),
-      lastUsedAt: Date.now(),
-    };
-  }
-
+  // Only real, active client keys are accepted. Upstream keys or arbitrary
+  // values must never authenticate a request, even in follow-upstream mode.
   return null;
 }
 
