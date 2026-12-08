@@ -39,8 +39,12 @@ import {
   type UpstreamKeyItem,
   type UpstreamModelItem,
 } from "../lib/api";
+import { AntigravityModal } from "./upstreams/AntigravityModal";
+import { CodexModal } from "./upstreams/CodexModal";
+import { CopilotModal } from "./upstreams/CopilotModal";
 import { GithubIcon, GoogleIcon, OpenAIIcon } from "./upstreams/icons";
 import { ModelsModal } from "./upstreams/ModelsModal";
+import { PassThroughModal } from "./upstreams/PassThroughModal";
 import type { FormKeyEntry, ProviderPreset } from "./upstreams/presets";
 import { PRESET_PROVIDERS, parseJwtInfo } from "./upstreams/presets";
 
@@ -4341,612 +4345,70 @@ export const UpstreamKeysTab: React.FC = () => {
       )}
 
       {/* GitHub Copilot Device Code Flow Modal */}
-      {copilotModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={closeCopilotModal}
-        >
-          <div
-            className="skeuo-modal rounded-lg max-w-md w-full p-6 rounded-2xl border border-line shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-line">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-lg bg-surface-2 text-fg flex items-center justify-center border border-line shadow-xs">
-                  <GithubIcon className="w-4 h-4 text-fg" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-fg flex items-center space-x-1.5">
-                    <span>Connect GitHub Copilot</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-3 text-fg-muted font-semibold border border-line">
-                      OAuth 2.0
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-fg-subtle">Device Code Authorization Flow</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={closeCopilotModal}
-                className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-                title="Close"
-              />
-            </div>
-
-            {copilotLoading ? (
-              <div className="py-10 text-center space-y-3">
-                <Loader2 className="w-8 h-8 mx-auto animate-spin text-fg-muted" />
-                <p className="text-xs text-fg-subtle">
-                  {copilotStatusText || "Connecting to GitHub..."}
-                </p>
-              </div>
-            ) : copilotError ? (
-              <div className="p-4 rounded-xl bg-danger-bg border border-danger-border text-danger-fg text-xs space-y-3 text-center">
-                <AlertCircle className="w-6 h-6 mx-auto text-danger-fg" />
-                <p className="font-semibold">{copilotError}</p>
-                <div className="flex items-center justify-center space-x-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => startCopilotOAuth(copilotTargetUpstream)}
-                    className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
-                  >
-                    Try Again
-                  </button>
-                  <button
-                    type="button"
-                    onClick={closeCopilotModal}
-                    className="px-3 py-1.5 rounded-md text-xs text-fg-subtle hover:text-fg cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : copilotDeviceInfo ? (
-              <div className="space-y-4">
-                {/* Step 1: User Code */}
-                <div className="p-4 rounded-xl bg-surface-2 border border-line text-center space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
-                    Step 1: Copy Verification Code
-                  </span>
-                  <div className="text-2xl font-mono font-extrabold tracking-widest text-fg select-all">
-                    {copilotDeviceInfo.user_code}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(copilotDeviceInfo.user_code);
-                        setCopilotCopied(true);
-                        setTimeout(() => setCopilotCopied(false), 3000);
-                      } catch (_e) {}
-                    }}
-                    className={`px-3.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer transition-colors shadow-xs ${copilotCopied ? "bg-success-solid text-fg-inverse" : "bg-surface-3 text-fg hover:bg-surface-4 border border-line"}`}
-                  >
-                    {copilotCopied ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Code Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy Code</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* Step 2: Open GitHub link */}
-                <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block text-center">
-                    Step 2: Enter Code on GitHub
-                  </span>
-                  <a
-                    href={copilotDeviceInfo.verification_uri || "https://github.com/login/device"}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(copilotDeviceInfo.user_code);
-                        setCopilotCopied(true);
-                      } catch (_e) {}
-                    }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-surface-2 text-fg hover:bg-surface-3 font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
-                  >
-                    <GithubIcon className="w-4 h-4" />
-                    <span>Open github.com/login/device</span>
-                    <ExternalLink className="w-3.5 h-3.5 opacity-70" />
-                  </a>
-                </div>
-
-                {/* Step 3: Polling Status & Manual Check */}
-                <div className="pt-2 border-t border-line space-y-2.5 text-center">
-                  {copilotStatus === "polling" && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-center space-x-2 text-xs text-fg-subtle">
-                        <span className="w-2 h-2 rounded-full bg-success-solid animate-ping" />
-                        <span className="text-[11px]">{copilotStatusText}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => checkCopilotToken(true)}
-                        disabled={copilotChecking}
-                        className="skeuo-btn px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
-                        title="Click to check right away if you just approved on GitHub"
-                      >
-                        <RefreshCw
-                          className={`w-3.5 h-3.5 ${copilotChecking ? "animate-spin text-success-fg" : ""}`}
-                        />
-                        <span>
-                          {copilotChecking
-                            ? "Checking authorization..."
-                            : "Check Authorization Now"}
-                        </span>
-                      </button>
-                    </div>
-                  )}
-                  {copilotStatus === "success" && (
-                    <div className="flex items-center justify-center space-x-2 text-xs text-success-fg font-bold animate-in fade-in py-1">
-                      <CheckCircle2 className="w-4.5 h-4.5 text-success-fg" />
-                      <span>{copilotStatusText}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : null}
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={closeCopilotModal}
-                className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Antigravity Google OAuth Flow Modal */}
-      {antigravityModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setAntigravityModalOpen(false)}
-        >
-          <div
-            className="skeuo-modal rounded-lg max-w-md w-full p-6 rounded-2xl border border-line shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-line">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-lg bg-brand text-fg flex items-center justify-center border border-brand-500 shadow-xs">
-                  <Rocket className="w-4 h-4 text-fg" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-fg flex items-center space-x-1.5">
-                    <span>Connect Antigravity</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-semibold border border-brand-500">
-                      Google OAuth
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-fg-subtle">Cloud Code Assist Authorization</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAntigravityModalOpen(false)}
-                className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-                title="Close"
-              />
-            </div>
-
-            {antigravityLoading && antigravityStatus === "idle" ? (
-              <div className="py-10 text-center space-y-3">
-                <Loader2 className="w-8 h-8 mx-auto animate-spin text-brand-400" />
-                <p className="text-xs text-fg-subtle">
-                  {antigravityStatusText || "Generating authorization link..."}
-                </p>
-              </div>
-            ) : antigravityError && antigravityStatus === "error" && !antigravityAuthUrl ? (
-              <div className="p-4 rounded-xl bg-danger-bg border border-danger-border text-danger-fg text-xs space-y-3 text-center">
-                <AlertCircle className="w-6 h-6 mx-auto text-danger-fg" />
-                <p className="font-semibold">{antigravityError}</p>
-                <button
-                  type="button"
-                  onClick={() => startAntigravityOAuth(antigravityTargetUpstream)}
-                  className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
-                >
-                  Try Again
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Step 1: Open Google Sign-In */}
-                <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
-                    Step 1: Sign In & Authorize with Google
-                  </span>
-                  <a
-                    href={antigravityAuthUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-full py-2.5 px-4 rounded-xl bg-brand hover:bg-brand-hover text-fg font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
-                  >
-                    <GoogleIcon className="w-4 h-4 bg-surface-2 p-0.5 rounded-full" />
-                    <span>Open Google Sign-In Page</span>
-                    <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-                  </a>
-                  <p className="text-[10px] text-fg-subtle leading-relaxed">
-                    Sign in to your Google account and grant Cloud Code permissions. After approval,
-                    you will be redirected to the callback URL.
-                  </p>
-                </div>
-
-                {/* Step 2: Paste Callback URL or Code */}
-                <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
-                    Step 2: Paste Callback URL, Code, or ya29 Token
-                  </span>
-                  <div className="space-y-1.5">
-                    <textarea
-                      value={antigravityCode}
-                      onChange={(e) => {
-                        setAntigravityCode(e.target.value);
-                        setAntigravityError("");
-                      }}
-                      placeholder="Paste redirected callback URL (http://localhost:51121/oauth-callback?code=...) or code parameter or active ya29 token"
-                      className="w-full h-20 px-3 py-2 text-xs font-mono rounded-lg border border-line bg-surface-2 text-fg focus:outline-none focus:ring-1 focus:ring-ring"
-                    />
-                    {antigravityError && (
-                      <p className="text-[11px] text-danger-fg font-medium">{antigravityError}</p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleExchangeAntigravity}
-                    disabled={antigravityLoading || !antigravityCode.trim()}
-                    className="w-full py-2 px-4 rounded-lg bg-surface-2 text-fg hover:bg-surface-4 font-bold text-xs flex items-center justify-center space-x-2 cursor-pointer transition-all disabled:opacity-50"
-                  >
-                    {antigravityLoading ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Verifying & Exchanging...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Confirm & Add Account</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* Status indicator */}
-                {antigravityStatus === "success" && (
-                  <div className="pt-2 border-t border-line text-center">
-                    <div className="flex items-center justify-center space-x-2 text-xs text-success-fg font-bold animate-in fade-in">
-                      <CheckCircle2 className="w-4 h-4 text-success-fg" />
-                      <span>{antigravityStatusText}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setAntigravityModalOpen(false)}
-                className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* OpenAI Codex OAuth Flow Modal */}
-      {codexModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setCodexModalOpen(false)}
-        >
-          <div
-            className="skeuo-modal rounded-lg max-w-md w-full p-6 rounded-2xl border border-line shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-line">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-lg bg-success-solid text-fg-inverse flex items-center justify-center border border-success-border shadow-xs">
-                  <OpenAIIcon className="w-4 h-4 text-fg" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-fg flex items-center space-x-1.5">
-                    <span>Connect OpenAI Codex</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-success-bg text-success-fg font-semibold border border-success-border">
-                      OAuth PKCE
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-fg-subtle">ChatGPT Codex CLI Authorization</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCodexModalOpen(false)}
-                className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-                title="Close"
-              />
-            </div>
-
-            {codexLoading && codexStatus === "idle" ? (
-              <div className="py-10 text-center space-y-3">
-                <Loader2 className="w-8 h-8 mx-auto animate-spin text-success-fg" />
-                <p className="text-xs text-fg-subtle">
-                  {codexStatusText ||
-                    "Starting local listener and generating authorization link..."}
-                </p>
-              </div>
-            ) : codexError && codexStatus === "error" && !codexAuthUrl ? (
-              <div className="p-4 rounded-xl bg-danger-bg border border-danger-border text-danger-fg text-xs space-y-3 text-center">
-                <AlertCircle className="w-6 h-6 mx-auto text-danger-fg" />
-                <p className="font-semibold">{codexError}</p>
-                <button
-                  type="button"
-                  onClick={() => startCodexOAuth(codexTargetUpstream)}
-                  className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
-                >
-                  Try Again
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Step 1: Open OpenAI Sign-In */}
-                <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
-                    Step 1: Sign In & Authorize with OpenAI
-                  </span>
-                  <a
-                    href={codexAuthUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-full py-2.5 px-4 rounded-xl bg-success-solid hover:bg-success-solid text-fg-inverse font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
-                  >
-                    <OpenAIIcon className="w-4 h-4 text-fg" />
-                    <span>Open OpenAI Authorization Page</span>
-                    <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-                  </a>
-                  <div className="p-2.5 rounded-lg bg-surface-2 border border-line text-[11px] text-fg-subtle flex items-start space-x-2">
-                    <span className="w-2 h-2 rounded-full bg-success-solid animate-ping mt-1 shrink-0" />
-                    <div>
-                      <p className="font-semibold text-fg">Automatic Callback Listener Active</p>
-                      <p className="text-[10px] mt-0.5">
-                        Listening on{" "}
-                        <code className="text-success-fg font-mono">
-                          http://localhost:{codexLocalPort}
-                        </code>
-                        . Once approved in your browser, Neko-Router will automatically complete the
-                        connection!
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Step 2: Fallback paste */}
-                <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
-                    Step 2: Manual Fallback (Paste URL, Code, or Token)
-                  </span>
-                  <div className="space-y-1.5">
-                    <textarea
-                      value={codexCode}
-                      onChange={(e) => {
-                        setCodexCode(e.target.value);
-                        setCodexError("");
-                      }}
-                      placeholder="Paste redirected callback URL (http://localhost:1455/auth/callback?code=...), code parameter, or active ChatGPT session token"
-                      className="w-full h-20 px-3 py-2 text-xs font-mono rounded-lg border border-line bg-surface-2 text-fg focus:outline-none focus:ring-1 focus:ring-ring"
-                    />
-                    {codexError && (
-                      <p className="text-[11px] text-danger-fg font-medium">{codexError}</p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleExchangeCodex}
-                    disabled={codexLoading || !codexCode.trim()}
-                    className="w-full py-2 px-4 rounded-lg bg-surface-2 text-fg hover:bg-surface-4 font-bold text-xs flex items-center justify-center space-x-2 cursor-pointer transition-all disabled:opacity-50"
-                  >
-                    {codexLoading ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Verifying & Exchanging...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Confirm & Add Account</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* Status indicator */}
-                {codexStatus === "success" && (
-                  <div className="pt-2 border-t border-line text-center">
-                    <div className="flex items-center justify-center space-x-2 text-xs text-success-fg font-bold animate-in fade-in">
-                      <CheckCircle2 className="w-4 h-4 text-success-fg" />
-                      <span>{codexStatusText}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setCodexModalOpen(false)}
-                className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* BandelBanget Pass-Through Information & Controls Modal */}
+      {copilotModalOpen && (
+        <CopilotModal
+          deviceInfo={copilotDeviceInfo}
+          loading={copilotLoading}
+          checking={copilotChecking}
+          status={copilotStatus}
+          statusText={copilotStatusText}
+          error={copilotError}
+          copied={copilotCopied}
+          onCopiedChange={setCopilotCopied}
+          onRetry={() => startCopilotOAuth(copilotTargetUpstream)}
+          onCheckNow={() => checkCopilotToken(true)}
+          onClose={closeCopilotModal}
+        />
+      )}
+
+      {antigravityModalOpen && (
+        <AntigravityModal
+          status={antigravityStatus}
+          statusText={antigravityStatusText}
+          error={antigravityError}
+          authUrl={antigravityAuthUrl}
+          loading={antigravityLoading}
+          code={antigravityCode}
+          onCodeChange={setAntigravityCode}
+          onClearError={() => setAntigravityError("")}
+          onExchangeCode={handleExchangeAntigravity}
+          onStartOAuth={() => startAntigravityOAuth(antigravityTargetUpstream)}
+          onClose={() => setAntigravityModalOpen(false)}
+        />
+      )}
+
+      {codexModalOpen && (
+        <CodexModal
+          status={codexStatus}
+          statusText={codexStatusText}
+          error={codexError}
+          authUrl={codexAuthUrl}
+          localPort={codexLocalPort}
+          loading={codexLoading}
+          code={codexCode}
+          onCodeChange={setCodexCode}
+          onClearError={() => setCodexError("")}
+          onExchangeCode={handleExchangeCodex}
+          onStartOAuth={() => startCodexOAuth(codexTargetUpstream)}
+          onClose={() => setCodexModalOpen(false)}
+        />
+      )}
+
       {passThroughModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setPassThroughModalOpen(false)}
-        >
-          <div
-            className="skeuo-modal rounded-lg max-w-lg w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* macOS Dot Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-line">
-              <div className="flex items-center space-x-3">
-                <div className="flex items-center space-x-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setPassThroughModalOpen(false)}
-                    className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-                    title="Close"
-                  />
-                  <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
-                  <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
-                </div>
-                <div>
-                  <div className="flex items-center space-x-2">
-                    <h3 className="text-sm font-bold text-fg">BandelBanget</h3>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-bold border border-brand-500">
-                      Follow Upstream
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-fg-subtle">
-                    Zero-Key Transparent Forwarding Proxy
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Explanatory Info Card */}
-            {(() => {
-              const modalLinkedKeys = passThroughUpstream
-                ? getPassThroughLinkedKeys(passThroughUpstream.id)
-                : [];
-              const isActive = modalLinkedKeys.length > 0;
-
-              if (isActive) {
-                return (
-                  <div className="p-4 rounded-xl bg-brand-subtle border border-brand-500 text-xs space-y-2">
-                    <div className="flex items-center space-x-2 text-brand-300 font-bold">
-                      <Radio className="w-4 h-4 text-brand-300 animate-pulse" />
-                      <span>
-                        Direct Pass-Through Active ({modalLinkedKeys.length} Secret Key
-                        {modalLinkedKeys.length > 1 ? "s" : ""} Linked)
-                      </span>
-                    </div>
-                    <p className="text-fg-muted text-[11px] leading-relaxed">
-                      Requests to BandelBanget models are forwarded transparently using
-                      client-supplied credentials (pass-through). Model validation is 100% bypassed
-                      to follow upstream directly.{" "}
-                      <strong>Neko-Router does not require, store, or rotate API keys</strong> for
-                      this mode.
-                    </p>
-                  </div>
-                );
-              }
-
-              if (passThroughUpstream) {
-                return (
-                  <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs space-y-2">
-                    <div className="flex items-center space-x-2 text-success-fg font-bold">
-                      <span className="w-2 h-2 rounded-full bg-success-solid" />
-                      <span>Pass-Through Ready</span>
-                    </div>
-                    <p className="text-fg-subtle text-[11px] leading-relaxed">
-                      Provider is enabled. It is considered actively routed once configured in{" "}
-                      <strong>Create AI Proxy Secret Key</strong> (Endpoint & Keys menu) by enabling
-                      BandelBanget [Pass-Through].
-                    </p>
-                  </div>
-                );
-              }
-
-              return (
-                <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs space-y-2">
-                  <div className="flex items-center space-x-2 text-fg-subtle font-bold">
-                    <span className="w-2 h-2 rounded-full bg-surface-4" />
-                    <span>Pass-Through Not Configured</span>
-                  </div>
-                  <p className="text-fg-subtle text-[11px] leading-relaxed">
-                    Click <strong>Enable Pass-Through</strong> below to add BandelBanget. No API
-                    keys or secret strings are required. Model filtering is bypassed to follow
-                    upstream directly.
-                  </p>
-                </div>
-              );
-            })()}
-
-            {/* Configuration Details Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-lg bg-surface-2 border border-line space-y-1">
-                <span className="text-[10px] font-bold text-fg-subtle uppercase tracking-wider block">
-                  Target Endpoint
-                </span>
-                <span className="font-mono text-fg truncate block font-semibold text-[11px]">
-                  {passThroughUpstream?.baseUrl || "https://bandelbanget.xyz/v1"}
-                </span>
-              </div>
-
-              <div className="p-3 rounded-lg bg-surface-2 border border-line space-y-1">
-                <span className="text-[10px] font-bold text-fg-subtle uppercase tracking-wider block">
-                  Auth Mode
-                </span>
-                <span className="text-success-fg font-semibold text-[11px] flex items-center space-x-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1 animate-pulse" />
-                  <span>Client-supplied Token (Zero Keys)</span>
-                </span>
-              </div>
-            </div>
-
-            {/* Footer with Actions */}
-            <div className="flex items-center justify-between pt-3 border-t border-line">
-              {passThroughUpstream ? (
-                <button
-                  type="button"
-                  onClick={handleDisablePassThrough}
-                  disabled={passThroughLoading}
-                  className="px-3 py-1.5 rounded-md text-xs font-semibold text-danger-fg hover:text-danger-fg hover:bg-danger-bg transition-colors cursor-pointer"
-                >
-                  {passThroughLoading ? "Removing..." : "Remove Pass-Through"}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleEnablePassThrough}
-                  disabled={passThroughLoading}
-                  className="skeuo-btn-primary px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer text-fg-inverse bg-success-solid hover:bg-success-solid"
-                >
-                  {passThroughLoading ? "Enabling..." : "Enable Pass-Through"}
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setPassThroughModalOpen(false)}
-                className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer ml-auto"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+        <PassThroughModal
+          upstream={passThroughUpstream}
+          loading={passThroughLoading}
+          getLinkedKeys={getPassThroughLinkedKeys}
+          onEnable={handleEnablePassThrough}
+          onDisable={handleDisablePassThrough}
+          onClose={() => setPassThroughModalOpen(false)}
+        />
       )}
     </div>
   );
