@@ -32,6 +32,9 @@ jobs:
       - name: Unit tests
         run: bun test
 
+      - name: Check formatting
+        run: bun run format:check
+
       - name: Verify compiled CSS is up to date
         run: |
           bun run css:build

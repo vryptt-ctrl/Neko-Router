@@ -1,281 +1,251 @@
-import {
-  selectUpstreamCandidates,
-  getBaseUrl,
-  getApiKeyForUpstream,
-  getActiveUpstreamKeyEntries,
-  getActiveUpstreamKeys,
-  parseUpstreamModels,
-  parseUpstreamKeyEntries,
-  parseAllowedProviders,
-  filterSelfReferencingUpstreams,
-  resolveUpstreamModelId,
-} from "./router";
-import { recordTelemetry, registerActiveRequest, getModelMetrics24h } from "./telemetry";
-import {
-  FAILOVER_MAX_PROVIDERS,
-  buildFailoverKeyCandidates,
-  isRetryableStatus,
-} from "./failover";
-import { incrementClientKeyTokens, checkClientRateLimit, validateClientKey } from "./auth";
+import { and, eq, like, or } from "drizzle-orm";
 import { db } from "../db";
-import { upstreamKeys, type ClientKey, type UpstreamKey } from "../db/schema";
-import { eq, or, like, and } from "drizzle-orm";
+import { type ClientKey, type UpstreamKey, upstreamKeys } from "../db/schema";
 import {
-  getOptimizationSettings,
-  optimizeRequestBody,
-  computeCacheKey,
-  getCachedResponse,
-  setCachedResponse,
-} from "./optimizer";
-import {
-  getCopilotInternalToken,
-  getCopilotHeaders,
-  transformCopilotRequestBody,
-} from "./copilot";
-import {
-  ensureAntigravityAccessToken,
-  forceRefreshAntigravityToken,
-} from "./antigravity";
+  anthropicMessageToOpenAISSE,
+  anthropicMessageToSSE,
+  anthropicToOpenAI,
+  anthropicToOpenAIResponse,
+  createAnthropicToOpenAIStream,
+  createOpenAIToAnthropicStream,
+  estimateInputTokens,
+  openAIToAnthropic,
+  openAIToAnthropicRequest,
+  resolveCompatModel,
+} from "./anthropic-compat";
+import { ensureAntigravityAccessToken, forceRefreshAntigravityToken } from "./antigravity";
+import { checkClientRateLimit, incrementClientKeyTokens, validateClientKey } from "./auth";
 import {
   CODEX_CONFIG,
   ensureCodexAccessToken,
   refreshCodexToken,
   transformChatToCodexResponses,
 } from "./codex";
+import { getCopilotHeaders, getCopilotInternalToken, transformCopilotRequestBody } from "./copilot";
+import { buildFailoverKeyCandidates, FAILOVER_MAX_PROVIDERS, isRetryableStatus } from "./failover";
 import {
-  anthropicToOpenAI,
-  openAIToAnthropic,
-  anthropicMessageToSSE,
-  createOpenAIToAnthropicStream,
-  openAIToAnthropicRequest,
-  anthropicToOpenAIResponse,
-  anthropicMessageToOpenAISSE,
-  createAnthropicToOpenAIStream,
-  estimateInputTokens,
-  resolveCompatModel,
-} from "./anthropic-compat";
+  computeCacheKey,
+  getCachedResponse,
+  getOptimizationSettings,
+  optimizeRequestBody,
+  setCachedResponse,
+} from "./optimizer";
+import {
+  filterSelfReferencingUpstreams,
+  getActiveUpstreamKeyEntries,
+  getActiveUpstreamKeys,
+  getApiKeyForUpstream,
+  getBaseUrl,
+  parseAllowedProviders,
+  parseUpstreamKeyEntries,
+  parseUpstreamModels,
+  resolveUpstreamModelId,
+  selectUpstreamCandidates,
+} from "./router";
+import { getModelMetrics24h, recordTelemetry, registerActiveRequest } from "./telemetry";
 
 type CancellableTransformer<I, O> = Transformer<I, O> & {
   cancel?(reason?: any): void | Promise<void>;
 };
 
 async function adaptAnthropicResponseToOpenAI(
- response: Response,
- targetModel: string,
- wantsStream: boolean
+  response: Response,
+  targetModel: string,
+  wantsStream: boolean,
 ): Promise<Response> {
- const responseHeaders = new Headers();
- const cacheStatus = response.headers.get("X-Cache-Status");
- if (cacheStatus) responseHeaders.set("X-Cache-Status", cacheStatus);
+  const responseHeaders = new Headers();
+  const cacheStatus = response.headers.get("X-Cache-Status");
+  if (cacheStatus) responseHeaders.set("X-Cache-Status", cacheStatus);
 
- if (!response.ok) {
-  const errorText = await response.text();
-  let message = errorText;
-  let errorType = "api_error";
+  if (!response.ok) {
+    const errorText = await response.text();
+    let message = errorText;
+    let errorType = "api_error";
 
-  try {
-   const parsed = JSON.parse(errorText);
-   message = parsed?.error?.message || parsed?.message || errorText;
-   if (parsed?.error?.type === "authentication_error") {
-    errorType = "authentication_error";
-   } else if (parsed?.error?.type === "rate_limit_error") {
-    errorType = "rate_limit_error";
-   } else if (parsed?.error?.type === "invalid_request_error") {
-    errorType = "invalid_request_error";
-   }
-  } catch (e) {
-   // Keep raw error text
+    try {
+      const parsed = JSON.parse(errorText);
+      message = parsed?.error?.message || parsed?.message || errorText;
+      if (parsed?.error?.type === "authentication_error") {
+        errorType = "authentication_error";
+      } else if (parsed?.error?.type === "rate_limit_error") {
+        errorType = "rate_limit_error";
+      } else if (parsed?.error?.type === "invalid_request_error") {
+        errorType = "invalid_request_error";
+      }
+    } catch (e) {
+      // Keep raw error text
+    }
+
+    if (response.status === 401 || response.status === 403) {
+      errorType = "authentication_error";
+    } else if (response.status === 429) {
+      errorType = "rate_limit_error";
+    } else if (response.status >= 400 && response.status < 500) {
+      errorType = "invalid_request_error";
+    }
+
+    responseHeaders.set("Content-Type", "application/json");
+    return new Response(
+      JSON.stringify({ error: { message, type: errorType, code: "upstream_error" } }),
+      { status: response.status, headers: responseHeaders },
+    );
   }
 
-  if (response.status === 401 || response.status === 403) {
-   errorType = "authentication_error";
-  } else if (response.status === 429) {
-   errorType = "rate_limit_error";
-  } else if (response.status >= 400 && response.status < 500) {
-   errorType = "invalid_request_error";
+  const contentType = response.headers.get("content-type") || "";
+
+  if (contentType.includes("text/event-stream")) {
+    if (!response.body) {
+      responseHeaders.set("Content-Type", "application/json");
+      return new Response(
+        JSON.stringify({
+          error: { message: "Empty upstream stream", type: "api_error" },
+        }),
+        { status: 502, headers: responseHeaders },
+      );
+    }
+
+    responseHeaders.set("Content-Type", "text/event-stream");
+    responseHeaders.set("Cache-Control", "no-cache");
+    responseHeaders.set("Connection", "keep-alive");
+    responseHeaders.set("X-Accel-Buffering", "no");
+
+    return new Response(response.body.pipeThrough(createAnthropicToOpenAIStream(targetModel)), {
+      status: response.status,
+      headers: responseHeaders,
+    });
+  }
+
+  const data = await response.json();
+
+  if (wantsStream) {
+    responseHeaders.set("Content-Type", "text/event-stream");
+    responseHeaders.set("Cache-Control", "no-cache");
+    responseHeaders.set("Connection", "keep-alive");
+    responseHeaders.set("X-Accel-Buffering", "no");
+    return new Response(anthropicMessageToOpenAISSE(data), {
+      status: response.status,
+      headers: responseHeaders,
+    });
   }
 
   responseHeaders.set("Content-Type", "application/json");
-  return new Response(
-   JSON.stringify({ error: { message, type: errorType, code: "upstream_error" } }),
-   { status: response.status, headers: responseHeaders }
-  );
- }
-
- const contentType = response.headers.get("content-type") || "";
-
- if (contentType.includes("text/event-stream")) {
-  if (!response.body) {
-   responseHeaders.set("Content-Type", "application/json");
-   return new Response(
-    JSON.stringify({
-     error: { message: "Empty upstream stream", type: "api_error" },
-    }),
-    { status: 502, headers: responseHeaders }
-   );
-  }
-
-  responseHeaders.set("Content-Type", "text/event-stream");
-  responseHeaders.set("Cache-Control", "no-cache");
-  responseHeaders.set("Connection", "keep-alive");
-  responseHeaders.set("X-Accel-Buffering", "no");
-
-  return new Response(
-   response.body.pipeThrough(createAnthropicToOpenAIStream(targetModel)),
-   { status: response.status, headers: responseHeaders }
-  );
- }
-
- const data = await response.json();
-
- if (wantsStream) {
-  responseHeaders.set("Content-Type", "text/event-stream");
-  responseHeaders.set("Cache-Control", "no-cache");
-  responseHeaders.set("Connection", "keep-alive");
-  responseHeaders.set("X-Accel-Buffering", "no");
-  return new Response(anthropicMessageToOpenAISSE(data), {
-   status: response.status,
-   headers: responseHeaders,
+  return new Response(JSON.stringify(anthropicToOpenAIResponse(data, targetModel)), {
+    status: response.status,
+    headers: responseHeaders,
   });
- }
-
- responseHeaders.set("Content-Type", "application/json");
- return new Response(
-  JSON.stringify(anthropicToOpenAIResponse(data, targetModel)),
-  { status: response.status, headers: responseHeaders }
- );
 }
 
 // Bridge OpenAI Chat Completions to Anthropic-format upstreams when no
 // OpenAI-compatible provider is available for the requested model.
 async function proxyOpenAIChatCompletionsViaAnthropic(
- reqHeaders: Headers,
- body: any,
- clientKey: ClientKey | null,
- clientSignal?: AbortSignal
+  reqHeaders: Headers,
+  body: any,
+  clientKey: ClientKey | null,
+  clientSignal?: AbortSignal,
 ): Promise<Response | null> {
- const requestedModel =
-  (body && typeof body === "object" ? body.model : "") || "unknown";
+  const requestedModel = (body && typeof body === "object" ? body.model : "") || "unknown";
 
- const directSelection = selectUpstreamCandidates(
-  "anthropic",
-  requestedModel,
-  clientKey,
-  FAILOVER_MAX_PROVIDERS,
-  { preview: true }
- );
- let candidates = filterSelfReferencingUpstreams(
-  directSelection.upstreams,
-  reqHeaders
- ).upstreams;
- let targetModel = requestedModel;
+  const directSelection = selectUpstreamCandidates(
+    "anthropic",
+    requestedModel,
+    clientKey,
+    FAILOVER_MAX_PROVIDERS,
+    { preview: true },
+  );
+  let candidates = filterSelfReferencingUpstreams(directSelection.upstreams, reqHeaders).upstreams;
+  let targetModel = requestedModel;
 
- if (candidates.length === 0) {
- const relaxedSelection = selectUpstreamCandidates(
-  "anthropic",
-  undefined,
-  clientKey,
-  FAILOVER_MAX_PROVIDERS,
-  { preview: true }
- );
-  candidates = filterSelfReferencingUpstreams(
-   relaxedSelection.upstreams,
-   reqHeaders
-  ).upstreams;
+  if (candidates.length === 0) {
+    const relaxedSelection = selectUpstreamCandidates(
+      "anthropic",
+      undefined,
+      clientKey,
+      FAILOVER_MAX_PROVIDERS,
+      { preview: true },
+    );
+    candidates = filterSelfReferencingUpstreams(relaxedSelection.upstreams, reqHeaders).upstreams;
 
-  if (candidates.length === 0) return null;
+    if (candidates.length === 0) return null;
 
-  targetModel = resolveCompatModel(candidates[0]!, requestedModel) || requestedModel;
- }
+    targetModel = resolveCompatModel(candidates[0]!, requestedModel) || requestedModel;
+  }
 
- const anthropicBody = openAIToAnthropicRequest({
-  ...(body && typeof body === "object" ? body : {}),
-  model: targetModel,
- });
- anthropicBody.model = targetModel;
+  const anthropicBody = openAIToAnthropicRequest({
+    ...(body && typeof body === "object" ? body : {}),
+    model: targetModel,
+  });
+  anthropicBody.model = targetModel;
 
- const wantsStream = Boolean(anthropicBody.stream);
- const upstreamResponse = await proxyAnthropicMessagesDirect(
-  reqHeaders,
-  anthropicBody,
-  clientKey,
-  clientSignal,
-  { skipCache: true }
- );
+  const wantsStream = Boolean(anthropicBody.stream);
+  const upstreamResponse = await proxyAnthropicMessagesDirect(
+    reqHeaders,
+    anthropicBody,
+    clientKey,
+    clientSignal,
+    { skipCache: true },
+  );
 
- return adaptAnthropicResponseToOpenAI(
-  upstreamResponse,
-  targetModel,
-  wantsStream
- );
+  return adaptAnthropicResponseToOpenAI(upstreamResponse, targetModel, wantsStream);
 }
 
 export async function proxyOpenAIChatCompletions(
- reqHeaders: Headers,
- body: any,
- clientKey: ClientKey | null,
- clientSignal?: AbortSignal,
- options?: { skipCache?: boolean; skipCrossFallback?: boolean }
+  reqHeaders: Headers,
+  body: any,
+  clientKey: ClientKey | null,
+  clientSignal?: AbortSignal,
+  options?: { skipCache?: boolean; skipCrossFallback?: boolean },
 ): Promise<Response> {
- const requestedModel =
-  (body && typeof body === "object" ? body.model : "") || "unknown";
- const selection = selectUpstreamCandidates(
-  "openai",
-  requestedModel,
-  clientKey,
-  FAILOVER_MAX_PROVIDERS,
-  { preview: true }
- );
- const { upstreams } = filterSelfReferencingUpstreams(
-  selection.upstreams,
-  reqHeaders
- );
+  const requestedModel = (body && typeof body === "object" ? body.model : "") || "unknown";
+  const selection = selectUpstreamCandidates(
+    "openai",
+    requestedModel,
+    clientKey,
+    FAILOVER_MAX_PROVIDERS,
+    { preview: true },
+  );
+  const { upstreams } = filterSelfReferencingUpstreams(selection.upstreams, reqHeaders);
 
- if (upstreams.length === 0) {
-  if (!options?.skipCrossFallback) {
-   const bridged = await proxyOpenAIChatCompletionsViaAnthropic(
+  if (upstreams.length === 0) {
+    if (!options?.skipCrossFallback) {
+      const bridged = await proxyOpenAIChatCompletionsViaAnthropic(
+        reqHeaders,
+        body,
+        clientKey,
+        clientSignal,
+      );
+      if (bridged) return bridged;
+    }
+    return proxyOpenAIChatCompletionsDirect(reqHeaders, body, clientKey, clientSignal, {
+      skipCache: options?.skipCache,
+    });
+  }
+
+  const nativeResponse = await proxyOpenAIChatCompletionsDirect(
     reqHeaders,
     body,
     clientKey,
-    clientSignal
-   );
-   if (bridged) return bridged;
-  }
-  return proxyOpenAIChatCompletionsDirect(
-   reqHeaders,
-   body,
-   clientKey,
-   clientSignal,
-   { skipCache: options?.skipCache }
+    clientSignal,
+    { skipCache: options?.skipCache },
   );
- }
 
- const nativeResponse = await proxyOpenAIChatCompletionsDirect(
-  reqHeaders,
-  body,
-  clientKey,
-  clientSignal,
-  { skipCache: options?.skipCache }
- );
+  if (options?.skipCrossFallback || !isRetryableStatus(nativeResponse.status)) {
+    return nativeResponse;
+  }
 
- if (options?.skipCrossFallback || !isRetryableStatus(nativeResponse.status)) {
-  return nativeResponse;
- }
+  const bridged = await proxyOpenAIChatCompletionsViaAnthropic(
+    reqHeaders,
+    body,
+    clientKey,
+    clientSignal,
+  );
+  if (!bridged) return nativeResponse;
 
- const bridged = await proxyOpenAIChatCompletionsViaAnthropic(
-  reqHeaders,
-  body,
-  clientKey,
-  clientSignal
- );
- if (!bridged) return nativeResponse;
-
- try {
-  await nativeResponse.body?.cancel();
- } catch (e) {
-  // Ignore body cancellation failure
- }
- return bridged;
+  try {
+    await nativeResponse.body?.cancel();
+  } catch (e) {
+    // Ignore body cancellation failure
+  }
+  return bridged;
 }
 
 // Many OpenAI-compatible upstreams only accept the legacy "system" role and
@@ -303,55 +273,70 @@ async function proxyOpenAIChatCompletionsDirect(
   body: any,
   clientKey: ClientKey | null,
   clientSignal?: AbortSignal,
-  options?: { skipCache?: boolean }
+  options?: { skipCache?: boolean },
 ): Promise<Response> {
   const startTime = performance.now();
   const requestedModel = (body && typeof body === "object" ? body.model : "") || "unknown";
-const selection = selectUpstreamCandidates(
-  "openai",
-  requestedModel,
-  clientKey,
-  FAILOVER_MAX_PROVIDERS
-);
-const { upstreams: upstreamCandidates, blocked: selfLoopUpstreams } =
-  filterSelfReferencingUpstreams(selection.upstreams, reqHeaders);
+  const selection = selectUpstreamCandidates(
+    "openai",
+    requestedModel,
+    clientKey,
+    FAILOVER_MAX_PROVIDERS,
+  );
+  const { upstreams: upstreamCandidates, blocked: selfLoopUpstreams } =
+    filterSelfReferencingUpstreams(selection.upstreams, reqHeaders);
 
-if (upstreamCandidates.length === 0) {
-  if (selfLoopUpstreams.length > 0) {
+  if (upstreamCandidates.length === 0) {
+    if (selfLoopUpstreams.length > 0) {
+      return new Response(
+        JSON.stringify({
+          error: {
+            message:
+              "Upstream provider points back to Neko-Router's own endpoint (routing loop detected). Change its Base URL to a real upstream provider.",
+            type: "router_error",
+            code: "upstream_self_loop",
+          },
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    const isForbidden = selection.error === "no_allowed_providers";
+    const isModelDisabled = selection.error === "model_not_enabled";
     return new Response(
       JSON.stringify({
         error: {
           message:
-            "Upstream provider points back to Neko-Router's own endpoint (routing loop detected). Change its Base URL to a real upstream provider.",
-          type: "router_error",
-          code: "upstream_self_loop",
+            selection.message ||
+            (isModelDisabled
+              ? `Model '${requestedModel}' is not enabled on any active OpenAI upstream provider. Enable it in Upstream Settings.`
+              : "No active OpenAI upstream provider configured in Neko-Router"),
+          type: isForbidden
+            ? "permission_error"
+            : isModelDisabled
+              ? "invalid_request_error"
+              : "router_error",
+          code: isForbidden
+            ? "provider_access_denied"
+            : isModelDisabled
+              ? "model_not_enabled"
+              : "no_upstream_key",
         },
       }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
+      {
+        status: isForbidden ? 403 : isModelDisabled ? 400 : 503,
+        headers: { "Content-Type": "application/json" },
+      },
     );
   }
-  const isForbidden = selection.error === "no_allowed_providers";
-  const isModelDisabled = selection.error === "model_not_enabled";
-  return new Response(
-    JSON.stringify({
-      error: {
-        message:
-          selection.message ||
-          (isModelDisabled
-            ? `Model '${requestedModel}' is not enabled on any active OpenAI upstream provider. Enable it in Upstream Settings.`
-            : "No active OpenAI upstream provider configured in Neko-Router"),
-        type: isForbidden ? "permission_error" : isModelDisabled ? "invalid_request_error" : "router_error",
-        code: isForbidden ? "provider_access_denied" : isModelDisabled ? "model_not_enabled" : "no_upstream_key",
-      },
-    }),
-    { status: isForbidden ? 403 : isModelDisabled ? 400 : 503, headers: { "Content-Type": "application/json" } }
-  );
-}
 
   let upstream: UpstreamKey = upstreamCandidates[0]!;
 
   if (clientKey) {
-    if (clientKey.tokenLimit !== null && clientKey.tokenLimit !== undefined && clientKey.tokenLimit > 0) {
+    if (
+      clientKey.tokenLimit !== null &&
+      clientKey.tokenLimit !== undefined &&
+      clientKey.tokenLimit > 0
+    ) {
       if ((clientKey.usedTokens || 0) >= clientKey.tokenLimit) {
         return new Response(
           JSON.stringify({
@@ -361,7 +346,7 @@ if (upstreamCandidates.length === 0) {
               code: "insufficient_quota",
             },
           }),
-          { status: 429, headers: { "Content-Type": "application/json" } }
+          { status: 429, headers: { "Content-Type": "application/json" } },
         );
       }
     }
@@ -380,16 +365,14 @@ if (upstreamCandidates.length === 0) {
           headers: {
             "Content-Type": "application/json",
           },
-        }
+        },
       );
     }
   }
 
   // Load optimization settings
   const opt = getOptimizationSettings();
-  const optimizedBody = normalizeDeveloperRole(
-    optimizeRequestBody(body, "openai")
-  );
+  const optimizedBody = normalizeDeveloperRole(optimizeRequestBody(body, "openai"));
 
   // Forward the full upstream model name instead of a stripped alias. The model
   // list exposed to clients omits vendor namespaces (e.g. "deepseek-v4-flash"),
@@ -416,23 +399,29 @@ if (upstreamCandidates.length === 0) {
   if (clientSignal) {
     if (clientSignal.aborted) {
       finishActive();
-      return new Response(JSON.stringify({ error: { message: "Client aborted request" } }), { status: 499 });
+      return new Response(JSON.stringify({ error: { message: "Client aborted request" } }), {
+        status: 499,
+      });
     }
-    clientSignal.addEventListener("abort", () => {
-      finishActive();
-    }, { once: true });
+    clientSignal.addEventListener(
+      "abort",
+      () => {
+        finishActive();
+      },
+      { once: true },
+    );
   }
 
   // Check Exact Response Cache
- let cacheKey = "";
- if (opt.cacheEnabled && !options?.skipCache) {
-  try {
-    cacheKey = await computeCacheKey(
-      "openai",
-      model,
-      optimizedBody.messages,
-      `${clientKey?.id || "anon"}:${upstream.id}`
-    );
+  let cacheKey = "";
+  if (opt.cacheEnabled && !options?.skipCache) {
+    try {
+      cacheKey = await computeCacheKey(
+        "openai",
+        model,
+        optimizedBody.messages,
+        `${clientKey?.id || "anon"}:${upstream.id}`,
+      );
       const cached = getCachedResponse(cacheKey);
       if (cached) {
         finishActive();
@@ -459,27 +448,26 @@ if (upstreamCandidates.length === 0) {
 
         if (isStream) {
           const content = cached.responseJson?.choices?.[0]?.message?.content || "";
-          const ssePayload =
-            `data: ${JSON.stringify({
-              id: "chatcmpl-cache-" + Date.now(),
-              object: "chat.completion.chunk",
-              created: Math.floor(Date.now() / 1000),
-              model,
-              choices: [{ index: 0, delta: { content }, finish_reason: "stop" }],
-              usage: {
-                prompt_tokens: cached.promptTokens,
-                completion_tokens: cached.completionTokens,
-                total_tokens: cached.totalTokens,
-                prompt_tokens_details: { cached_tokens: cached.promptTokens },
-              },
-            })}\n\ndata: [DONE]\n\n`;
+          const ssePayload = `data: ${JSON.stringify({
+            id: "chatcmpl-cache-" + Date.now(),
+            object: "chat.completion.chunk",
+            created: Math.floor(Date.now() / 1000),
+            model,
+            choices: [{ index: 0, delta: { content }, finish_reason: "stop" }],
+            usage: {
+              prompt_tokens: cached.promptTokens,
+              completion_tokens: cached.completionTokens,
+              total_tokens: cached.totalTokens,
+              prompt_tokens_details: { cached_tokens: cached.promptTokens },
+            },
+          })}\n\ndata: [DONE]\n\n`;
 
           return new Response(ssePayload, {
             status: 200,
             headers: {
               "Content-Type": "text/event-stream",
               "Cache-Control": "no-cache",
-              "Connection": "keep-alive",
+              Connection: "keep-alive",
               "X-Cache-Status": "HIT",
             },
           });
@@ -506,13 +494,13 @@ if (upstreamCandidates.length === 0) {
     };
   }
 
-let isCodex =
-  upstream.baseUrl?.includes("chatgpt.com/backend-api/codex") ||
-  upstream.name.toLowerCase().includes("codex");
+  let isCodex =
+    upstream.baseUrl?.includes("chatgpt.com/backend-api/codex") ||
+    upstream.name.toLowerCase().includes("codex");
 
-let upstreamUrl = isCodex
-  ? (upstream.baseUrl?.trim() || CODEX_CONFIG.BASE_URL)
-  : `${getBaseUrl(upstream)}/chat/completions`;
+  let upstreamUrl = isCodex
+    ? upstream.baseUrl?.trim() || CODEX_CONFIG.BASE_URL
+    : `${getBaseUrl(upstream)}/chat/completions`;
 
   const timeoutSeconds = Number(opt.requestTimeoutSeconds) || 0;
   const controller = new AbortController();
@@ -536,15 +524,13 @@ let upstreamUrl = isCodex
           controller.abort();
           finishActive();
         },
-        { once: true }
+        { once: true },
       );
     }
   }
 
-const performOpenAIFetch = async (
-  currentUpstreamKey: string
-): Promise<Response> => {
-  let upstreamHeaders: Record<string, string>;
+  const performOpenAIFetch = async (currentUpstreamKey: string): Promise<Response> => {
+    let upstreamHeaders: Record<string, string>;
 
     const isCopilot =
       upstream.baseUrl?.includes("githubcopilot.com") ||
@@ -557,28 +543,29 @@ const performOpenAIFetch = async (
       currentUpstreamKey.startsWith("ya29.") ||
       upstream.name.toLowerCase().includes("antigravity");
 
-  // Resolve the full model name for the provider currently being attempted so
-  // failover candidates also receive the exact id their upstream expects.
-  const upstreamModel = resolveUpstreamModelId(upstream, requestedModel);
-  const candidateBody =
-    optimizedBody && typeof optimizedBody === "object"
-      ? { ...optimizedBody, model: upstreamModel }
-      : optimizedBody;
+    // Resolve the full model name for the provider currently being attempted so
+    // failover candidates also receive the exact id their upstream expects.
+    const upstreamModel = resolveUpstreamModelId(upstream, requestedModel);
+    const candidateBody =
+      optimizedBody && typeof optimizedBody === "object"
+        ? { ...optimizedBody, model: upstreamModel }
+        : optimizedBody;
 
-  let requestPayload = candidateBody;
-  let effectiveAntigravityKey = currentUpstreamKey;
-  let antigravityEntry: any = null;
-  let effectiveCodexKey = currentUpstreamKey;
-  let codexEntry: any = null;
+    let requestPayload = candidateBody;
+    let effectiveAntigravityKey = currentUpstreamKey;
+    let antigravityEntry: any = null;
+    let effectiveCodexKey = currentUpstreamKey;
+    let codexEntry: any = null;
 
-  if (isCopilot) {
-    const isStream = Boolean(optimizedBody?.stream);
-    const internalToken = await getCopilotInternalToken(currentUpstreamKey);
-    upstreamHeaders = getCopilotHeaders(internalToken, isStream);
-    requestPayload = transformCopilotRequestBody(candidateBody, upstreamModel || model);
-  } else if (isAntigravity) {
+    if (isCopilot) {
+      const isStream = Boolean(optimizedBody?.stream);
+      const internalToken = await getCopilotInternalToken(currentUpstreamKey);
+      upstreamHeaders = getCopilotHeaders(internalToken, isStream);
+      requestPayload = transformCopilotRequestBody(candidateBody, upstreamModel || model);
+    } else if (isAntigravity) {
       const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
-      antigravityEntry = entries.find((e) => e.key === currentUpstreamKey) || entries.find((e) => e.isActive);
+      antigravityEntry =
+        entries.find((e) => e.key === currentUpstreamKey) || entries.find((e) => e.isActive);
       if (antigravityEntry) {
         effectiveAntigravityKey = await ensureAntigravityAccessToken(upstream.id, antigravityEntry);
       }
@@ -593,7 +580,8 @@ const performOpenAIFetch = async (
       };
     } else if (isCodex) {
       const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
-      codexEntry = entries.find((e) => e.key === currentUpstreamKey) || entries.find((e) => e.isActive);
+      codexEntry =
+        entries.find((e) => e.key === currentUpstreamKey) || entries.find((e) => e.isActive);
       if (codexEntry) {
         effectiveCodexKey = await ensureCodexAccessToken(upstream.id, codexEntry);
       }
@@ -617,7 +605,9 @@ const performOpenAIFetch = async (
         // In Follow Upstream mode, forward client's valid BB key if passed, or fallback to BB default key
         const clientAuth = reqHeaders.get("Authorization");
         const clientKeyHeader = reqHeaders.get("x-api-key");
-        const passedKey = clientAuth?.startsWith("Bearer ") ? clientAuth.slice(7).trim() : clientKeyHeader?.trim();
+        const passedKey = clientAuth?.startsWith("Bearer ")
+          ? clientAuth.slice(7).trim()
+          : clientKeyHeader?.trim();
         if (passedKey && !passedKey.startsWith("sk-neko-") && passedKey !== "bb-default") {
           authHeaderVal = `Bearer ${passedKey}`;
         } else {
@@ -631,156 +621,156 @@ const performOpenAIFetch = async (
       };
     }
 
-  let response = await fetch(upstreamUrl, {
-    method: "POST",
-    headers: upstreamHeaders,
-    body: JSON.stringify(requestPayload),
-    signal: controller.signal,
-  });
+    let response = await fetch(upstreamUrl, {
+      method: "POST",
+      headers: upstreamHeaders,
+      body: JSON.stringify(requestPayload),
+      signal: controller.signal,
+    });
 
-  // If Antigravity returns 401 Unauthorized, force-refresh token and retry once
-  if (isAntigravity && response.status === 401 && antigravityEntry?.refreshToken) {
-    try {
-      const refreshedToken = await forceRefreshAntigravityToken(upstream.id, antigravityEntry);
-      upstreamHeaders.Authorization = `Bearer ${refreshedToken}`;
-      response = await fetch(upstreamUrl, {
-        method: "POST",
-        headers: upstreamHeaders,
-        body: JSON.stringify(requestPayload),
-        signal: controller.signal,
-      });
-    } catch (refreshErr) {
-      // Continue with original response
-    }
-  }
-
-  // If Codex returns 401 Unauthorized, refresh token and retry once
-  if (isCodex && response.status === 401 && codexEntry?.refreshToken) {
-    try {
-      const refreshed = await refreshCodexToken(codexEntry.refreshToken);
-      codexEntry.key = refreshed.accessToken;
-      if (refreshed.refreshToken) codexEntry.refreshToken = refreshed.refreshToken;
-      if (refreshed.expiresAt) codexEntry.expiresAt = refreshed.expiresAt;
-      upstreamHeaders.Authorization = `Bearer ${refreshed.accessToken}`;
-      response = await fetch(upstreamUrl, {
-        method: "POST",
-        headers: upstreamHeaders,
-        body: JSON.stringify(requestPayload),
-        signal: controller.signal,
-      });
-    } catch (refreshErr) {
-      // Continue with original response
-    }
-  }
-
-  return response;
-};
-
-let upstreamResponse!: Response;
-let responseResolved = false;
-let lastAttemptError: any = null;
-let lastErrorResponse: Response | null = null;
-
-providerLoop: for (const candidate of upstreamCandidates) {
-  upstream = candidate;
-  finishActive.setUpstream(candidate.id);
-  isCodex =
-    candidate.baseUrl?.includes("chatgpt.com/backend-api/codex") ||
-    candidate.name.toLowerCase().includes("codex");
-  upstreamUrl = isCodex
-    ? (candidate.baseUrl?.trim() || CODEX_CONFIG.BASE_URL)
-    : `${getBaseUrl(candidate)}/chat/completions`;
-
-  const keyCandidates = buildFailoverKeyCandidates(
-    getApiKeyForUpstream(candidate),
-    getActiveUpstreamKeyEntries(candidate)
-  );
-
-  for (let attempt = 0; attempt < keyCandidates.length; attempt++) {
-    try {
-      const response = await performOpenAIFetch(keyCandidates[attempt]!);
-      if (response.ok) {
-        if (lastErrorResponse) {
-          try {
-            await lastErrorResponse.body?.cancel();
-          } catch (cancelErr) {
-            // Ignore body cancellation failure
-          }
-          lastErrorResponse = null;
-        }
-        upstreamResponse = response;
-        responseResolved = true;
-        break providerLoop;
+    // If Antigravity returns 401 Unauthorized, force-refresh token and retry once
+    if (isAntigravity && response.status === 401 && antigravityEntry?.refreshToken) {
+      try {
+        const refreshedToken = await forceRefreshAntigravityToken(upstream.id, antigravityEntry);
+        upstreamHeaders.Authorization = `Bearer ${refreshedToken}`;
+        response = await fetch(upstreamUrl, {
+          method: "POST",
+          headers: upstreamHeaders,
+          body: JSON.stringify(requestPayload),
+          signal: controller.signal,
+        });
+      } catch (refreshErr) {
+        // Continue with original response
       }
-      if (!isRetryableStatus(response.status)) {
+    }
+
+    // If Codex returns 401 Unauthorized, refresh token and retry once
+    if (isCodex && response.status === 401 && codexEntry?.refreshToken) {
+      try {
+        const refreshed = await refreshCodexToken(codexEntry.refreshToken);
+        codexEntry.key = refreshed.accessToken;
+        if (refreshed.refreshToken) codexEntry.refreshToken = refreshed.refreshToken;
+        if (refreshed.expiresAt) codexEntry.expiresAt = refreshed.expiresAt;
+        upstreamHeaders.Authorization = `Bearer ${refreshed.accessToken}`;
+        response = await fetch(upstreamUrl, {
+          method: "POST",
+          headers: upstreamHeaders,
+          body: JSON.stringify(requestPayload),
+          signal: controller.signal,
+        });
+      } catch (refreshErr) {
+        // Continue with original response
+      }
+    }
+
+    return response;
+  };
+
+  let upstreamResponse!: Response;
+  let responseResolved = false;
+  let lastAttemptError: any = null;
+  let lastErrorResponse: Response | null = null;
+
+  providerLoop: for (const candidate of upstreamCandidates) {
+    upstream = candidate;
+    finishActive.setUpstream(candidate.id);
+    isCodex =
+      candidate.baseUrl?.includes("chatgpt.com/backend-api/codex") ||
+      candidate.name.toLowerCase().includes("codex");
+    upstreamUrl = isCodex
+      ? candidate.baseUrl?.trim() || CODEX_CONFIG.BASE_URL
+      : `${getBaseUrl(candidate)}/chat/completions`;
+
+    const keyCandidates = buildFailoverKeyCandidates(
+      getApiKeyForUpstream(candidate),
+      getActiveUpstreamKeyEntries(candidate),
+    );
+
+    for (let attempt = 0; attempt < keyCandidates.length; attempt++) {
+      try {
+        const response = await performOpenAIFetch(keyCandidates[attempt]!);
+        if (response.ok) {
+          if (lastErrorResponse) {
+            try {
+              await lastErrorResponse.body?.cancel();
+            } catch (cancelErr) {
+              // Ignore body cancellation failure
+            }
+            lastErrorResponse = null;
+          }
+          upstreamResponse = response;
+          responseResolved = true;
+          break providerLoop;
+        }
+        if (!isRetryableStatus(response.status)) {
+          if (lastErrorResponse) {
+            try {
+              await lastErrorResponse.body?.cancel();
+            } catch (cancelErr) {
+              // Ignore body cancellation failure
+            }
+          }
+          lastErrorResponse = response;
+          break providerLoop;
+        }
         if (lastErrorResponse) {
           try {
             await lastErrorResponse.body?.cancel();
           } catch (cancelErr) {
-            // Ignore body cancellation failure
+            // Ignore body cancellation failure before failover
           }
         }
         lastErrorResponse = response;
-        break providerLoop;
+        lastAttemptError = null;
+      } catch (err: any) {
+        lastAttemptError = err;
+        if (controller.signal.aborted) break providerLoop;
       }
-      if (lastErrorResponse) {
-        try {
-          await lastErrorResponse.body?.cancel();
-        } catch (cancelErr) {
-          // Ignore body cancellation failure before failover
-        }
-      }
-      lastErrorResponse = response;
-      lastAttemptError = null;
-    } catch (err: any) {
-      lastAttemptError = err;
-      if (controller.signal.aborted) break providerLoop;
     }
   }
-}
 
-if (!responseResolved) {
-  if (lastErrorResponse) {
-    upstreamResponse = lastErrorResponse;
-  } else {
-    if (timeoutTimer) clearTimeout(timeoutTimer);
-    finishActive();
-    const isTimeout = controller.signal.aborted && timeoutSeconds > 0;
-    const durationMs = Math.round(performance.now() - startTime);
-    const statusCode = isTimeout ? 504 : 502;
-    const errorMsg = isTimeout
-      ? `Gateway timeout: Request duration exceeded configured limit of ${timeoutSeconds}s.`
-      : (lastAttemptError?.message || "Failed to reach upstream provider");
+  if (!responseResolved) {
+    if (lastErrorResponse) {
+      upstreamResponse = lastErrorResponse;
+    } else {
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      finishActive();
+      const isTimeout = controller.signal.aborted && timeoutSeconds > 0;
+      const durationMs = Math.round(performance.now() - startTime);
+      const statusCode = isTimeout ? 504 : 502;
+      const errorMsg = isTimeout
+        ? `Gateway timeout: Request duration exceeded configured limit of ${timeoutSeconds}s.`
+        : lastAttemptError?.message || "Failed to reach upstream provider";
 
-    recordTelemetry({
-      clientKeyId: clientKey?.id,
-      clientKeyName: clientKey?.name,
-      upstreamKeyId: upstream.id,
-      provider: "openai",
-      endpoint: "/v1/chat/completions",
-      model,
-      promptTokens: 0,
-      completionTokens: 0,
-      cachedTokens: 0,
-      totalTokens: 0,
-      statusCode,
-      durationMs,
-      isStreaming: isStream,
-      errorMessage: errorMsg,
-    });
+      recordTelemetry({
+        clientKeyId: clientKey?.id,
+        clientKeyName: clientKey?.name,
+        upstreamKeyId: upstream.id,
+        provider: "openai",
+        endpoint: "/v1/chat/completions",
+        model,
+        promptTokens: 0,
+        completionTokens: 0,
+        cachedTokens: 0,
+        totalTokens: 0,
+        statusCode,
+        durationMs,
+        isStreaming: isStream,
+        errorMessage: errorMsg,
+      });
 
-    return new Response(
-      JSON.stringify({
-        error: {
-          message: errorMsg,
-          type: isTimeout ? "timeout_error" : "gateway_error",
-          code: isTimeout ? "gateway_timeout" : undefined,
-        },
-      }),
-      { status: statusCode, headers: { "Content-Type": "application/json" } }
-    );
+      return new Response(
+        JSON.stringify({
+          error: {
+            message: errorMsg,
+            type: isTimeout ? "timeout_error" : "gateway_error",
+            code: isTimeout ? "gateway_timeout" : undefined,
+          },
+        }),
+        { status: statusCode, headers: { "Content-Type": "application/json" } },
+      );
+    }
   }
-}
 
   // Handle upstream error
   if (!upstreamResponse.ok) {
@@ -808,8 +798,7 @@ if (!responseResolved) {
     return new Response(errorText, {
       status: upstreamResponse.status,
       headers: {
-        "Content-Type":
-          upstreamResponse.headers.get("content-type") || "application/json",
+        "Content-Type": upstreamResponse.headers.get("content-type") || "application/json",
       },
     });
   }
@@ -843,7 +832,8 @@ if (!responseResolved) {
         usage: {
           prompt_tokens: responseData.usage?.input_tokens || 0,
           completion_tokens: responseData.usage?.output_tokens || 0,
-          total_tokens: (responseData.usage?.input_tokens || 0) + (responseData.usage?.output_tokens || 0),
+          total_tokens:
+            (responseData.usage?.input_tokens || 0) + (responseData.usage?.output_tokens || 0),
         },
       };
     }
@@ -851,8 +841,7 @@ if (!responseResolved) {
     const usage = responseData?.usage || {};
     const promptTokens = usage.prompt_tokens || 0;
     const completionTokens = usage.completion_tokens || 0;
-    const cachedTokens =
-      usage.prompt_tokens_details?.cached_tokens || usage.cached_tokens || 0;
+    const cachedTokens = usage.prompt_tokens_details?.cached_tokens || usage.cached_tokens || 0;
     const totalTokens = usage.total_tokens || promptTokens + completionTokens;
 
     recordTelemetry({
@@ -883,7 +872,7 @@ if (!responseResolved) {
         responseData,
         promptTokens,
         completionTokens,
-        opt.cacheTtlSeconds
+        opt.cacheTtlSeconds,
       );
     }
 
@@ -931,7 +920,10 @@ if (!responseResolved) {
               }
               try {
                 const parsed = JSON.parse(dataStr);
-                if (parsed.type === "response.output_text.delta" && typeof parsed.delta === "string") {
+                if (
+                  parsed.type === "response.output_text.delta" &&
+                  typeof parsed.delta === "string"
+                ) {
                   const openaiChunk = {
                     id: `chatcmpl-${Date.now()}`,
                     object: "chat.completion.chunk",
@@ -941,7 +933,10 @@ if (!responseResolved) {
                   };
                   controller.enqueue(encoder.encode(`data: ${JSON.stringify(openaiChunk)}\n\n`));
                   estimatedTokens += 1;
-                } else if (parsed.type === "response.completed" || parsed.type === "response.done") {
+                } else if (
+                  parsed.type === "response.completed" ||
+                  parsed.type === "response.done"
+                ) {
                   const finalChunk = {
                     id: `chatcmpl-${Date.now()}`,
                     object: "chat.completion.chunk",
@@ -949,7 +944,9 @@ if (!responseResolved) {
                     model,
                     choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
                   };
-                  controller.enqueue(encoder.encode(`data: ${JSON.stringify(finalChunk)}\n\ndata: [DONE]\n\n`));
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify(finalChunk)}\n\ndata: [DONE]\n\n`),
+                  );
                   if (parsed.response?.usage) {
                     promptTokens = parsed.response.usage.input_tokens || promptTokens;
                     completionTokens = parsed.response.usage.output_tokens || completionTokens;
@@ -969,12 +966,10 @@ if (!responseResolved) {
                 const parsed = JSON.parse(dataStr);
                 if (parsed?.usage) {
                   promptTokens = parsed.usage.prompt_tokens || promptTokens;
-                  completionTokens =
-                    parsed.usage.completion_tokens || completionTokens;
+                  completionTokens = parsed.usage.completion_tokens || completionTokens;
                   totalTokens = parsed.usage.total_tokens || totalTokens;
                   const cTokens =
-                    parsed.usage.prompt_tokens_details?.cached_tokens ||
-                    parsed.usage.cached_tokens;
+                    parsed.usage.prompt_tokens_details?.cached_tokens || parsed.usage.cached_tokens;
                   if (typeof cTokens === "number") {
                     cachedTokens = cTokens;
                   }
@@ -1031,7 +1026,7 @@ if (!responseResolved) {
   const responseHeaders = new Headers();
   responseHeaders.set(
     "Content-Type",
-    upstreamResponse.headers.get("content-type") || "text/event-stream"
+    upstreamResponse.headers.get("content-type") || "text/event-stream",
   );
   responseHeaders.set("Cache-Control", "no-cache");
   responseHeaders.set("Connection", "keep-alive");
@@ -1045,204 +1040,185 @@ if (!responseResolved) {
 }
 
 async function adaptOpenAIResponseToAnthropic(
- response: Response,
- targetModel: string,
- estimatedInputTokens: number,
- wantsStream: boolean
+  response: Response,
+  targetModel: string,
+  estimatedInputTokens: number,
+  wantsStream: boolean,
 ): Promise<Response> {
- const responseHeaders = new Headers();
- const cacheStatus = response.headers.get("X-Cache-Status");
- if (cacheStatus) responseHeaders.set("X-Cache-Status", cacheStatus);
+  const responseHeaders = new Headers();
+  const cacheStatus = response.headers.get("X-Cache-Status");
+  if (cacheStatus) responseHeaders.set("X-Cache-Status", cacheStatus);
 
- if (!response.ok) {
-  const errorText = await response.text();
-  let message = errorText;
-  try {
-   const parsed = JSON.parse(errorText);
-   message = parsed?.error?.message || parsed?.message || errorText;
-  } catch (e) {
-   // Keep raw error text
+  if (!response.ok) {
+    const errorText = await response.text();
+    let message = errorText;
+    try {
+      const parsed = JSON.parse(errorText);
+      message = parsed?.error?.message || parsed?.message || errorText;
+    } catch (e) {
+      // Keep raw error text
+    }
+
+    let errorType = "api_error";
+    if (response.status === 401 || response.status === 403) {
+      errorType = "authentication_error";
+    } else if (response.status === 429) {
+      errorType = "rate_limit_error";
+    } else if (response.status >= 400 && response.status < 500) {
+      errorType = "invalid_request_error";
+    }
+
+    responseHeaders.set("Content-Type", "application/json");
+    return new Response(JSON.stringify({ type: "error", error: { type: errorType, message } }), {
+      status: response.status,
+      headers: responseHeaders,
+    });
   }
 
-  let errorType = "api_error";
-  if (response.status === 401 || response.status === 403) {
-   errorType = "authentication_error";
-  } else if (response.status === 429) {
-   errorType = "rate_limit_error";
-  } else if (response.status >= 400 && response.status < 500) {
-   errorType = "invalid_request_error";
+  const contentType = response.headers.get("content-type") || "";
+
+  if (contentType.includes("text/event-stream")) {
+    if (!response.body) {
+      responseHeaders.set("Content-Type", "application/json");
+      return new Response(
+        JSON.stringify({
+          type: "error",
+          error: { type: "api_error", message: "Empty upstream stream" },
+        }),
+        { status: 502, headers: responseHeaders },
+      );
+    }
+
+    responseHeaders.set("Content-Type", "text/event-stream");
+    responseHeaders.set("Cache-Control", "no-cache");
+    responseHeaders.set("Connection", "keep-alive");
+    responseHeaders.set("X-Accel-Buffering", "no");
+
+    return new Response(
+      response.body.pipeThrough(createOpenAIToAnthropicStream(targetModel, estimatedInputTokens)),
+      { status: response.status, headers: responseHeaders },
+    );
+  }
+
+  const data = await response.json();
+  const anthropicResponse = openAIToAnthropic(data, targetModel);
+
+  if (wantsStream) {
+    responseHeaders.set("Content-Type", "text/event-stream");
+    responseHeaders.set("Cache-Control", "no-cache");
+    responseHeaders.set("Connection", "keep-alive");
+    responseHeaders.set("X-Accel-Buffering", "no");
+    return new Response(anthropicMessageToSSE(anthropicResponse), {
+      status: response.status,
+      headers: responseHeaders,
+    });
   }
 
   responseHeaders.set("Content-Type", "application/json");
-  return new Response(
-   JSON.stringify({ type: "error", error: { type: errorType, message } }),
-   { status: response.status, headers: responseHeaders }
-  );
- }
-
- const contentType = response.headers.get("content-type") || "";
-
- if (contentType.includes("text/event-stream")) {
-  if (!response.body) {
-   responseHeaders.set("Content-Type", "application/json");
-   return new Response(
-    JSON.stringify({
-     type: "error",
-     error: { type: "api_error", message: "Empty upstream stream" },
-    }),
-    { status: 502, headers: responseHeaders }
-   );
-  }
-
-  responseHeaders.set("Content-Type", "text/event-stream");
-  responseHeaders.set("Cache-Control", "no-cache");
-  responseHeaders.set("Connection", "keep-alive");
-  responseHeaders.set("X-Accel-Buffering", "no");
-
-  return new Response(
-   response.body.pipeThrough(
-    createOpenAIToAnthropicStream(targetModel, estimatedInputTokens)
-   ),
-   { status: response.status, headers: responseHeaders }
-  );
- }
-
- const data = await response.json();
- const anthropicResponse = openAIToAnthropic(data, targetModel);
-
- if (wantsStream) {
-  responseHeaders.set("Content-Type", "text/event-stream");
-  responseHeaders.set("Cache-Control", "no-cache");
-  responseHeaders.set("Connection", "keep-alive");
-  responseHeaders.set("X-Accel-Buffering", "no");
-  return new Response(anthropicMessageToSSE(anthropicResponse), {
-   status: response.status,
-   headers: responseHeaders,
+  return new Response(JSON.stringify(anthropicResponse), {
+    status: response.status,
+    headers: responseHeaders,
   });
- }
-
- responseHeaders.set("Content-Type", "application/json");
- return new Response(JSON.stringify(anthropicResponse), {
-  status: response.status,
-  headers: responseHeaders,
- });
 }
 
 // Bridge /v1/messages to OpenAI-compatible upstreams when no Anthropic
 // provider is available for the requested model. Returns null when there is
 // no usable OpenAI upstream so the caller can surface the original error.
 async function proxyAnthropicMessagesViaOpenAI(
- reqHeaders: Headers,
- body: any,
- clientKey: ClientKey | null,
- clientSignal?: AbortSignal
+  reqHeaders: Headers,
+  body: any,
+  clientKey: ClientKey | null,
+  clientSignal?: AbortSignal,
 ): Promise<Response | null> {
- const requestedModel =
-  (body && typeof body === "object" ? body.model : "") || "unknown";
+  const requestedModel = (body && typeof body === "object" ? body.model : "") || "unknown";
 
- const directSelection = selectUpstreamCandidates(
-  "openai",
-  requestedModel,
-  clientKey,
-  FAILOVER_MAX_PROVIDERS,
-  { preview: true }
- );
- let candidates = filterSelfReferencingUpstreams(
-  directSelection.upstreams,
-  reqHeaders
- ).upstreams;
- let targetModel = requestedModel;
+  const directSelection = selectUpstreamCandidates(
+    "openai",
+    requestedModel,
+    clientKey,
+    FAILOVER_MAX_PROVIDERS,
+    { preview: true },
+  );
+  let candidates = filterSelfReferencingUpstreams(directSelection.upstreams, reqHeaders).upstreams;
+  let targetModel = requestedModel;
 
- if (candidates.length === 0) {
-  // Claude Code sends claude-* model ids that typically do not exist on an
-  // OpenAI-compatible provider. Retry without the model filter and map the
-  // request to the provider's first enabled model.
- const relaxedSelection = selectUpstreamCandidates(
-  "openai",
-  undefined,
-  clientKey,
-  FAILOVER_MAX_PROVIDERS,
-  { preview: true }
- );
-  candidates = filterSelfReferencingUpstreams(
-   relaxedSelection.upstreams,
-   reqHeaders
-  ).upstreams;
+  if (candidates.length === 0) {
+    // Claude Code sends claude-* model ids that typically do not exist on an
+    // OpenAI-compatible provider. Retry without the model filter and map the
+    // request to the provider's first enabled model.
+    const relaxedSelection = selectUpstreamCandidates(
+      "openai",
+      undefined,
+      clientKey,
+      FAILOVER_MAX_PROVIDERS,
+      { preview: true },
+    );
+    candidates = filterSelfReferencingUpstreams(relaxedSelection.upstreams, reqHeaders).upstreams;
 
-  if (candidates.length === 0) return null;
+    if (candidates.length === 0) return null;
 
-    targetModel =
-      resolveCompatModel(candidates[0]!, requestedModel) || requestedModel;
- }
+    targetModel = resolveCompatModel(candidates[0]!, requestedModel) || requestedModel;
+  }
 
- const openAIBody = anthropicToOpenAI({
-  ...(body && typeof body === "object" ? body : {}),
-  model: targetModel,
- });
- openAIBody.model = targetModel;
+  const openAIBody = anthropicToOpenAI({
+    ...(body && typeof body === "object" ? body : {}),
+    model: targetModel,
+  });
+  openAIBody.model = targetModel;
 
- const estimatedInputTokens = estimateInputTokens(body);
- const wantsStream = Boolean(openAIBody.stream);
+  const estimatedInputTokens = estimateInputTokens(body);
+  const wantsStream = Boolean(openAIBody.stream);
 
- const upstreamResponse = await proxyOpenAIChatCompletions(
-  reqHeaders,
+  const upstreamResponse = await proxyOpenAIChatCompletions(
+    reqHeaders,
     openAIBody,
     clientKey,
     clientSignal,
-    { skipCache: true, skipCrossFallback: true }
+    { skipCache: true, skipCrossFallback: true },
   );
 
- return adaptOpenAIResponseToAnthropic(
-  upstreamResponse,
-  targetModel,
-  estimatedInputTokens,
-  wantsStream
- );
+  return adaptOpenAIResponseToAnthropic(
+    upstreamResponse,
+    targetModel,
+    estimatedInputTokens,
+    wantsStream,
+  );
 }
 
 export async function proxyAnthropicMessages(
- reqHeaders: Headers,
- body: any,
- clientKey: ClientKey | null,
- clientSignal?: AbortSignal
+  reqHeaders: Headers,
+  body: any,
+  clientKey: ClientKey | null,
+  clientSignal?: AbortSignal,
 ): Promise<Response> {
- const requestedModel =
-  (body && typeof body === "object" ? body.model : "") || "unknown";
+  const requestedModel = (body && typeof body === "object" ? body.model : "") || "unknown";
 
- const selection = selectUpstreamCandidates(
-  "anthropic",
-  requestedModel,
-  clientKey,
-  FAILOVER_MAX_PROVIDERS,
-  { preview: true }
- );
- const { upstreams } = filterSelfReferencingUpstreams(
-  selection.upstreams,
-  reqHeaders
- );
+  const selection = selectUpstreamCandidates(
+    "anthropic",
+    requestedModel,
+    clientKey,
+    FAILOVER_MAX_PROVIDERS,
+    { preview: true },
+  );
+  const { upstreams } = filterSelfReferencingUpstreams(selection.upstreams, reqHeaders);
 
   if (upstreams.length === 0) {
     const compatResponse = await proxyAnthropicMessagesViaOpenAI(
       reqHeaders,
       body,
       clientKey,
-      clientSignal
+      clientSignal,
     );
     if (compatResponse) return compatResponse;
 
-    return proxyAnthropicMessagesDirect(
-      reqHeaders,
-      body,
-      clientKey,
-      clientSignal
-    );
+    return proxyAnthropicMessagesDirect(reqHeaders, body, clientKey, clientSignal);
   }
 
   const nativeResponse = await proxyAnthropicMessagesDirect(
     reqHeaders,
     body,
     clientKey,
-    clientSignal
+    clientSignal,
   );
 
   if (!isRetryableStatus(nativeResponse.status)) return nativeResponse;
@@ -1251,7 +1227,7 @@ export async function proxyAnthropicMessages(
     reqHeaders,
     body,
     clientKey,
-    clientSignal
+    clientSignal,
   );
   if (!compatResponse) return nativeResponse;
 
@@ -1268,55 +1244,66 @@ async function proxyAnthropicMessagesDirect(
   body: any,
   clientKey: ClientKey | null,
   clientSignal?: AbortSignal,
-  options?: { skipCache?: boolean }
+  options?: { skipCache?: boolean },
 ): Promise<Response> {
   const startTime = performance.now();
   const requestedModel = (body && typeof body === "object" ? body.model : "") || "unknown";
-const selection = selectUpstreamCandidates(
-  "anthropic",
-  requestedModel,
-  clientKey,
-  FAILOVER_MAX_PROVIDERS
-);
-const { upstreams: upstreamCandidates, blocked: selfLoopUpstreams } =
-  filterSelfReferencingUpstreams(selection.upstreams, reqHeaders);
+  const selection = selectUpstreamCandidates(
+    "anthropic",
+    requestedModel,
+    clientKey,
+    FAILOVER_MAX_PROVIDERS,
+  );
+  const { upstreams: upstreamCandidates, blocked: selfLoopUpstreams } =
+    filterSelfReferencingUpstreams(selection.upstreams, reqHeaders);
 
-if (upstreamCandidates.length === 0) {
-  if (selfLoopUpstreams.length > 0) {
+  if (upstreamCandidates.length === 0) {
+    if (selfLoopUpstreams.length > 0) {
+      return new Response(
+        JSON.stringify({
+          type: "error",
+          error: {
+            type: "router_error",
+            message:
+              "Upstream provider points back to Neko-Router's own endpoint (routing loop detected). Change its Base URL to a real upstream provider.",
+          },
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    const isForbidden = selection.error === "no_allowed_providers";
+    const isModelDisabled = selection.error === "model_not_enabled";
     return new Response(
       JSON.stringify({
         type: "error",
         error: {
-          type: "router_error",
+          type: isForbidden
+            ? "permission_error"
+            : isModelDisabled
+              ? "invalid_request_error"
+              : "router_error",
           message:
-            "Upstream provider points back to Neko-Router's own endpoint (routing loop detected). Change its Base URL to a real upstream provider.",
+            selection.message ||
+            (isModelDisabled
+              ? `Model '${requestedModel}' is not enabled on any active Anthropic upstream provider. Enable it in Upstream Settings.`
+              : "No active Anthropic upstream key configured in Neko-Router"),
         },
       }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
+      {
+        status: isForbidden ? 403 : isModelDisabled ? 400 : 503,
+        headers: { "Content-Type": "application/json" },
+      },
     );
   }
-  const isForbidden = selection.error === "no_allowed_providers";
-  const isModelDisabled = selection.error === "model_not_enabled";
-  return new Response(
-    JSON.stringify({
-      type: "error",
-      error: {
-        type: isForbidden ? "permission_error" : isModelDisabled ? "invalid_request_error" : "router_error",
-        message:
-          selection.message ||
-          (isModelDisabled
-            ? `Model '${requestedModel}' is not enabled on any active Anthropic upstream provider. Enable it in Upstream Settings.`
-            : "No active Anthropic upstream key configured in Neko-Router"),
-      },
-    }),
-    { status: isForbidden ? 403 : isModelDisabled ? 400 : 503, headers: { "Content-Type": "application/json" } }
-  );
-}
 
   let upstream: UpstreamKey = upstreamCandidates[0]!;
 
   if (clientKey) {
-    if (clientKey.tokenLimit !== null && clientKey.tokenLimit !== undefined && clientKey.tokenLimit > 0) {
+    if (
+      clientKey.tokenLimit !== null &&
+      clientKey.tokenLimit !== undefined &&
+      clientKey.tokenLimit > 0
+    ) {
       if ((clientKey.usedTokens || 0) >= clientKey.tokenLimit) {
         return new Response(
           JSON.stringify({
@@ -1326,7 +1313,7 @@ if (upstreamCandidates.length === 0) {
               message: `Token quota exceeded. Your key has consumed ${(clientKey.usedTokens || 0).toLocaleString()} of ${clientKey.tokenLimit.toLocaleString()} allocated tokens.`,
             },
           }),
-          { status: 429, headers: { "Content-Type": "application/json" } }
+          { status: 429, headers: { "Content-Type": "application/json" } },
         );
       }
     }
@@ -1340,7 +1327,7 @@ if (upstreamCandidates.length === 0) {
             message: `Rate limit exceeded. Key is restricted to ${clientKey.rateLimit} requests per minute.`,
           },
         }),
-        { status: 429, headers: { "Content-Type": "application/json" } }
+        { status: 429, headers: { "Content-Type": "application/json" } },
       );
     }
   }
@@ -1368,17 +1355,17 @@ if (upstreamCandidates.length === 0) {
 
   // Check Exact Response Cache for Anthropic
   let cacheKey = "";
-if (opt.cacheEnabled && !options?.skipCache) {
-  try {
-    cacheKey = await computeCacheKey(
-      "anthropic",
-      model,
-      {
-        system: optimizedBody.system,
-        messages: optimizedBody.messages,
-      },
-      `${clientKey?.id || "anon"}:${upstream.id}`
-    );
+  if (opt.cacheEnabled && !options?.skipCache) {
+    try {
+      cacheKey = await computeCacheKey(
+        "anthropic",
+        model,
+        {
+          system: optimizedBody.system,
+          messages: optimizedBody.messages,
+        },
+        `${clientKey?.id || "anon"}:${upstream.id}`,
+      );
       const cached = getCachedResponse(cacheKey);
       if (cached) {
         finishActive();
@@ -1406,9 +1393,7 @@ if (opt.cacheEnabled && !options?.skipCache) {
         if (isStream) {
           const textContent =
             cached.responseJson?.content?.[0]?.text ||
-            (typeof cached.responseJson?.content === "string"
-              ? cached.responseJson.content
-              : "");
+            (typeof cached.responseJson?.content === "string" ? cached.responseJson.content : "");
 
           const sseChunks = [
             `event: message_start\ndata: ${JSON.stringify({
@@ -1449,7 +1434,7 @@ if (opt.cacheEnabled && !options?.skipCache) {
             headers: {
               "Content-Type": "text/event-stream",
               "Cache-Control": "no-cache",
-              "Connection": "keep-alive",
+              Connection: "keep-alive",
               "X-Cache-Status": "HIT",
             },
           });
@@ -1470,18 +1455,18 @@ if (opt.cacheEnabled && !options?.skipCache) {
 
   let upstreamUrl = `${getBaseUrl(upstream)}/v1/messages`;
 
-const buildAnthropicHeaders = (apiKey: string): Record<string, string> => {
-  const headerMap: Record<string, string> = {
-    "Content-Type": "application/json",
-    "x-api-key": apiKey,
-    "anthropic-version": reqHeaders.get("anthropic-version") || "2023-06-01",
+  const buildAnthropicHeaders = (apiKey: string): Record<string, string> => {
+    const headerMap: Record<string, string> = {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": reqHeaders.get("anthropic-version") || "2023-06-01",
+    };
+    const anthropicBeta = reqHeaders.get("anthropic-beta");
+    if (anthropicBeta) {
+      headerMap["anthropic-beta"] = anthropicBeta;
+    }
+    return headerMap;
   };
-  const anthropicBeta = reqHeaders.get("anthropic-beta");
-  if (anthropicBeta) {
-    headerMap["anthropic-beta"] = anthropicBeta;
-  }
-  return headerMap;
-};
 
   const timeoutSeconds = Number(opt.requestTimeoutSeconds) || 0;
   const controller = new AbortController();
@@ -1505,116 +1490,116 @@ const buildAnthropicHeaders = (apiKey: string): Record<string, string> => {
           controller.abort();
           finishActive();
         },
-        { once: true }
+        { once: true },
       );
     }
   }
 
-let upstreamResponse!: Response;
-let responseResolved = false;
-let lastAttemptError: any = null;
-let lastErrorResponse: Response | null = null;
+  let upstreamResponse!: Response;
+  let responseResolved = false;
+  let lastAttemptError: any = null;
+  let lastErrorResponse: Response | null = null;
 
-providerLoop: for (const candidate of upstreamCandidates) {
-  upstream = candidate;
-  finishActive.setUpstream(candidate.id);
-  upstreamUrl = `${getBaseUrl(candidate)}/v1/messages`;
+  providerLoop: for (const candidate of upstreamCandidates) {
+    upstream = candidate;
+    finishActive.setUpstream(candidate.id);
+    upstreamUrl = `${getBaseUrl(candidate)}/v1/messages`;
 
-  const keyCandidates = buildFailoverKeyCandidates(
-    getApiKeyForUpstream(candidate),
-    getActiveUpstreamKeyEntries(candidate)
-  );
+    const keyCandidates = buildFailoverKeyCandidates(
+      getApiKeyForUpstream(candidate),
+      getActiveUpstreamKeyEntries(candidate),
+    );
 
-  for (let attempt = 0; attempt < keyCandidates.length; attempt++) {
-    try {
-      const response = await fetch(upstreamUrl, {
-        method: "POST",
-        headers: buildAnthropicHeaders(keyCandidates[attempt]!),
-        body: JSON.stringify(optimizedBody),
-        signal: controller.signal,
-      });
-      if (response.ok) {
-        if (lastErrorResponse) {
-          try {
-            await lastErrorResponse.body?.cancel();
-          } catch (cancelErr) {
-            // Ignore body cancellation failure
+    for (let attempt = 0; attempt < keyCandidates.length; attempt++) {
+      try {
+        const response = await fetch(upstreamUrl, {
+          method: "POST",
+          headers: buildAnthropicHeaders(keyCandidates[attempt]!),
+          body: JSON.stringify(optimizedBody),
+          signal: controller.signal,
+        });
+        if (response.ok) {
+          if (lastErrorResponse) {
+            try {
+              await lastErrorResponse.body?.cancel();
+            } catch (cancelErr) {
+              // Ignore body cancellation failure
+            }
+            lastErrorResponse = null;
           }
-          lastErrorResponse = null;
+          upstreamResponse = response;
+          responseResolved = true;
+          break providerLoop;
         }
-        upstreamResponse = response;
-        responseResolved = true;
-        break providerLoop;
-      }
-      if (!isRetryableStatus(response.status)) {
+        if (!isRetryableStatus(response.status)) {
+          if (lastErrorResponse) {
+            try {
+              await lastErrorResponse.body?.cancel();
+            } catch (cancelErr) {
+              // Ignore body cancellation failure
+            }
+          }
+          lastErrorResponse = response;
+          break providerLoop;
+        }
         if (lastErrorResponse) {
           try {
             await lastErrorResponse.body?.cancel();
           } catch (cancelErr) {
-            // Ignore body cancellation failure
+            // Ignore body cancellation failure before failover
           }
         }
         lastErrorResponse = response;
-        break providerLoop;
+        lastAttemptError = null;
+      } catch (err: any) {
+        lastAttemptError = err;
+        if (controller.signal.aborted) break providerLoop;
       }
-      if (lastErrorResponse) {
-        try {
-          await lastErrorResponse.body?.cancel();
-        } catch (cancelErr) {
-          // Ignore body cancellation failure before failover
-        }
-      }
-      lastErrorResponse = response;
-      lastAttemptError = null;
-    } catch (err: any) {
-      lastAttemptError = err;
-      if (controller.signal.aborted) break providerLoop;
     }
   }
-}
 
-if (!responseResolved) {
-  if (lastErrorResponse) {
-    upstreamResponse = lastErrorResponse;
-  } else {
-    if (timeoutTimer) clearTimeout(timeoutTimer);
-    finishActive();
-    const isTimeout = controller.signal.aborted && timeoutSeconds > 0;
-    const durationMs = Math.round(performance.now() - startTime);
-    const statusCode = isTimeout ? 504 : 502;
-    const errorMsg = isTimeout
-      ? `Gateway timeout: Request duration exceeded configured limit of ${timeoutSeconds}s.`
-      : (lastAttemptError?.message || "Failed to reach Anthropic upstream");
+  if (!responseResolved) {
+    if (lastErrorResponse) {
+      upstreamResponse = lastErrorResponse;
+    } else {
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      finishActive();
+      const isTimeout = controller.signal.aborted && timeoutSeconds > 0;
+      const durationMs = Math.round(performance.now() - startTime);
+      const statusCode = isTimeout ? 504 : 502;
+      const errorMsg = isTimeout
+        ? `Gateway timeout: Request duration exceeded configured limit of ${timeoutSeconds}s.`
+        : lastAttemptError?.message || "Failed to reach Anthropic upstream";
 
-    recordTelemetry({
-      clientKeyId: clientKey?.id,
-      clientKeyName: clientKey?.name,
-      upstreamKeyId: upstream.id,
-      provider: "anthropic",
-      endpoint: "/v1/messages",
-      model,
-      promptTokens: 0,
-      completionTokens: 0,
-      cachedTokens: 0,
-      totalTokens: 0,
-      statusCode,
-      durationMs,
-      isStreaming: isStream,
-      errorMessage: errorMsg,
-    });
+      recordTelemetry({
+        clientKeyId: clientKey?.id,
+        clientKeyName: clientKey?.name,
+        upstreamKeyId: upstream.id,
+        provider: "anthropic",
+        endpoint: "/v1/messages",
+        model,
+        promptTokens: 0,
+        completionTokens: 0,
+        cachedTokens: 0,
+        totalTokens: 0,
+        statusCode,
+        durationMs,
+        isStreaming: isStream,
+        errorMessage: errorMsg,
+      });
 
-    return new Response(
-      JSON.stringify({
-        type: "error",
-        error: {
-          type: isTimeout ? "timeout_error" : "gateway_error",
-          message: errorMsg,
-        },
-      }),
-      { status: statusCode, headers: { "Content-Type": "application/json" } }
-    );
+      return new Response(
+        JSON.stringify({
+          type: "error",
+          error: {
+            type: isTimeout ? "timeout_error" : "gateway_error",
+            message: errorMsg,
+          },
+        }),
+        { status: statusCode, headers: { "Content-Type": "application/json" } },
+      );
+    }
   }
-}
 
   // Handle upstream error
   if (!upstreamResponse.ok) {
@@ -1642,8 +1627,7 @@ if (!responseResolved) {
     return new Response(errorText, {
       status: upstreamResponse.status,
       headers: {
-        "Content-Type":
-          upstreamResponse.headers.get("content-type") || "application/json",
+        "Content-Type": upstreamResponse.headers.get("content-type") || "application/json",
       },
     });
   }
@@ -1688,7 +1672,7 @@ if (!responseResolved) {
         responseData,
         promptTokens,
         completionTokens,
-        opt.cacheTtlSeconds
+        opt.cacheTtlSeconds,
       );
     }
 
@@ -1735,10 +1719,7 @@ if (!responseResolved) {
                 if (typeof parsed.message.usage.cache_read_input_tokens === "number") {
                   cachedTokens = parsed.message.usage.cache_read_input_tokens;
                 }
-              } else if (
-                currentEvent === "message_delta" &&
-                parsed?.usage?.output_tokens
-              ) {
+              } else if (currentEvent === "message_delta" && parsed?.usage?.output_tokens) {
                 completionTokens = parsed.usage.output_tokens;
               }
             } catch (e) {
@@ -1770,7 +1751,7 @@ if (!responseResolved) {
         isStreaming: true,
       });
 
-      if (clientKey && (promptTokens + completionTokens) > 0) {
+      if (clientKey && promptTokens + completionTokens > 0) {
         incrementClientKeyTokens(clientKey.id, promptTokens + completionTokens);
       }
     },
@@ -1783,7 +1764,7 @@ if (!responseResolved) {
   const responseHeaders = new Headers();
   responseHeaders.set(
     "Content-Type",
-    upstreamResponse.headers.get("content-type") || "text/event-stream"
+    upstreamResponse.headers.get("content-type") || "text/event-stream",
   );
   responseHeaders.set("Cache-Control", "no-cache");
   responseHeaders.set("Connection", "keep-alive");
@@ -1842,12 +1823,10 @@ function enrichModel(prefix: string, m: any, defaultCreated?: number) {
   const fullId = prefix ? `${prefix}/${cleanId}` : cleanId;
 
   const created =
-    typeof m.created === "number"
-      ? m.created
-      : defaultCreated || Math.floor(Date.now() / 1000);
+    typeof m.created === "number" ? m.created : defaultCreated || Math.floor(Date.now() / 1000);
 
-const capabilities = m.capabilities || getModelCapabilities(cleanId);
-const type = capabilities.embeddings ? "embeddings" : "chat";
+  const capabilities = m.capabilities || getModelCapabilities(cleanId);
+  const type = capabilities.embeddings ? "embeddings" : "chat";
 
   const modelObj: Record<string, any> = {
     id: fullId,
@@ -1855,7 +1834,8 @@ const type = capabilities.embeddings ? "embeddings" : "chat";
     created,
     owned_by: "NekoRouter",
     name: m.name || cleanId,
-    description: m.description || `${cleanId} routed via Neko-Router${prefix ? ` (${prefix})` : ""}`,
+    description:
+      m.description || `${cleanId} routed via Neko-Router${prefix ? ` (${prefix})` : ""}`,
     provider: prefix || m.provider || "NekoRouter",
     type,
     context_window: DEFAULT_CONTEXT_WINDOW,
@@ -1884,19 +1864,19 @@ const type = capabilities.embeddings ? "embeddings" : "chat";
   // Copy any extra metadata from original, preserving owned_by as NekoRouter
   for (const [key, val] of Object.entries(m)) {
     if (
-key !== "owned_by" &&
-key !== "id" &&
-key !== "object" &&
-key !== "created" &&
-        key !== "context_window" &&
-        key !== "contextWindow" &&
-        key !== "context_length" &&
-        key !== "contextLength" &&
-        key !== "max_context_tokens" &&
-        key !== "max_tokens" &&
-key !== "maxTokens" &&
-key !== "max_output_tokens" &&
-modelObj[key] === undefined
+      key !== "owned_by" &&
+      key !== "id" &&
+      key !== "object" &&
+      key !== "created" &&
+      key !== "context_window" &&
+      key !== "contextWindow" &&
+      key !== "context_length" &&
+      key !== "contextLength" &&
+      key !== "max_context_tokens" &&
+      key !== "max_tokens" &&
+      key !== "maxTokens" &&
+      key !== "max_output_tokens" &&
+      modelObj[key] === undefined
     ) {
       modelObj[key] = val;
     }
@@ -1907,7 +1887,7 @@ modelObj[key] === undefined
 
 export async function getAvailableModelsList(
   clientKey: ClientKey | null,
-  headers?: Headers
+  headers?: Headers,
 ): Promise<any[]> {
   const opt = getOptimizationSettings();
   const authHeader = headers?.get("Authorization");
@@ -1930,17 +1910,25 @@ export async function getAvailableModelsList(
   // 2. Key adalah 'bb-default'
   // 3. Key hanya mengizinkan follow upstream provider
   const isPassThrough = Boolean(
-    clientKey && (
-      clientKey.isFollowUpstream === 1 ||
-      clientKey.key === "bb-default" ||
-      (followUpstream && allowedProviders.length > 0 && allowedProviders.every((id) => id === followUpstream.id || id === "up_bandelbanget_follow"))
-    )
+    clientKey &&
+      (clientKey.isFollowUpstream === 1 ||
+        clientKey.key === "bb-default" ||
+        (followUpstream &&
+          allowedProviders.length > 0 &&
+          allowedProviders.every(
+            (id) => id === followUpstream.id || id === "up_bandelbanget_follow",
+          ))),
   );
 
   // Jika pass-through: tampilkan 100% model langsung dari upstream
   if (isPassThrough && followUpstream) {
-    const targetBase = (followUpstream.baseUrl || "https://bandelbanget.xyz/v1").replace(/\/+$/, "");
-    const targetUrl = targetBase.endsWith("/v1") ? `${targetBase}/models` : `${targetBase}/v1/models`;
+    const targetBase = (followUpstream.baseUrl || "https://bandelbanget.xyz/v1").replace(
+      /\/+$/,
+      "",
+    );
+    const targetUrl = targetBase.endsWith("/v1")
+      ? `${targetBase}/models`
+      : `${targetBase}/v1/models`;
 
     let authToSend: string;
     if (passedKey && passedKey !== "bb-default" && !passedKey.startsWith("sk-neko-")) {
@@ -2015,7 +2003,7 @@ export async function getAvailableModelsList(
 
     for (const upstream of permittedUpstreams) {
       // Jika salah satu upstream yang diizinkan adalah follow upstream, ambil live models 100%
-      if (Boolean((upstream as any).followUpstream)) {
+      if ((upstream as any).followUpstream) {
         try {
           const { fetchBandelBangetLiveModels } = await import("./bandelbanget");
           const liveModels = await fetchBandelBangetLiveModels();
@@ -2045,7 +2033,7 @@ export async function getAvailableModelsList(
 
   // KASUS 2: Fetch tanpa Key (Publik) -> Tampilkan seluruh model aktif yang ada di semua provider
   for (const upstream of allActive) {
-    if (Boolean((upstream as any).followUpstream)) continue;
+    if ((upstream as any).followUpstream) continue;
 
     const rawPrefix = opt.modelPrefixEnabled && upstream.prefix ? upstream.prefix.trim() : "";
     const models = parseUpstreamModels(upstream.models);
@@ -2076,7 +2064,7 @@ export async function getAvailableModelsList(
 
 export async function proxyOpenAIModels(
   clientKey: ClientKey | null,
-  headers?: Headers
+  headers?: Headers,
 ): Promise<Response> {
   const data = await getAvailableModelsList(clientKey, headers);
   return new Response(JSON.stringify({ object: "list", data }), {
@@ -2088,7 +2076,7 @@ export async function proxyOpenAIModels(
 export async function getModelStatusResponse(
   clientKey: ClientKey | null,
   headers?: Headers,
-  filterModel?: string
+  filterModel?: string,
 ): Promise<Response> {
   const models = await getAvailableModelsList(clientKey, headers);
   const metricsMap = getModelMetrics24h(24 * 60 * 60 * 1000);
@@ -2116,7 +2104,7 @@ export async function getModelStatusResponse(
         {
           status: 404,
           headers: { "Content-Type": "application/json" },
-        }
+        },
       );
     }
   }
@@ -2185,6 +2173,6 @@ export async function getModelStatusResponse(
     {
       status: 200,
       headers: { "Content-Type": "application/json" },
-    }
+    },
   );
 }

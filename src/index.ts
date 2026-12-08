@@ -1,28 +1,28 @@
-import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { swagger } from "@elysiajs/swagger";
-import { initDatabase } from "./db";
-import { authRoutes } from "./routes/auth";
-import { usersRoutes } from "./routes/users";
-import { invitesRoutes } from "./routes/invites";
-import { playgroundRoutes } from "./routes/playground";
-import { keysRoutes } from "./routes/keys";
-import { routerApiKeysRoutes } from "./routes/api-keys";
-import { upstreamRoutes } from "./routes/upstreams";
-import { telemetryRoutes } from "./routes/telemetry";
-import { adminRoutes } from "./routes/admin";
-import { proxyRoutes } from "./routes/proxy";
-import { apiProvidersRoutes } from "./routes/api-providers";
-import { modelsRoutes } from "./routes/models";
-import { toolsRoutes } from "./routes/tools";
-import {
- pruneTelemetryLogs,
- getTelemetryRetentionHours,
- backfillUsageStats,
-} from "./services/telemetry";
+import { Elysia } from "elysia";
 import { existsSync, watch } from "fs";
 import { join } from "path";
-import { webHandler, htmlTemplate, bundleFrontend } from "./web/handler";
+import { initDatabase } from "./db";
+import { adminRoutes } from "./routes/admin";
+import { routerApiKeysRoutes } from "./routes/api-keys";
+import { apiProvidersRoutes } from "./routes/api-providers";
+import { authRoutes } from "./routes/auth";
+import { invitesRoutes } from "./routes/invites";
+import { keysRoutes } from "./routes/keys";
+import { modelsRoutes } from "./routes/models";
+import { playgroundRoutes } from "./routes/playground";
+import { proxyRoutes } from "./routes/proxy";
+import { telemetryRoutes } from "./routes/telemetry";
+import { toolsRoutes } from "./routes/tools";
+import { upstreamRoutes } from "./routes/upstreams";
+import { usersRoutes } from "./routes/users";
+import {
+  backfillUsageStats,
+  getTelemetryRetentionHours,
+  pruneTelemetryLogs,
+} from "./services/telemetry";
+import { bundleFrontend, htmlTemplate, webHandler } from "./web/handler";
 
 // Initialize database schema and default PIN
 await initDatabase();
@@ -36,16 +36,19 @@ backfillUsageStats();
 // to keep raw logs forever.
 const telemetryRetentionHours = getTelemetryRetentionHours();
 if (telemetryRetentionHours > 0) {
- try {
- pruneTelemetryLogs(telemetryRetentionHours);
- setInterval(() => {
- pruneTelemetryLogs(telemetryRetentionHours);
- }, 60 * 60 * 1000);
- } catch (e) {
- console.error("[Telemetry] Failed to schedule telemetry pruning:", e);
- }
+  try {
+    pruneTelemetryLogs(telemetryRetentionHours);
+    setInterval(
+      () => {
+        pruneTelemetryLogs(telemetryRetentionHours);
+      },
+      60 * 60 * 1000,
+    );
+  } catch (e) {
+    console.error("[Telemetry] Failed to schedule telemetry pruning:", e);
+  }
 } else {
- console.log("[Telemetry] Auto-pruning disabled — keeping full request history.");
+  console.log("[Telemetry] Auto-pruning disabled — keeping full request history.");
 }
 
 // Pre-bundle frontend in memory on startup (background)
@@ -59,7 +62,10 @@ if (existsSync(envPath)) {
     if (eventType === "change" || eventType === "rename") {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        console.log("\x1b[33m%s\x1b[0m", "⚙️  [.env] Configuration change detected! Reloading process...");
+        console.log(
+          "\x1b[33m%s\x1b[0m",
+          "⚙️  [.env] Configuration change detected! Reloading process...",
+        );
         process.exit(0);
       }, 300);
     }
@@ -82,8 +88,14 @@ const app = new Elysia()
     cors({
       origin: corsOrigins.length > 0 ? corsOrigins : false,
       credentials: true,
-      allowedHeaders: ["Content-Type", "Authorization", "x-api-key", "anthropic-version", "anthropic-beta"],
-    })
+      allowedHeaders: [
+        "Content-Type",
+        "Authorization",
+        "x-api-key",
+        "anthropic-version",
+        "anthropic-beta",
+      ],
+    }),
   )
   .use(
     swagger({
@@ -97,21 +109,27 @@ const app = new Elysia()
         },
         tags: [
           { name: "Proxy", description: "AI proxy endpoints (OpenAI & Anthropic)" },
- { name: "Tools", description: "Web search and URL fetch utilities" },
+          { name: "Tools", description: "Web search and URL fetch utilities" },
           { name: "Auth", description: "Multi-user authentication, setup & registration" },
           { name: "Users", description: "User accounts and roles management" },
           { name: "Invites", description: "Invite code generation and revocation" },
-          { name: "Playground", description: "Dashboard chat testing for OpenAI & Anthropic formats" },
+          {
+            name: "Playground",
+            description: "Dashboard chat testing for OpenAI & Anthropic formats",
+          },
           { name: "Keys", description: "Client access keys management" },
           { name: "Router Keys", description: "Router integration API keys management" },
           { name: "Upstreams", description: "Upstream provider keys management" },
-          { name: "API Providers", description: "BandelBanget and external API providers management" },
+          {
+            name: "API Providers",
+            description: "BandelBanget and external API providers management",
+          },
           { name: "Models", description: "Router model catalog, key access and usage statistics" },
           { name: "Telemetry", description: "Token usage and latency metrics" },
           { name: "Admin", description: "Database backup, restore, and system metrics" },
         ],
       },
-    })
+    }),
   )
   .onAfterHandle(({ request, set }) => {
     const path = new URL(request.url).pathname;
@@ -128,11 +146,9 @@ const app = new Elysia()
 
     const proto = request.headers.get("x-forwarded-proto");
     const isHttps =
-      proto?.split(",")[0]?.trim() === "https" ||
-      new URL(request.url).protocol === "https:";
+      proto?.split(",")[0]?.trim() === "https" || new URL(request.url).protocol === "https:";
     if (isHttps) {
-      set.headers["Strict-Transport-Security"] =
-        "max-age=31536000; includeSubDomains";
+      set.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
     }
   })
   // Health & Info Endpoint
@@ -148,9 +164,9 @@ const app = new Elysia()
   .use(apiProvidersRoutes)
   .use(modelsRoutes)
   .use(telemetryRoutes)
- .use(adminRoutes)
- .use(toolsRoutes)
- .use(proxyRoutes)
+  .use(adminRoutes)
+  .use(toolsRoutes)
+  .use(proxyRoutes)
   // Dynamic Web Frontend Handler
   .use(webHandler)
   // Catch-all SPA route: serves dynamic HTML template (no dist needed)

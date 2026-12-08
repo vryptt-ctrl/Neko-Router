@@ -1,13 +1,14 @@
-import React, { useEffect, useRef, useState } from "react";
 import {
+  BookOpen,
   ChevronDown,
   LogOut,
-  Settings,
-  BookOpen,
-  ShieldCheck,
   MonitorSmartphone,
+  Settings,
+  ShieldCheck,
 } from "lucide-react";
-import { apiRequest, type AuthUser } from "../lib/api";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
+import { type AuthUser, apiRequest } from "../lib/api";
 
 interface UserMenuProps {
   user: AuthUser;
@@ -20,11 +21,7 @@ function initials(username: string): string {
   return (clean.slice(0, 2) || "?").toUpperCase();
 }
 
-export const UserMenu: React.FC<UserMenuProps> = ({
-  user,
-  onLogout,
-  onNavigate,
-}) => {
+export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }) => {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -68,9 +65,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         <span className="w-7 h-7 rounded-full bg-brand-subtle text-brand-300 grid place-items-center text-[10px] font-bold border border-brand-500/30">
           {initials(user.username)}
         </span>
-        <span className="hidden md:block max-w-[120px] truncate font-medium">
-          {user.username}
-        </span>
+        <span className="hidden md:block max-w-[120px] truncate font-medium">{user.username}</span>
         <ChevronDown className="w-3.5 h-3.5" />
       </button>
 
@@ -81,9 +76,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         >
           <div className="px-2.5 py-2 border-b border-line-subtle mb-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-fg truncate">
-                {user.username}
-              </span>
+              <span className="text-xs font-semibold text-fg truncate">{user.username}</span>
               <span className="text-[9px] px-1.5 py-0.5 rounded uppercase font-bold bg-brand-subtle text-brand-300 border border-brand-500/30">
                 {user.role}
               </span>

@@ -55,7 +55,9 @@ describe("computeCacheKey", () => {
     const base = await computeCacheKey("openai", "gpt-4o", messages, "k1:up1");
     expect(await computeCacheKey("anthropic", "gpt-4o", messages, "k1:up1")).not.toBe(base);
     expect(await computeCacheKey("openai", "gpt-4o-mini", messages, "k1:up1")).not.toBe(base);
-    expect(await computeCacheKey("openai", "gpt-4o", [{ role: "user", content: "yo" }], "k1:up1")).not.toBe(base);
+    expect(
+      await computeCacheKey("openai", "gpt-4o", [{ role: "user", content: "yo" }], "k1:up1"),
+    ).not.toBe(base);
     expect(await computeCacheKey("openai", "gpt-4o", messages, "k2:up1")).not.toBe(base);
   });
 });

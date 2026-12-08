@@ -3,13 +3,10 @@ import type { App } from "../../index";
 
 // Initialize Eden Treaty client pointing to origin (window.location.origin)
 export const edenClient = treaty<App>(
-  typeof window !== "undefined" ? window.location.origin : "http://localhost:3000"
+  typeof window !== "undefined" ? window.location.origin : "http://localhost:3000",
 );
 
-export async function apiRequest<T = any>(
-  path: string,
-  options: RequestInit = {}
-): Promise<T> {
+export async function apiRequest<T = any>(path: string, options: RequestInit = {}): Promise<T> {
   const url = path.startsWith("http")
     ? path
     : `${typeof window !== "undefined" ? window.location.origin : ""}${path}`;
@@ -58,7 +55,8 @@ export interface AuthStatus {
   turnstileSiteKey?: string;
 }
 
-export interface InviteItem {  id: string;
+export interface InviteItem {
+  id: string;
   role: "owner" | "admin";
   createdBy: string;
   createdByName: string | null;
@@ -288,38 +286,38 @@ export interface TelemetryStats {
 }
 
 export interface TelemetryLogItem {
- id: string;
- clientKeyId: string | null;
- clientKeyName: string | null;
- upstreamKeyId: string | null;
- provider: string;
- endpoint: string;
- model: string;
- promptTokens: number;
- completionTokens: number;
- cachedTokens: number;
- totalTokens: number;
- statusCode: number;
- durationMs: number;
- isStreaming: number;
- errorMessage: string | null;
- createdAt: number;
+  id: string;
+  clientKeyId: string | null;
+  clientKeyName: string | null;
+  upstreamKeyId: string | null;
+  provider: string;
+  endpoint: string;
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  cachedTokens: number;
+  totalTokens: number;
+  statusCode: number;
+  durationMs: number;
+  isStreaming: number;
+  errorMessage: string | null;
+  createdAt: number;
 }
 
 export interface ToolLogItem {
- id: string;
- clientKeyId: string | null;
- clientKeyName: string | null;
- toolType: "search" | "fetch";
- provider: string | null;
- query: string | null;
- url: string | null;
- statusCode: number;
- durationMs: number;
- resultCount: number;
- contentLength: number;
- errorMessage: string | null;
- createdAt: number;
+  id: string;
+  clientKeyId: string | null;
+  clientKeyName: string | null;
+  toolType: "search" | "fetch";
+  provider: string | null;
+  query: string | null;
+  url: string | null;
+  statusCode: number;
+  durationMs: number;
+  resultCount: number;
+  contentLength: number;
+  errorMessage: string | null;
+  createdAt: number;
 }
 
 export interface OptimizationSettings {
@@ -349,7 +347,7 @@ export function calculateTokenCost(
   model: string,
   promptTokens: number,
   completionTokens: number,
-  cachedTokens = 0
+  cachedTokens = 0,
 ): number {
   const m = (model || "").toLowerCase();
   let promptRate = 0.5; // per 1M tokens USD
@@ -432,7 +430,12 @@ export function calculateTokenCost(
     promptRate = 1.6;
     completionRate = 6.4;
     cachedRate = 0.8;
-  } else if (m.includes("flash") || m.includes("mini") || m.includes("small") || m.includes("haiku")) {
+  } else if (
+    m.includes("flash") ||
+    m.includes("mini") ||
+    m.includes("small") ||
+    m.includes("haiku")
+  ) {
     promptRate = 0.15;
     completionRate = 0.6;
     cachedRate = 0.075;

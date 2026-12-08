@@ -1,12 +1,15 @@
+import { eq } from "drizzle-orm";
 import { db } from "../db";
 import { upstreamKeys } from "../db/schema";
-import { eq } from "drizzle-orm";
 import { parseUpstreamKeyEntries, type UpstreamKeyEntry } from "./router";
 
 export const ANTIGRAVITY_CONFIG = {
   CLIENT_ID:
     process.env.ANTIGRAVITY_CLIENT_ID ||
-    "moc.tnetnocresuelgoog.sppa.pe304g4hjolotv532ercl12h2nisshmt-1950606001701".split("").reverse().join(""),
+    "moc.tnetnocresuelgoog.sppa.pe304g4hjolotv532ercl12h2nisshmt-1950606001701"
+      .split("")
+      .reverse()
+      .join(""),
   CLIENT_SECRET:
     process.env.ANTIGRAVITY_CLIENT_SECRET ||
     "fADq6z4CXs8BLm1JLdL684RWF85K-XPSCOG".split("").reverse().join(""),
@@ -71,7 +74,10 @@ export function buildAntigravityAuthUrl(redirectUri: string, state: string): str
 /**
  * Exchange OAuth Authorization Code for tokens and user details
  */
-export async function exchangeAntigravityCode(rawInput: string, redirectUri: string): Promise<{
+export async function exchangeAntigravityCode(
+  rawInput: string,
+  redirectUri: string,
+): Promise<{
   accessToken: string;
   refreshToken?: string;
   expiresIn?: number;
@@ -265,7 +271,10 @@ export async function refreshAntigravityToken(refreshToken: string): Promise<{
  * Automatically ensure access token is fresh using refresh_token if available.
  * If refreshed, persists the new token in the database.
  */
-export async function ensureAntigravityAccessToken(upstreamId: string, entry: UpstreamKeyEntry): Promise<string> {
+export async function ensureAntigravityAccessToken(
+  upstreamId: string,
+  entry: UpstreamKeyEntry,
+): Promise<string> {
   if (!entry.refreshToken) {
     return entry.key;
   }
@@ -285,7 +294,10 @@ export async function ensureAntigravityAccessToken(upstreamId: string, entry: Up
 /**
  * Force refresh token and persist updated key to database.
  */
-export async function forceRefreshAntigravityToken(upstreamId: string, entry: UpstreamKeyEntry): Promise<string> {
+export async function forceRefreshAntigravityToken(
+  upstreamId: string,
+  entry: UpstreamKeyEntry,
+): Promise<string> {
   if (!entry.refreshToken) {
     return entry.key;
   }
@@ -341,7 +353,9 @@ export function getAntigravityHeaders(accessToken: string): Record<string, strin
 /**
  * Fetch available models for Antigravity
  */
-export async function fetchAntigravityModels(accessToken: string): Promise<Array<{ id: string; name: string }>> {
+export async function fetchAntigravityModels(
+  accessToken: string,
+): Promise<Array<{ id: string; name: string }>> {
   try {
     const res = await fetch(ANTIGRAVITY_CONFIG.MODELS_ENDPOINT, {
       method: "POST",
@@ -353,10 +367,12 @@ export async function fetchAntigravityModels(accessToken: string): Promise<Array
     if (res.ok) {
       const data = (await res.json()) as any;
       if (Array.isArray(data?.models)) {
-        return data.models.map((m: any) => ({
-          id: m.id || m.name,
-          name: m.displayName || m.name || m.id,
-        })).filter((m: any) => Boolean(m.id));
+        return data.models
+          .map((m: any) => ({
+            id: m.id || m.name,
+            name: m.displayName || m.name || m.id,
+          }))
+          .filter((m: any) => Boolean(m.id));
       }
     }
   } catch (e) {

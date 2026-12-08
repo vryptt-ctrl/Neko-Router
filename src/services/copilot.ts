@@ -73,9 +73,10 @@ export async function getCopilotInternalToken(githubAccessToken: string): Promis
   }
 
   // Support both "token <ghu>" and "Bearer <ghu>" header styles
-  const authHeader = cleanToken.startsWith("ghu_") || cleanToken.startsWith("gho_")
-    ? `token ${cleanToken}`
-    : `Bearer ${cleanToken}`;
+  const authHeader =
+    cleanToken.startsWith("ghu_") || cleanToken.startsWith("gho_")
+      ? `token ${cleanToken}`
+      : `Bearer ${cleanToken}`;
 
   const res = await fetch(GITHUB_COPILOT_CONFIG.COPILOT_TOKEN_URL, {
     headers: {
@@ -93,7 +94,7 @@ export async function getCopilotInternalToken(githubAccessToken: string): Promis
     const text = await res.text();
     if (res.status === 401 || res.status === 403) {
       throw new Error(
-        `GitHub Copilot authorization failed (HTTP ${res.status}): This GitHub account does not have an active Copilot subscription.`
+        `GitHub Copilot authorization failed (HTTP ${res.status}): This GitHub account does not have an active Copilot subscription.`,
       );
     }
     throw new Error(`Copilot token exchange failed (HTTP ${res.status}): ${text.slice(0, 150)}`);
@@ -117,7 +118,10 @@ export async function getCopilotInternalToken(githubAccessToken: string): Promis
  * Build request headers for api.githubcopilot.com
  * Directly matches 9router's buildHeaders in open-sse/executors/github.js
  */
-export function getCopilotHeaders(internalToken: string, isStream: boolean = false): Record<string, string> {
+export function getCopilotHeaders(
+  internalToken: string,
+  isStream: boolean = false,
+): Record<string, string> {
   return {
     Authorization: `Bearer ${internalToken}`,
     "Content-Type": "application/json",
@@ -376,7 +380,9 @@ export async function pollGitHubDeviceToken(deviceCode: string): Promise<{
  * Fetch live Copilot models directly from https://api.githubcopilot.com/models
  * Matches 9router's expandCatalog & resolveCopilotModels in open-sse/services/copilotModels.js
  */
-export async function fetchCopilotLiveModels(githubAccessToken: string): Promise<Array<{ id: string; name: string }>> {
+export async function fetchCopilotLiveModels(
+  githubAccessToken: string,
+): Promise<Array<{ id: string; name: string }>> {
   const internalToken = await getCopilotInternalToken(githubAccessToken);
   const res = await fetch(GITHUB_COPILOT_CONFIG.MODELS_URL, {
     headers: {
@@ -412,7 +418,5 @@ export async function fetchCopilotLiveModels(githubAccessToken: string): Promise
     models.push({ id, name: m.name || id });
   }
 
-  return models.length > 0
-    ? models
-    : COPILOT_DEFAULT_MODELS.map((id) => ({ id, name: id }));
+  return models.length > 0 ? models : COPILOT_DEFAULT_MODELS.map((id) => ({ id, name: id }));
 }

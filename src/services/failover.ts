@@ -12,8 +12,7 @@ export const FAILOVER_MAX_PROVIDERS = 3;
 // retried because rotating keys would produce the exact same failure while
 // wasting attempts.
 export const RETRYABLE_UPSTREAM_STATUSES = new Set([
-  401, 402, 403, 408, 409, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523,
-  524, 529,
+  401, 402, 403, 408, 409, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 529,
 ]);
 
 export function isRetryableStatus(status: number): boolean {
@@ -25,7 +24,7 @@ export function isRetryableStatus(status: number): boolean {
 export function buildFailoverKeyCandidates(
   primaryKey: string,
   entries: { key: string }[],
-  maxAttempts = FAILOVER_MAX_ATTEMPTS
+  maxAttempts = FAILOVER_MAX_ATTEMPTS,
 ): string[] {
   const seen = new Set<string>();
   const unique: string[] = [];

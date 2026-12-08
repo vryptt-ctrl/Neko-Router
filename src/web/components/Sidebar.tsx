@@ -1,15 +1,15 @@
-import React from "react";
 import {
+  Activity,
+  BarChart3,
+  Boxes,
+  Database,
+  FlaskConical,
   KeyRound,
   Layers,
-  Boxes,
-  Activity,
-  Database,
-  BarChart3,
-  X,
   Users,
-  FlaskConical,
+  X,
 } from "lucide-react";
+import type React from "react";
 import { TAB_ROUTES } from "../App";
 import type { AuthUser } from "../lib/api";
 
@@ -64,9 +64,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       group: "Monitoring",
-      items: [
-        { id: "telemetry", label: "Live Telemetry", icon: Activity },
-      ],
+      items: [{ id: "telemetry", label: "Live Telemetry", icon: Activity }],
     },
     {
       group: "Settings",
@@ -108,11 +106,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }`}
         >
           <div className="flex items-center justify-between w-full">
-            <div
-              className={`flex items-center gap-2.5 min-w-0 ${
-                collapsed ? "lg:mx-auto" : ""
-              }`}
-            >
+            <div className={`flex items-center gap-2.5 min-w-0 ${collapsed ? "lg:mx-auto" : ""}`}>
               <img
                 src="/android-chrome-192x192.png"
                 alt="Neko-Router"
@@ -123,9 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div className="font-bold text-sm tracking-tight text-fg truncate">
                     Neko<span className="text-fg-muted font-normal">Router</span>
                   </div>
-                  <div className="text-[10px] text-fg-subtle truncate">
-                    Gateway
-                  </div>
+                  <div className="text-[10px] text-fg-subtle truncate">Gateway</div>
                 </div>
               )}
               {collapsed && (
@@ -133,9 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div className="font-bold text-sm tracking-tight text-fg truncate">
                     Neko<span className="text-fg-muted font-normal">Router</span>
                   </div>
-                  <div className="text-[10px] text-fg-subtle truncate">
-                    Gateway
-                  </div>
+                  <div className="text-[10px] text-fg-subtle truncate">Gateway</div>
                 </div>
               )}
             </div>
@@ -194,9 +184,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       )}
                       <Icon
                         className={`w-4 h-4 shrink-0 ${
-                          isActive
-                            ? "text-brand-300"
-                            : "text-fg-subtle group-hover:text-fg-muted"
+                          isActive ? "text-brand-300" : "text-fg-subtle group-hover:text-fg-muted"
                         }`}
                       />
                       <span className={`truncate ${collapsed ? "lg:hidden" : ""}`}>
@@ -223,12 +211,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {userInitials(currentUser.username)}
               </div>
               <div className={`min-w-0 flex-1 ${collapsed ? "lg:hidden" : ""}`}>
-                <div className="text-xs font-medium text-fg truncate">
-                  {currentUser.username}
-                </div>
-                <div className="text-[10px] text-fg-subtle capitalize">
-                  {currentUser.role}
-                </div>
+                <div className="text-xs font-medium text-fg truncate">{currentUser.username}</div>
+                <div className="text-[10px] text-fg-subtle capitalize">{currentUser.role}</div>
               </div>
             </div>
           </div>

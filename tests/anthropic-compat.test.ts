@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import type { UpstreamKey } from "../src/db/schema";
 import {
   anthropicToOpenAI,
   estimateInputTokens,
   openAIToAnthropic,
   resolveCompatModel,
 } from "../src/services/anthropic-compat";
-import type { UpstreamKey } from "../src/db/schema";
 
 function fakeUpstream(overrides: Partial<UpstreamKey>): UpstreamKey {
   return {
@@ -88,7 +88,7 @@ describe("openAIToAnthropic", () => {
         ],
         usage: { prompt_tokens: 7, completion_tokens: 3 },
       },
-      "fallback-model"
+      "fallback-model",
     );
 
     expect(message.type).toBe("message");

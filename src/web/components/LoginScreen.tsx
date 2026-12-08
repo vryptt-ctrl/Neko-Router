@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Lock, ArrowRight, UserRound, ShieldCheck } from "lucide-react";
-import { apiRequest, type AuthStatus } from "../lib/api";
+import { ArrowRight, Lock, ShieldCheck, UserRound } from "lucide-react";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
+import { type AuthStatus, apiRequest } from "../lib/api";
 
 declare global {
   interface Window {
@@ -13,7 +14,7 @@ declare global {
           callback?: (token: string) => void;
           "error-callback"?: (error?: any) => void;
           "expired-callback"?: () => void;
-        }
+        },
       ) => string;
       reset: (widgetId?: string) => void;
       remove: (widgetId?: string) => void;
@@ -39,7 +40,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   const [siteKey, setSiteKey] = useState<string>(turnstileSiteKey || "");
   const [turnstileActive, setTurnstileActive] = useState<boolean>(
-    Boolean(turnstileEnabled && turnstileSiteKey)
+    Boolean(turnstileEnabled && turnstileSiteKey),
   );
   const [turnstileToken, setTurnstileToken] = useState<string>("");
 
@@ -171,9 +172,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             alt="Neko-Router"
             className="inline-block w-12 h-12 rounded-lg border border-line shadow-popover mb-3"
           />
-          <h1 className="text-xl font-bold tracking-tight text-fg">
-            Neko-Router Gateway
-          </h1>
+          <h1 className="text-xl font-bold tracking-tight text-fg">Neko-Router Gateway</h1>
           <p className="mt-1 text-xs text-fg-subtle">
             Sign in to unlock the router control dashboard
           </p>
@@ -187,9 +186,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">
-              Username
-            </label>
+            <label className="block text-xs font-medium text-fg-muted mb-1">Username</label>
             <div className="relative">
               <input
                 type="text"
@@ -206,9 +203,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">
-              Password
-            </label>
+            <label className="block text-xs font-medium text-fg-muted mb-1">Password</label>
             <div className="relative">
               <input
                 type="password"

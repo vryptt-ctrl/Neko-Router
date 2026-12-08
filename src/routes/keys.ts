@@ -1,8 +1,8 @@
+import { desc, eq, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../db";
-import { clientKeys, apiKeys, usageStats, upstreamKeys } from "../db/schema";
+import { apiKeys, clientKeys, upstreamKeys, usageStats } from "../db/schema";
 import { authMiddleware } from "../middleware/auth";
-import { eq, desc, sql } from "drizzle-orm";
 
 function getFollowUpstreamIds(): Set<string> {
   const rows = db
@@ -57,8 +57,8 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
         isFollowUpstream: clientKeys.isFollowUpstream,
         createdAt: clientKeys.createdAt,
         lastUsedAt: clientKeys.lastUsedAt,
- totalRequests: sql<number>`(SELECT coalesce(sum(${usageStats.requests}), 0) FROM ${usageStats} WHERE ${usageStats.clientKeyId} = ${clientKeys.id})`,
- totalTokens: sql<number>`(SELECT coalesce(sum(${usageStats.totalTokens}), 0) FROM ${usageStats} WHERE ${usageStats.clientKeyId} = ${clientKeys.id})`,
+        totalRequests: sql<number>`(SELECT coalesce(sum(${usageStats.requests}), 0) FROM ${usageStats} WHERE ${usageStats.clientKeyId} = ${clientKeys.id})`,
+        totalTokens: sql<number>`(SELECT coalesce(sum(${usageStats.totalTokens}), 0) FROM ${usageStats} WHERE ${usageStats.clientKeyId} = ${clientKeys.id})`,
       })
       .from(clientKeys)
       .leftJoin(apiKeys, eq(clientKeys.apiKeyId, apiKeys.id))
@@ -82,10 +82,7 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
           allowedProviders: allowedList,
           roundRobinProviders: k.roundRobinProviders !== 0,
           isFollowUpstream: Boolean(k.isFollowUpstream),
-          displayKey:
-            k.key.length > 14
-              ? `${k.key.slice(0, 10)}...${k.key.slice(-4)}`
-              : k.key,
+          displayKey: k.key.length > 14 ? `${k.key.slice(0, 10)}...${k.key.slice(-4)}` : k.key,
         };
       }),
     };
@@ -93,13 +90,24 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
   .post(
     "/",
     ({ body, set }) => {
-      const { name, apiKeyId, customKey, tokenLimit, rateLimit, allowedProviders, roundRobinProviders, isFollowUpstream } = body;
+      const {
+        name,
+        apiKeyId,
+        customKey,
+        tokenLimit,
+        rateLimit,
+        allowedProviders,
+        roundRobinProviders,
+        isFollowUpstream,
+      } = body;
 
       const id = "ck_" + crypto.randomUUID().replace(/-/g, "");
       let keyStr: string;
 
       const followIds = getFollowUpstreamIds();
-      let allowedArr = (Array.isArray(allowedProviders) ? allowedProviders : []).filter((p) => p !== "openai");
+      let allowedArr = (Array.isArray(allowedProviders) ? allowedProviders : []).filter(
+        (p) => p !== "openai",
+      );
       const hasFollow = allowedArr.some((p) => followIds.has(p));
       const isFollow = Boolean(isFollowUpstream) || hasFollow;
 
@@ -117,7 +125,11 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
           keyStr = customKey.trim();
         } else {
           // Check if bb-default is taken, if so use bb-default-<id-slice>
-          const existingDefault = db.select().from(clientKeys).where(eq(clientKeys.key, "bb-default")).get();
+          const existingDefault = db
+            .select()
+            .from(clientKeys)
+            .where(eq(clientKeys.key, "bb-default"))
+            .get();
           keyStr = existingDefault ? `bb-default-${id.slice(3, 8)}` : "bb-default";
         }
       } else {
@@ -126,11 +138,7 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       }
 
       // Check duplicate
-      const existing = db
-        .select()
-        .from(clientKeys)
-        .where(eq(clientKeys.key, keyStr))
-        .get();
+      const existing = db.select().from(clientKeys).where(eq(clientKeys.key, keyStr)).get();
 
       if (existing) {
         set.status = 400;
@@ -190,7 +198,11 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
         })
         .run();
 
-      const parentKeyRecord = db.select().from(apiKeys).where(eq(apiKeys.id, assignedApiKeyId)).get();
+      const parentKeyRecord = db
+        .select()
+        .from(apiKeys)
+        .where(eq(apiKeys.id, assignedApiKeyId))
+        .get();
 
       return {
         success: true,
@@ -222,16 +234,12 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
         roundRobinProviders: t.Optional(t.Boolean()),
         isFollowUpstream: t.Optional(t.Boolean()),
       }),
-    }
+    },
   )
   .patch(
     "/:id",
     ({ params: { id }, body, set }) => {
-      const existing = db
-        .select()
-        .from(clientKeys)
-        .where(eq(clientKeys.id, id))
-        .get();
+      const existing = db.select().from(clientKeys).where(eq(clientKeys.id, id)).get();
 
       if (!existing) {
         set.status = 404;
@@ -254,10 +262,12 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       }
       if (body.isActive !== undefined) updateData.isActive = body.isActive ? 1 : 0;
       if (body.rateLimit !== undefined) {
-        updateData.rateLimit = body.rateLimit !== null && body.rateLimit > 0 ? Math.floor(body.rateLimit) : null;
+        updateData.rateLimit =
+          body.rateLimit !== null && body.rateLimit > 0 ? Math.floor(body.rateLimit) : null;
       }
       if (body.tokenLimit !== undefined) {
-        updateData.tokenLimit = body.tokenLimit !== null && body.tokenLimit > 0 ? Math.floor(body.tokenLimit) : null;
+        updateData.tokenLimit =
+          body.tokenLimit !== null && body.tokenLimit > 0 ? Math.floor(body.tokenLimit) : null;
       }
       if (body.adjustTokenLimit !== undefined) {
         const currentLimit = existing.tokenLimit || 0;
@@ -266,7 +276,9 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       }
       if (body.allowedProviders !== undefined) {
         const followIds = getFollowUpstreamIds();
-        let arr = (Array.isArray(body.allowedProviders) ? body.allowedProviders : []).filter((p) => p !== "openai");
+        let arr = (Array.isArray(body.allowedProviders) ? body.allowedProviders : []).filter(
+          (p) => p !== "openai",
+        );
         const hasFollow = arr.some((p) => followIds.has(p));
         if (hasFollow) {
           arr = arr.filter((p: string) => followIds.has(p));
@@ -285,13 +297,13 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       } else if (body.usedTokens !== undefined) {
         updateData.usedTokens = Math.max(0, Math.floor(body.usedTokens));
       } else if (body.adjustTokens !== undefined) {
-        updateData.usedTokens = Math.max(0, Math.floor((existing.usedTokens || 0) + body.adjustTokens));
+        updateData.usedTokens = Math.max(
+          0,
+          Math.floor((existing.usedTokens || 0) + body.adjustTokens),
+        );
       }
 
-      db.update(clientKeys)
-        .set(updateData)
-        .where(eq(clientKeys.id, id))
-        .run();
+      db.update(clientKeys).set(updateData).where(eq(clientKeys.id, id)).run();
 
       const updated = db.select().from(clientKeys).where(eq(clientKeys.id, id)).get();
 
@@ -311,16 +323,12 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
         allowedProviders: t.Optional(t.Array(t.String())),
         roundRobinProviders: t.Optional(t.Boolean()),
       }),
-    }
+    },
   )
   .post(
     "/:id/rotate",
     ({ params: { id }, body, set }) => {
-      const existing = db
-        .select()
-        .from(clientKeys)
-        .where(eq(clientKeys.id, id))
-        .get();
+      const existing = db.select().from(clientKeys).where(eq(clientKeys.id, id)).get();
 
       if (!existing) {
         set.status = 404;
@@ -330,26 +338,17 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       const customKey = body?.customKey;
       const newKeyStr = generateKeyString(customKey);
 
-      const duplicate = db
-        .select()
-        .from(clientKeys)
-        .where(eq(clientKeys.key, newKeyStr))
-        .get();
+      const duplicate = db.select().from(clientKeys).where(eq(clientKeys.key, newKeyStr)).get();
 
       if (duplicate && duplicate.id !== id) {
         set.status = 400;
         return { error: "API Key string already exists" };
       }
 
-      db.update(clientKeys)
-        .set({ key: newKeyStr })
-        .where(eq(clientKeys.id, id))
-        .run();
+      db.update(clientKeys).set({ key: newKeyStr }).where(eq(clientKeys.id, id)).run();
 
       const displayKey =
-        newKeyStr.length > 14
-          ? `${newKeyStr.slice(0, 10)}...${newKeyStr.slice(-4)}`
-          : newKeyStr;
+        newKeyStr.length > 14 ? `${newKeyStr.slice(0, 10)}...${newKeyStr.slice(-4)}` : newKeyStr;
 
       return {
         success: true,
@@ -362,18 +361,14 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       body: t.Optional(
         t.Object({
           customKey: t.Optional(t.String()),
-        })
+        }),
       ),
-    }
+    },
   )
   .post(
     "/:id/regenerate",
     ({ params: { id }, body, set }) => {
-      const existing = db
-        .select()
-        .from(clientKeys)
-        .where(eq(clientKeys.id, id))
-        .get();
+      const existing = db.select().from(clientKeys).where(eq(clientKeys.id, id)).get();
 
       if (!existing) {
         set.status = 404;
@@ -383,26 +378,17 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       const customKey = body?.customKey;
       const newKeyStr = generateKeyString(customKey);
 
-      const duplicate = db
-        .select()
-        .from(clientKeys)
-        .where(eq(clientKeys.key, newKeyStr))
-        .get();
+      const duplicate = db.select().from(clientKeys).where(eq(clientKeys.key, newKeyStr)).get();
 
       if (duplicate && duplicate.id !== id) {
         set.status = 400;
         return { error: "API Key string already exists" };
       }
 
-      db.update(clientKeys)
-        .set({ key: newKeyStr })
-        .where(eq(clientKeys.id, id))
-        .run();
+      db.update(clientKeys).set({ key: newKeyStr }).where(eq(clientKeys.id, id)).run();
 
       const displayKey =
-        newKeyStr.length > 14
-          ? `${newKeyStr.slice(0, 10)}...${newKeyStr.slice(-4)}`
-          : newKeyStr;
+        newKeyStr.length > 14 ? `${newKeyStr.slice(0, 10)}...${newKeyStr.slice(-4)}` : newKeyStr;
 
       return {
         success: true,
@@ -415,18 +401,14 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       body: t.Optional(
         t.Object({
           customKey: t.Optional(t.String()),
-        })
+        }),
       ),
-    }
+    },
   )
   .post(
     "/:id/adjust-quota",
     ({ params: { id }, body, set }) => {
-      const existing = db
-        .select()
-        .from(clientKeys)
-        .where(eq(clientKeys.id, id))
-        .get();
+      const existing = db.select().from(clientKeys).where(eq(clientKeys.id, id)).get();
 
       if (!existing) {
         set.status = 404;
@@ -449,7 +431,7 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       if (body.deltaUsedTokens !== undefined) {
         updateData.usedTokens = Math.max(
           0,
-          Math.floor((existing.usedTokens || 0) + body.deltaUsedTokens)
+          Math.floor((existing.usedTokens || 0) + body.deltaUsedTokens),
         );
       }
       if (body.setUsedTokens !== undefined) {
@@ -465,10 +447,7 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
             : null;
       }
 
-      db.update(clientKeys)
-        .set(updateData)
-        .where(eq(clientKeys.id, id))
-        .run();
+      db.update(clientKeys).set(updateData).where(eq(clientKeys.id, id)).run();
 
       const updated = db.select().from(clientKeys).where(eq(clientKeys.id, id)).get();
 
@@ -487,35 +466,24 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
         resetUsed: t.Optional(t.Boolean()),
         setRateLimit: t.Optional(t.Nullable(t.Number())),
       }),
-    }
+    },
   )
   .post("/:id/reset-quota", ({ params: { id }, set }) => {
-    const existing = db
-      .select()
-      .from(clientKeys)
-      .where(eq(clientKeys.id, id))
-      .get();
+    const existing = db.select().from(clientKeys).where(eq(clientKeys.id, id)).get();
 
     if (!existing) {
       set.status = 404;
       return { error: "Key not found" };
     }
 
-    db.update(clientKeys)
-      .set({ usedTokens: 0 })
-      .where(eq(clientKeys.id, id))
-      .run();
+    db.update(clientKeys).set({ usedTokens: 0 }).where(eq(clientKeys.id, id)).run();
 
     return { success: true, message: "Token quota usage reset to 0" };
   })
   .post(
     "/:id/toggle-provider",
     ({ params: { id }, body, set }) => {
-      const existing = db
-        .select()
-        .from(clientKeys)
-        .where(eq(clientKeys.id, id))
-        .get();
+      const existing = db.select().from(clientKeys).where(eq(clientKeys.id, id)).get();
 
       if (!existing) {
         set.status = 404;
@@ -533,7 +501,8 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       const providerId = body.providerId;
       const isTargetFollow = followIds.has(providerId);
 
-      const willAllow = body.allowed !== undefined ? body.allowed : !currentAllowed.includes(providerId);
+      const willAllow =
+        body.allowed !== undefined ? body.allowed : !currentAllowed.includes(providerId);
 
       if (willAllow) {
         if (isTargetFollow) {
@@ -568,7 +537,7 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
         providerId: t.String(),
         allowed: t.Optional(t.Boolean()),
       }),
-    }
+    },
   )
   .post(
     "/batch-delete",
@@ -587,14 +556,10 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       body: t.Object({
         ids: t.Array(t.String()),
       }),
-    }
+    },
   )
   .delete("/:id", ({ params: { id }, set }) => {
-    const existing = db
-      .select()
-      .from(clientKeys)
-      .where(eq(clientKeys.id, id))
-      .get();
+    const existing = db.select().from(clientKeys).where(eq(clientKeys.id, id)).get();
 
     if (!existing) {
       set.status = 404;

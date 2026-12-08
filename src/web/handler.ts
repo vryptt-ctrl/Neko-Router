@@ -1,13 +1,13 @@
 import { Elysia } from "elysia";
-import { join, resolve, sep } from "path";
 import { existsSync } from "fs";
+import { join, resolve, sep } from "path";
 
 // Static assets (favicon, icons, manifest) live in src/web/public
 const PUBLIC_DIR = join(import.meta.dir, "public");
 const servePublicAsset = (file: string) => () => {
-const filePath = join(PUBLIC_DIR, file);
-if (existsSync(filePath)) return Bun.file(filePath);
-return new Response(null, { status: 404 });
+  const filePath = join(PUBLIC_DIR, file);
+  if (existsSync(filePath)) return Bun.file(filePath);
+  return new Response(null, { status: 404 });
 };
 
 // Cache bundled frontend assets in memory
@@ -112,23 +112,23 @@ export const webHandler = new Elysia()
       },
     });
   })
-// Serve static public assets from src/web/public
-.get("/public/*", ({ params, set }) => {
-const publicPath = (params as Record<string, string>)["*"] || "";
-const filePath = resolve(PUBLIC_DIR, publicPath);
-if (publicPath && filePath.startsWith(PUBLIC_DIR + sep) && existsSync(filePath)) {
-return Bun.file(filePath);
-}
-set.status = 404;
-return "Not found";
-})
-// Serve favicon, icons and manifest from src/web/public
-.get("/favicon.ico", servePublicAsset("favicon.ico"))
-.get("/favicon-16x16.png", servePublicAsset("favicon-16x16.png"))
-.get("/favicon-32x32.png", servePublicAsset("favicon-32x32.png"))
-.get("/apple-touch-icon.png", servePublicAsset("apple-touch-icon.png"))
-.get("/android-chrome-192x192.png", servePublicAsset("android-chrome-192x192.png"))
-.get("/android-chrome-512x512.png", servePublicAsset("android-chrome-512x512.png"))
-.get("/site.webmanifest", servePublicAsset("site.webmanifest"));
+  // Serve static public assets from src/web/public
+  .get("/public/*", ({ params, set }) => {
+    const publicPath = (params as Record<string, string>)["*"] || "";
+    const filePath = resolve(PUBLIC_DIR, publicPath);
+    if (publicPath && filePath.startsWith(PUBLIC_DIR + sep) && existsSync(filePath)) {
+      return Bun.file(filePath);
+    }
+    set.status = 404;
+    return "Not found";
+  })
+  // Serve favicon, icons and manifest from src/web/public
+  .get("/favicon.ico", servePublicAsset("favicon.ico"))
+  .get("/favicon-16x16.png", servePublicAsset("favicon-16x16.png"))
+  .get("/favicon-32x32.png", servePublicAsset("favicon-32x32.png"))
+  .get("/apple-touch-icon.png", servePublicAsset("apple-touch-icon.png"))
+  .get("/android-chrome-192x192.png", servePublicAsset("android-chrome-192x192.png"))
+  .get("/android-chrome-512x512.png", servePublicAsset("android-chrome-512x512.png"))
+  .get("/site.webmanifest", servePublicAsset("site.webmanifest"));
 
 export { bundleFrontend, htmlTemplate };

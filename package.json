@@ -9,6 +9,10 @@
     "start": "bun src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
     "css:build": "tailwindcss -i ./src/web/index.css -o ./src/web/compiled.css --minify",
     "css:watch": "tailwindcss -i ./src/web/index.css -o ./src/web/compiled.css --watch"
   },

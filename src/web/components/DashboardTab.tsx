@@ -1,26 +1,27 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Activity,
-  Layers,
   Check,
-  Copy,
   Clock,
-Sparkles,
-Plus,
-  Minus,
-  Maximize2,
+  Copy,
   Globe,
+  Layers,
   Loader2,
+  Maximize2,
+  Minus,
+  Plus,
+  Sparkles,
 } from "lucide-react";
+import type React from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   apiRequest,
-  type TelemetryStats,
-  type UpstreamKeyItem,
-  type TelemetryLogItem,
   calculateTokenCost,
   formatCost,
+  type TelemetryLogItem,
+  type TelemetryStats,
+  type UpstreamKeyItem,
 } from "../lib/api";
-import { OpenAIIcon, GithubIcon, GoogleIcon } from "./UpstreamKeysTab";
+import { GithubIcon, GoogleIcon, OpenAIIcon } from "./UpstreamKeysTab";
 
 function formatTimeAgo(timestamp: number): string {
   const diff = Math.max(0, Date.now() - timestamp);
@@ -73,7 +74,11 @@ function renderNodeIcon(node: any) {
   }
 
   // Antigravity
-  if (b.includes("cloudcode-pa.googleapis.com") || n.includes("antigravity") || id === "antigravity") {
+  if (
+    b.includes("cloudcode-pa.googleapis.com") ||
+    n.includes("antigravity") ||
+    id === "antigravity"
+  ) {
     return (
       <img
         src="https://antigravity.google/favicon.ico"
@@ -97,7 +102,11 @@ function renderNodeIcon(node: any) {
   }
 
   // OpenAI / ChatGPT
-  if (b.includes("api.openai.com") || n.includes("openai") || (p === "openai" && (n.includes("gpt") || n.includes("o1") || n.includes("o3")))) {
+  if (
+    b.includes("api.openai.com") ||
+    n.includes("openai") ||
+    (p === "openai" && (n.includes("gpt") || n.includes("o1") || n.includes("o3")))
+  ) {
     return <OpenAIIcon className="w-3.5 h-3.5 text-success-fg" />;
   }
 
@@ -151,12 +160,19 @@ export const DashboardTab: React.FC = () => {
     setActiveSubtabState(tab);
     try {
       localStorage.setItem("neko_dashboard_subtab", tab);
-    } catch { }
+    } catch {}
   };
   const [timeFilter, setTimeFilterState] = useState<"Today" | "24h" | "7D" | "30D" | "All">(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("neko_dashboard_time_filter");
-      if (saved === "Today" || saved === "24h" || saved === "7D" || saved === "30D" || saved === "All") return saved;
+      if (
+        saved === "Today" ||
+        saved === "24h" ||
+        saved === "7D" ||
+        saved === "30D" ||
+        saved === "All"
+      )
+        return saved;
     }
     return "Today";
   });
@@ -165,7 +181,7 @@ export const DashboardTab: React.FC = () => {
     setTimeFilterState(filter);
     try {
       localStorage.setItem("neko_dashboard_time_filter", filter);
-    } catch { }
+    } catch {}
   };
   const [graphMetricView, setGraphMetricView] = useState<"tokens" | "cost">("tokens");
 
@@ -206,8 +222,12 @@ export const DashboardTab: React.FC = () => {
 
       const [statsData, upstreamsData, logsData, activeData] = await Promise.all([
         apiRequest<TelemetryStats>(statsUrl).catch(() => null),
-        apiRequest<{ upstreams: UpstreamKeyItem[] }>("/api/upstreams").catch(() => ({ upstreams: [] })),
-        apiRequest<{ logs: TelemetryLogItem[] }>("/api/telemetry/logs?limit=12").catch(() => ({ logs: [] })),
+        apiRequest<{ upstreams: UpstreamKeyItem[] }>("/api/upstreams").catch(() => ({
+          upstreams: [],
+        })),
+        apiRequest<{ logs: TelemetryLogItem[] }>("/api/telemetry/logs?limit=12").catch(() => ({
+          logs: [],
+        })),
         apiRequest<{ activeUpstreamIds: string[] }>("/api/telemetry/active").catch(() => null),
       ]);
 
@@ -256,7 +276,7 @@ export const DashboardTab: React.FC = () => {
         "default",
         stats.totalPromptTokens || 0,
         stats.totalCompletionTokens || 0,
-        stats.totalCachedTokens || 0
+        stats.totalCachedTokens || 0,
       );
     }
     return 0;
@@ -430,19 +450,57 @@ export const DashboardTab: React.FC = () => {
 
     const count = activeUpstreams.length;
     if (count === 1) {
-      return [{ ...activeUpstreams[0]!, tag: getProviderTag(activeUpstreams[0]!.name), x: 0, y: -130, connected: true }];
+      return [
+        {
+          ...activeUpstreams[0]!,
+          tag: getProviderTag(activeUpstreams[0]!.name),
+          x: 0,
+          y: -130,
+          connected: true,
+        },
+      ];
     }
     if (count === 2) {
       return [
-        { ...activeUpstreams[0]!, tag: getProviderTag(activeUpstreams[0]!.name), x: -175, y: -60, connected: true },
-        { ...activeUpstreams[1]!, tag: getProviderTag(activeUpstreams[1]!.name), x: 175, y: -60, connected: true },
+        {
+          ...activeUpstreams[0]!,
+          tag: getProviderTag(activeUpstreams[0]!.name),
+          x: -175,
+          y: -60,
+          connected: true,
+        },
+        {
+          ...activeUpstreams[1]!,
+          tag: getProviderTag(activeUpstreams[1]!.name),
+          x: 175,
+          y: -60,
+          connected: true,
+        },
       ];
     }
     if (count === 3) {
       return [
-        { ...activeUpstreams[0]!, tag: getProviderTag(activeUpstreams[0]!.name), x: 0, y: -130, connected: true },
-        { ...activeUpstreams[1]!, tag: getProviderTag(activeUpstreams[1]!.name), x: -190, y: 55, connected: true },
-        { ...activeUpstreams[2]!, tag: getProviderTag(activeUpstreams[2]!.name), x: 190, y: 65, connected: true },
+        {
+          ...activeUpstreams[0]!,
+          tag: getProviderTag(activeUpstreams[0]!.name),
+          x: 0,
+          y: -130,
+          connected: true,
+        },
+        {
+          ...activeUpstreams[1]!,
+          tag: getProviderTag(activeUpstreams[1]!.name),
+          x: -190,
+          y: 55,
+          connected: true,
+        },
+        {
+          ...activeUpstreams[2]!,
+          tag: getProviderTag(activeUpstreams[2]!.name),
+          x: 190,
+          y: 65,
+          connected: true,
+        },
       ];
     }
 
@@ -462,7 +520,8 @@ export const DashboardTab: React.FC = () => {
     });
   }, [activeUpstreams]);
 
-  const originUrl = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+  const originUrl =
+    typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
   const openAiBaseUrl = `${originUrl}/v1`;
   const anthropicBaseUrl = originUrl;
 
@@ -484,9 +543,7 @@ export const DashboardTab: React.FC = () => {
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <span className="text-xs font-semibold text-fg">
-                Router Base URL
-              </span>
+              <span className="text-xs font-semibold text-fg">Router Base URL</span>
               <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-medium bg-success-bg text-success-fg border border-success-border">
                 ACTIVE
               </span>
@@ -512,7 +569,9 @@ export const DashboardTab: React.FC = () => {
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5 text-fg-subtle" />
-                <span>Copy Base URL (<code className="font-mono text-[11px] text-warning-fg">/v1</code>)</span>
+                <span>
+                  Copy Base URL (<code className="font-mono text-[11px] text-warning-fg">/v1</code>)
+                </span>
               </>
             )}
           </button>
@@ -543,9 +602,7 @@ export const DashboardTab: React.FC = () => {
           <div>
             <div className="flex items-center space-x-2">
               <Activity className="w-5 h-5 text-warning-fg" />
-              <h2 className="text-xl font-bold tracking-tight text-fg">
-                Usage & Analytics
-              </h2>
+              <h2 className="text-xl font-bold tracking-tight text-fg">Usage & Analytics</h2>
             </div>
             <p className="text-xs text-fg-subtle">
               Monitor your API usage, token consumption, and router topology
@@ -559,7 +616,7 @@ export const DashboardTab: React.FC = () => {
                 <button
                   key={t}
                   onClick={() => setTimeFilter(t)}
-                  className={`px-2.5 py-1 rounded transition-all font-medium cursor-pointer ${timeFilter === t ? "skeuo-btn text-fg font-semibold shadow-xs" : "text-fg-muted hover:text-fg" }`}
+                  className={`px-2.5 py-1 rounded transition-all font-medium cursor-pointer ${timeFilter === t ? "skeuo-btn text-fg font-semibold shadow-xs" : "text-fg-muted hover:text-fg"}`}
                 >
                   {t === "All" ? "All Time" : t}
                 </button>
@@ -595,9 +652,7 @@ export const DashboardTab: React.FC = () => {
             <div className="text-2xl font-bold text-fg mt-1">
               {stats ? stats.totalPromptTokens.toLocaleString() : "0"}
             </div>
-            <div className="mt-1 text-[11px] text-fg-subtle">
-              Inbound prompt context
-            </div>
+            <div className="mt-1 text-[11px] text-fg-subtle">Inbound prompt context</div>
           </div>
 
           {/* CACHED TOKENS */}
@@ -609,9 +664,7 @@ export const DashboardTab: React.FC = () => {
             <div className="text-2xl font-bold text-success-fg mt-1">
               {stats ? (stats.totalCachedTokens || 0).toLocaleString() : "0"}
             </div>
-            <div className="mt-1 text-[11px] text-success-fg">
-              Zero-latency cache hit
-            </div>
+            <div className="mt-1 text-[11px] text-success-fg">Zero-latency cache hit</div>
           </div>
 
           {/* OUTPUT TOKENS */}
@@ -622,9 +675,7 @@ export const DashboardTab: React.FC = () => {
             <div className="text-2xl font-bold text-fg mt-1">
               {stats ? stats.totalCompletionTokens.toLocaleString() : "0"}
             </div>
-            <div className="mt-1 text-[11px] text-fg-subtle">
-              Generated response
-            </div>
+            <div className="mt-1 text-[11px] text-fg-subtle">Generated response</div>
           </div>
 
           {/* EST. COST */}
@@ -635,12 +686,8 @@ export const DashboardTab: React.FC = () => {
                 {timeFilter === "All" ? "all time" : timeFilter.toLowerCase()}
               </span>
             </div>
-            <div className="text-2xl font-bold text-fg mt-1">
-              {formatCost(totalCost)}
-            </div>
-            <div className="mt-1 text-[11px] text-fg-subtle">
-              Estimated, not actual billing
-            </div>
+            <div className="text-2xl font-bold text-fg mt-1">{formatCost(totalCost)}</div>
+            <div className="mt-1 text-[11px] text-fg-subtle">Estimated, not actual billing</div>
           </div>
         </div>
       </div>
@@ -653,13 +700,13 @@ export const DashboardTab: React.FC = () => {
           <div className="flex items-center p-0.5 rounded-lg bg-surface-3 border border-line text-xs">
             <button
               onClick={() => setActiveSubtab("overview")}
-              className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "overview" ? "bg-surface-4 text-fg font-semibold shadow-xs" : "text-fg-subtle hover:text-fg" }`}
+              className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "overview" ? "bg-surface-4 text-fg font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
             >
               Overview
             </button>
             <button
               onClick={() => setActiveSubtab("details")}
-              className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "details" ? "bg-surface-4 text-fg font-semibold shadow-xs" : "text-fg-subtle hover:text-fg" }`}
+              className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "details" ? "bg-surface-4 text-fg font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
             >
               Details
             </button>
@@ -668,7 +715,7 @@ export const DashboardTab: React.FC = () => {
           <div className="flex items-center space-x-3 text-xs text-fg-subtle">
             <div className="flex items-center space-x-1.5">
               <span
-                className={`w-2 h-2 rounded-full inline-block ${activeUpstreamIds.length > 0 ? "bg-success-solid animate-pulse" : "bg-surface-4" }`}
+                className={`w-2 h-2 rounded-full inline-block ${activeUpstreamIds.length > 0 ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
               />
               <span className="text-[11px] font-mono text-fg-muted">
                 {activeUpstreamIds.length > 0
@@ -693,8 +740,7 @@ export const DashboardTab: React.FC = () => {
             onTouchEnd={handleTouchEnd}
             onTouchCancel={handleTouchEnd}
             style={{
-              backgroundImage:
-                "radial-gradient(circle, var(--chart-grid) 1px, transparent 1px)",
+              backgroundImage: "radial-gradient(circle, var(--chart-grid) 1px, transparent 1px)",
               backgroundSize: "24px 24px",
               touchAction: "none",
             }}
@@ -733,7 +779,7 @@ export const DashboardTab: React.FC = () => {
 
             {/* Transformable Canvas Stage: Origin (0,0) is anchored at exact 50% / 50% center of the canvas */}
             <div
-              className={`absolute left-1/2 top-1/2 ${isDragging ? "transition-none" : "transition-transform duration-150 ease-out" }`}
+              className={`absolute left-1/2 top-1/2 ${isDragging ? "transition-none" : "transition-transform duration-150 ease-out"}`}
               style={{
                 transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                 transformOrigin: "0 0",
@@ -783,21 +829,19 @@ export const DashboardTab: React.FC = () => {
                 style={{ left: "0px", top: "0px" }}
               >
                 <div
-                  className={`px-4 py-2 rounded-lg bg-surface-2 border transition-all ${activeUpstreamIds.length > 0 ? "border-warning-border shadow-[0_0_24px_var(--warning-border)]" : "border-line shadow-popover" } flex items-center space-x-2.5 hover:scale-105`}
+                  className={`px-4 py-2 rounded-lg bg-surface-2 border transition-all ${activeUpstreamIds.length > 0 ? "border-warning-border shadow-[0_0_24px_var(--warning-border)]" : "border-line shadow-popover"} flex items-center space-x-2.5 hover:scale-105`}
                 >
-<div className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 overflow-hidden bg-surface-3 border border-line shadow-xs">
-<img
-src="/android-chrome-192x192.png"
-alt="Neko-Router"
-className="w-full h-full object-contain"
-/>
-</div>
+                  <div className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 overflow-hidden bg-surface-3 border border-line shadow-xs">
+                    <img
+                      src="/android-chrome-192x192.png"
+                      alt="Neko-Router"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
                   <div className="flex items-center space-x-1.5">
-                    <span className="font-semibold text-xs text-fg tracking-wide">
-                      NekoRouter
-                    </span>
+                    <span className="font-semibold text-xs text-fg tracking-wide">NekoRouter</span>
                     <span
-                      className={`w-2 h-2 rounded-full inline-block transition-colors ${activeUpstreamIds.length > 0 ? "bg-success-solid animate-pulse" : "bg-surface-4" }`}
+                      className={`w-2 h-2 rounded-full inline-block transition-colors ${activeUpstreamIds.length > 0 ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
                     />
                   </div>
                 </div>
@@ -828,7 +872,7 @@ className="w-full h-full object-contain"
                     }}
                   >
                     <div
-                      className={`px-3 py-1.5 rounded-lg bg-surface-3 transition-all flex items-center space-x-2.5 ${isNodeActive ? "border border-warning-border shadow-[0_0_18px_var(--warning-border)] ring-1 ring-ring" : "border border-line hover:border-line shadow-popover" }`}
+                      className={`px-3 py-1.5 rounded-lg bg-surface-3 transition-all flex items-center space-x-2.5 ${isNodeActive ? "border border-warning-border shadow-[0_0_18px_var(--warning-border)] ring-1 ring-ring" : "border border-line hover:border-line shadow-popover"}`}
                     >
                       <div className="w-5 h-5 rounded flex items-center justify-center shrink-0 overflow-hidden bg-surface-3 border border-line shadow-xs">
                         {renderNodeIcon(node)}
@@ -837,7 +881,7 @@ className="w-full h-full object-contain"
                         {node.name}
                       </span>
                       <span
-                        className={`w-1.5 h-1.5 rounded-full inline-block transition-colors ${isNodeActive ? "bg-success-solid animate-pulse" : "bg-surface-4" }`}
+                        className={`w-1.5 h-1.5 rounded-full inline-block transition-colors ${isNodeActive ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
                       />
                     </div>
                   </div>
@@ -845,7 +889,6 @@ className="w-full h-full object-contain"
               })}
             </div>
           </div>
-
 
           {/* Right: RECENT REQUESTS Panel (Exact 9Router Style) */}
           <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-line bg-canvas p-4 flex flex-col">
@@ -884,7 +927,7 @@ className="w-full h-full object-contain"
                     log.model,
                     log.promptTokens,
                     log.completionTokens,
-                    log.cachedTokens
+                    log.cachedTokens,
                   );
 
                   return (
@@ -895,9 +938,12 @@ className="w-full h-full object-contain"
                       {/* Model with status dot */}
                       <div className="col-span-5 flex items-center space-x-1.5 truncate">
                         <span
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOk ? "bg-success-solid" : "bg-danger-solid" }`}
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOk ? "bg-success-solid" : "bg-danger-solid"}`}
                         />
-                        <span className="font-mono text-[11px] text-fg-muted truncate" title={log.model}>
+                        <span
+                          className="font-mono text-[11px] text-fg-muted truncate"
+                          title={log.model}
+                        >
                           {log.model}
                         </span>
                       </div>
@@ -939,13 +985,13 @@ className="w-full h-full object-contain"
           <div className="flex items-center space-x-1 p-0.5 rounded-md bg-surface-3 border border-line text-xs">
             <button
               onClick={() => setGraphMetricView("tokens")}
-              className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "tokens" ? "bg-warning-solid text-fg-inverse font-semibold shadow-xs" : "text-fg-subtle hover:text-fg" }`}
+              className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "tokens" ? "bg-warning-solid text-fg-inverse font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
             >
               Tokens
             </button>
             <button
               onClick={() => setGraphMetricView("cost")}
-              className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "cost" ? "bg-warning-solid text-fg-inverse font-semibold shadow-xs" : "text-fg-subtle hover:text-fg" }`}
+              className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "cost" ? "bg-warning-solid text-fg-inverse font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
             >
               Cost
             </button>
@@ -965,7 +1011,9 @@ className="w-full h-full object-contain"
         <div className="skeuo-card p-5">
           <h3 className="text-sm font-semibold text-fg mb-3 flex items-center space-x-2">
             <Layers className="w-4 h-4 text-fg-muted" />
-            <span>Active Model Distribution ({timeFilter === "All" ? "All Time" : timeFilter})</span>
+            <span>
+              Active Model Distribution ({timeFilter === "All" ? "All Time" : timeFilter})
+            </span>
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -982,13 +1030,17 @@ className="w-full h-full object-contain"
                 <div className="flex items-center justify-between mt-2.5 text-xs text-fg-subtle">
                   <span>{m.requests} requests</span>
                   <div className="text-right font-mono">
-                    <span className="font-medium text-fg">
-                      {m.tokens.toLocaleString()} tok
-                    </span>
+                    <span className="font-medium text-fg">{m.tokens.toLocaleString()} tok</span>
                     {(() => {
-                      const cost = m.estimatedCost !== undefined && m.estimatedCost > 0
-                        ? m.estimatedCost
-                        : calculateTokenCost(m.model, m.promptTokens ?? Math.round((m.tokens || 0) * 0.7), m.completionTokens ?? Math.round((m.tokens || 0) * 0.3), m.cachedTokens || 0);
+                      const cost =
+                        m.estimatedCost !== undefined && m.estimatedCost > 0
+                          ? m.estimatedCost
+                          : calculateTokenCost(
+                              m.model,
+                              m.promptTokens ?? Math.round((m.tokens || 0) * 0.7),
+                              m.completionTokens ?? Math.round((m.tokens || 0) * 0.3),
+                              m.cachedTokens || 0,
+                            );
                       return cost > 0 ? (
                         <span className="text-[11px] text-success-fg ml-1.5 font-semibold">
                           ({formatCost(cost)})

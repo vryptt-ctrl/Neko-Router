@@ -1,35 +1,32 @@
-import React, { useState, useEffect, useRef } from "react";
 import {
-  Database,
-  Download,
-  Upload,
-  Server,
   AlertTriangle,
   CheckCircle2,
-  RefreshCw,
-  Sparkles,
-  Zap,
-  Trash2,
+  Clock,
+  Database,
+  Download,
   FileCode2,
   Flame,
-  ShieldCheck,
-  Clock,
-  Tags,
   Loader2,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  Sparkles,
+  Tags,
+  Trash2,
+  Upload,
+  Zap,
 } from "lucide-react";
-import {
-  apiRequest,
-  type SystemInfo,
-  type OptimizationSettings,
-} from "../lib/api";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { apiRequest, type OptimizationSettings, type SystemInfo } from "../lib/api";
 
 const formatBytes = (bytes?: number): string => {
   if (!bytes || bytes <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(1024));
   const unitIndex = Math.min(Math.max(i, 0), units.length - 1);
-  const val = bytes / Math.pow(1024, unitIndex);
+  const val = bytes / 1024 ** unitIndex;
   return `${parseFloat(val.toFixed(2))} ${units[unitIndex]}`;
 };
 
@@ -69,12 +66,17 @@ export const DatabaseSettingsTab: React.FC = () => {
 
   // Import DB state
   const [importing, setImporting] = useState(false);
-  const [importStatus, setImportStatus] = useState<{ success?: boolean; message?: string } | null>(null);
+  const [importStatus, setImportStatus] = useState<{ success?: boolean; message?: string } | null>(
+    null,
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Model health reset state
   const [clearingErrorLogs, setClearingErrorLogs] = useState(false);
-  const [errorClearStatus, setErrorClearStatus] = useState<{ success?: boolean; message?: string } | null>(null);
+  const [errorClearStatus, setErrorClearStatus] = useState<{
+    success?: boolean;
+    message?: string;
+  } | null>(null);
 
   const loadOptimizations = async () => {
     try {
@@ -117,7 +119,7 @@ export const DatabaseSettingsTab: React.FC = () => {
   const handleClearErrorLogs = async () => {
     if (
       !confirm(
-        "Delete all failed/error telemetry records? Model success rates will be recalculated from successful requests only (back toward 100%). This cannot be undone."
+        "Delete all failed/error telemetry records? Model success rates will be recalculated from successful requests only (back toward 100%). This cannot be undone.",
       )
     ) {
       return;
@@ -128,7 +130,7 @@ export const DatabaseSettingsTab: React.FC = () => {
     try {
       const res = await apiRequest<{ success: boolean; deleted: number }>(
         "/api/admin/telemetry/clear-errors",
-        { method: "POST" }
+        { method: "POST" },
       );
       setErrorClearStatus({
         success: true,
@@ -171,7 +173,11 @@ export const DatabaseSettingsTab: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!confirm("Warning: Importing a database will replace all current keys and logs. Make sure you have exported a backup first. Proceed?")) {
+    if (
+      !confirm(
+        "Warning: Importing a database will replace all current keys and logs. Make sure you have exported a backup first. Proceed?",
+      )
+    ) {
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -229,7 +235,8 @@ export const DatabaseSettingsTab: React.FC = () => {
           Global Router & System Settings
         </h2>
         <p className="text-xs text-fg-subtle">
-          Configure global prompt compression, token caching engines, database backups, and security credentials.
+          Configure global prompt compression, token caching engines, database backups, and security
+          credentials.
         </p>
       </div>
 
@@ -273,24 +280,23 @@ export const DatabaseSettingsTab: React.FC = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <Sparkles className="w-4 h-4 text-success-fg" />
-                <span className="text-xs font-semibold text-fg">
-                  Response Cache Engine
-                </span>
+                <span className="text-xs font-semibold text-fg">Response Cache Engine</span>
               </div>
               <button
                 type="button"
                 role="switch"
                 aria-checked={optimizations.cacheEnabled}
                 onClick={() => updateOpt({ cacheEnabled: !optimizations.cacheEnabled })}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${ optimizations.cacheEnabled ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3" }`}
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${optimizations.cacheEnabled ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3"}`}
               >
                 <span
-                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${ optimizations.cacheEnabled ? "translate-x-4" : "translate-x-0" }`}
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${optimizations.cacheEnabled ? "translate-x-4" : "translate-x-0"}`}
                 />
               </button>
             </div>
             <p className="text-[11px] text-fg-subtle leading-relaxed">
-              Caches exact prompt completions in SQLite. Subsequent identical requests bypass upstream providers with instant 0ms TTFT.
+              Caches exact prompt completions in SQLite. Subsequent identical requests bypass
+              upstream providers with instant 0ms TTFT.
             </p>
             {optimizations.cacheEnabled && (
               <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -325,9 +331,7 @@ export const DatabaseSettingsTab: React.FC = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <FileCode2 className="w-4 h-4 text-info-fg" />
-                <span className="text-xs font-semibold text-fg">
-                  RTK Compression
-                </span>
+                <span className="text-xs font-semibold text-fg">RTK Compression</span>
                 <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase bg-info-bg text-info-fg">
                   De-duplicate
                 </span>
@@ -337,15 +341,16 @@ export const DatabaseSettingsTab: React.FC = () => {
                 role="switch"
                 aria-checked={optimizations.rtkCompression}
                 onClick={() => updateOpt({ rtkCompression: !optimizations.rtkCompression })}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${ optimizations.rtkCompression ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3" }`}
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${optimizations.rtkCompression ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3"}`}
               >
                 <span
-                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${ optimizations.rtkCompression ? "translate-x-4" : "translate-x-0" }`}
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${optimizations.rtkCompression ? "translate-x-4" : "translate-x-0"}`}
                 />
               </button>
             </div>
             <p className="text-[11px] text-fg-subtle leading-relaxed">
-              Repeated Token Knowledge pruning: strips identical duplicate lines, redundant sentences, and repetitive chat history bloat before forwarding upstream.
+              Repeated Token Knowledge pruning: strips identical duplicate lines, redundant
+              sentences, and repetitive chat history bloat before forwarding upstream.
             </p>
           </div>
 
@@ -354,9 +359,7 @@ export const DatabaseSettingsTab: React.FC = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <Flame className="w-4 h-4 text-warning-fg" />
-                <span className="text-xs font-semibold text-fg">
-                  Caveman Mode
-                </span>
+                <span className="text-xs font-semibold text-fg">Caveman Mode</span>
                 <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase bg-warning-bg text-warning-fg">
                   Ultra-Dense
                 </span>
@@ -366,15 +369,16 @@ export const DatabaseSettingsTab: React.FC = () => {
                 role="switch"
                 aria-checked={optimizations.cavemanMode}
                 onClick={() => updateOpt({ cavemanMode: !optimizations.cavemanMode })}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${ optimizations.cavemanMode ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3" }`}
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${optimizations.cavemanMode ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3"}`}
               >
                 <span
-                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${ optimizations.cavemanMode ? "translate-x-4" : "translate-x-0" }`}
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${optimizations.cavemanMode ? "translate-x-4" : "translate-x-0"}`}
                 />
               </button>
             </div>
             <p className="text-[11px] text-fg-subtle leading-relaxed">
-              Injects dense brevity instructions. Omit all pleasantries, greetings, apologies, and conversational fluff to slash output tokens.
+              Injects dense brevity instructions. Omit all pleasantries, greetings, apologies, and
+              conversational fluff to slash output tokens.
             </p>
           </div>
 
@@ -383,9 +387,7 @@ export const DatabaseSettingsTab: React.FC = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <Zap className="w-4 h-4 text-info-fg" />
-                <span className="text-xs font-semibold text-fg">
-                  Prompt Minifier
-                </span>
+                <span className="text-xs font-semibold text-fg">Prompt Minifier</span>
                 <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase bg-info-bg text-info-fg">
                   Trim Space
                 </span>
@@ -395,55 +397,54 @@ export const DatabaseSettingsTab: React.FC = () => {
                 role="switch"
                 aria-checked={optimizations.minifyPrompt}
                 onClick={() => updateOpt({ minifyPrompt: !optimizations.minifyPrompt })}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${ optimizations.minifyPrompt ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3" }`}
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${optimizations.minifyPrompt ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3"}`}
               >
                 <span
-                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${ optimizations.minifyPrompt ? "translate-x-4" : "translate-x-0" }`}
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${optimizations.minifyPrompt ? "translate-x-4" : "translate-x-0"}`}
                 />
               </button>
             </div>
             <p className="text-[11px] text-fg-subtle leading-relaxed">
-              Minifies prompt payloads by trimming trailing whitespace and collapsing consecutive line breaks before hitting the model tokenizers.
+              Minifies prompt payloads by trimming trailing whitespace and collapsing consecutive
+              line breaks before hitting the model tokenizers.
             </p>
           </div>
 
-              {/* 5. Provider Model Prefix */}
-              <div className="skeuo-card-subtle p-4 rounded-md space-y-3 col-span-1 md:col-span-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Tags className="w-4 h-4 text-brand-400" />
-                    <span className="text-xs font-semibold text-fg">
-                      Provider Model Prefix
-                    </span>
-                    <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase bg-brand-subtle text-brand-300">
-                      {optimizations.modelPrefixEnabled ? "Prefix Shown" : "Unified Names"}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={optimizations.modelPrefixEnabled}
-                    onClick={() => updateOpt({ modelPrefixEnabled: !optimizations.modelPrefixEnabled })}
-                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${ optimizations.modelPrefixEnabled ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3" }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${ optimizations.modelPrefixEnabled ? "translate-x-4" : "translate-x-0" }`}
-                    />
-                  </button>
-                </div>
-                <p className="text-[11px] text-fg-subtle leading-relaxed">
-                  When enabled, the /v1/models list shows each provider's prefix (e.g. <span className="font-mono">bb/glm-flash</span>). When disabled, prefixes are hidden and duplicate models from multiple providers collapse into a single unified entry.
-                </p>
+          {/* 5. Provider Model Prefix */}
+          <div className="skeuo-card-subtle p-4 rounded-md space-y-3 col-span-1 md:col-span-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Tags className="w-4 h-4 text-brand-400" />
+                <span className="text-xs font-semibold text-fg">Provider Model Prefix</span>
+                <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase bg-brand-subtle text-brand-300">
+                  {optimizations.modelPrefixEnabled ? "Prefix Shown" : "Unified Names"}
+                </span>
               </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={optimizations.modelPrefixEnabled}
+                onClick={() => updateOpt({ modelPrefixEnabled: !optimizations.modelPrefixEnabled })}
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${optimizations.modelPrefixEnabled ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3"}`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${optimizations.modelPrefixEnabled ? "translate-x-4" : "translate-x-0"}`}
+                />
+              </button>
+            </div>
+            <p className="text-[11px] text-fg-subtle leading-relaxed">
+              When enabled, the /v1/models list shows each provider's prefix (e.g.{" "}
+              <span className="font-mono">bb/glm-flash</span>). When disabled, prefixes are hidden
+              and duplicate models from multiple providers collapse into a single unified entry.
+            </p>
+          </div>
 
-              {/* 6. HTTPS-Only API Enforcement */}
+          {/* 6. HTTPS-Only API Enforcement */}
           <div className="skeuo-card-subtle p-4 rounded-md space-y-3 col-span-1 md:col-span-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <ShieldCheck className="w-4 h-4 text-success-fg" />
-                <span className="text-xs font-semibold text-fg">
-                  HTTPS-Only API Enforcement
-                </span>
+                <span className="text-xs font-semibold text-fg">HTTPS-Only API Enforcement</span>
                 <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase bg-brand-subtle text-brand-300">
                   Strict TLS
                 </span>
@@ -453,19 +454,21 @@ export const DatabaseSettingsTab: React.FC = () => {
                 role="switch"
                 aria-checked={optimizations.httpsOnly}
                 onClick={() => updateOpt({ httpsOnly: !optimizations.httpsOnly })}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${ optimizations.httpsOnly ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3" }`}
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-200 ease-in-out focus:outline-none ${optimizations.httpsOnly ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3"}`}
               >
                 <span
-                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${ optimizations.httpsOnly ? "translate-x-4" : "translate-x-0" }`}
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-200 ease-in-out ${optimizations.httpsOnly ? "translate-x-4" : "translate-x-0"}`}
                 />
               </button>
             </div>
             <p className="text-[11px] text-fg-subtle leading-relaxed">
-              Rejects unencrypted HTTP requests to AI proxy endpoints (/v1/chat/completions, /v1/messages, /v1/models). Enforces TLS encryption via protocol check and X-Forwarded-Proto inspection.
+              Rejects unencrypted HTTP requests to AI proxy endpoints (/v1/chat/completions,
+              /v1/messages, /v1/models). Enforces TLS encryption via protocol check and
+              X-Forwarded-Proto inspection.
             </p>
           </div>
 
-              {/* 7. Request Timeout (API Duration Limit) */}
+          {/* 7. Request Timeout (API Duration Limit) */}
           <div className="skeuo-card-subtle p-4 rounded-md space-y-3 col-span-1 md:col-span-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center space-x-2">
@@ -505,7 +508,7 @@ export const DatabaseSettingsTab: React.FC = () => {
                       key={preset}
                       type="button"
                       onClick={() => updateOpt({ requestTimeoutSeconds: preset })}
-                      className={`px-2 py-1 text-[10px] font-mono font-medium rounded transition-colors ${ (optimizations.requestTimeoutSeconds ?? 0) === preset ? "bg-warning-solid text-fg-inverse font-bold" : "skeuo-btn text-fg-muted hover:text-warning-fg" }`}
+                      className={`px-2 py-1 text-[10px] font-mono font-medium rounded transition-colors ${(optimizations.requestTimeoutSeconds ?? 0) === preset ? "bg-warning-solid text-fg-inverse font-bold" : "skeuo-btn text-fg-muted hover:text-warning-fg"}`}
                     >
                       {preset === 0 ? "Unlimited" : `${preset}s`}
                     </button>
@@ -514,7 +517,10 @@ export const DatabaseSettingsTab: React.FC = () => {
               </div>
             </div>
             <p className="text-[11px] text-fg-subtle leading-relaxed">
-              Sets the maximum duration (in seconds) allowed for AI proxy requests before timing out with HTTP 504. Default is <code className="font-mono text-warning-fg font-semibold">0</code> (unlimited duration).
+              Sets the maximum duration (in seconds) allowed for AI proxy requests before timing out
+              with HTTP 504. Default is{" "}
+              <code className="font-mono text-warning-fg font-semibold">0</code> (unlimited
+              duration).
             </p>
           </div>
         </div>
@@ -525,18 +531,19 @@ export const DatabaseSettingsTab: React.FC = () => {
         <div className="skeuo-card p-6 space-y-5">
           <div className="flex items-center space-x-2 pb-2 border-b border-line">
             <Database className="w-5 h-5 text-brand-400" />
-            <h3 className="text-sm font-semibold text-fg">
-              Database Persistence & WAL
-            </h3>
+            <h3 className="text-sm font-semibold text-fg">Database Persistence & WAL</h3>
           </div>
 
           <p className="text-xs text-fg-subtle leading-relaxed">
-            Neko-Router runs on native <code className="font-mono text-fg">bun:sqlite</code> with Write-Ahead Logging (<code className="font-mono text-fg">PRAGMA journal_mode = WAL</code>) for high concurrent throughput.
+            Neko-Router runs on native <code className="font-mono text-fg">bun:sqlite</code> with
+            Write-Ahead Logging (
+            <code className="font-mono text-fg">PRAGMA journal_mode = WAL</code>) for high
+            concurrent throughput.
           </p>
 
           {importStatus && (
             <div
-              className={`p-3 rounded-md text-xs flex items-center space-x-2 ${ importStatus.success ? "bg-success-bg border border-success-border text-success-fg" : "bg-danger-bg border border-danger-border text-danger-fg" }`}
+              className={`p-3 rounded-md text-xs flex items-center space-x-2 ${importStatus.success ? "bg-success-bg border border-success-border text-success-fg" : "bg-danger-bg border border-danger-border text-danger-fg"}`}
             >
               {importStatus.success ? (
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -554,13 +561,12 @@ export const DatabaseSettingsTab: React.FC = () => {
               className="skeuo-card-subtle p-4 rounded-md text-left transition-all group"
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-fg">
-                  Export Database
-                </span>
+                <span className="text-xs font-semibold text-fg">Export Database</span>
                 <Download className="w-4 h-4 text-fg-muted group-hover:text-fg transition-colors" />
               </div>
               <p className="text-[11px] text-fg-subtle">
-                Checkpoints WAL and downloads a full <code className="font-mono">.sqlite</code> binary snapshot.
+                Checkpoints WAL and downloads a full <code className="font-mono">.sqlite</code>{" "}
+                binary snapshot.
               </p>
             </button>
 
@@ -606,13 +612,15 @@ export const DatabaseSettingsTab: React.FC = () => {
                 <Trash2 className="w-4 h-4 text-danger-fg group-hover:scale-110 transition-transform" />
               </div>
               <p className="text-[11px] text-fg-subtle">
-                Deletes all failed/error telemetry records so model success rates recalculate back to 100%. HTTP 400 (bad request) responses are no longer counted in model health metrics.
+                Deletes all failed/error telemetry records so model success rates recalculate back
+                to 100%. HTTP 400 (bad request) responses are no longer counted in model health
+                metrics.
               </p>
             </button>
 
             {errorClearStatus && (
               <div
-                className={`p-3 rounded-md text-xs flex items-center space-x-2 ${ errorClearStatus.success ? "bg-success-bg border border-success-border text-success-fg" : "bg-danger-bg border border-danger-border text-danger-fg" }`}
+                className={`p-3 rounded-md text-xs flex items-center space-x-2 ${errorClearStatus.success ? "bg-success-bg border border-success-border text-success-fg" : "bg-danger-bg border border-danger-border text-danger-fg"}`}
               >
                 {errorClearStatus.success ? (
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -630,9 +638,7 @@ export const DatabaseSettingsTab: React.FC = () => {
           <div className="flex items-center justify-between pb-2 border-b border-line">
             <div className="flex items-center space-x-2">
               <Server className="w-5 h-5 text-success-fg" />
-              <h3 className="text-sm font-semibold text-fg">
-                Runtime Diagnostics & Engine
-              </h3>
+              <h3 className="text-sm font-semibold text-fg">Runtime Diagnostics & Engine</h3>
             </div>
           </div>
 

@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 export function useAutoRefresh(
   callback: () => void | Promise<void>,
   intervalMs = 30000,
-  enabled = true
+  enabled = true,
 ): void {
   const callbackRef = useRef(callback);
   callbackRef.current = callback;

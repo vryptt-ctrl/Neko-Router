@@ -1,13 +1,13 @@
+import { and, eq } from "drizzle-orm";
 import { db } from "../db";
-import { upstreamKeys, type UpstreamKey } from "../db/schema";
-import { eq, and } from "drizzle-orm";
+import { type UpstreamKey, upstreamKeys } from "../db/schema";
 
-let roundRobinIndex: Record<string, number> = {
+const roundRobinIndex: Record<string, number> = {
   openai: 0,
   anthropic: 0,
 };
 
-let keyRotationIndex: Record<string, number> = {};
+const keyRotationIndex: Record<string, number> = {};
 
 export interface ModelConfig {
   id: string;
@@ -30,7 +30,7 @@ export function parseUpstreamModels(modelsJson?: string | null): ModelConfig[] {
 // itself may require its full namespace ("deepseek-ai/deepseek-v4.1-flash-1017").
 export function resolveUpstreamModelId(
   upstream: UpstreamKey,
-  requestedModel?: string | null
+  requestedModel?: string | null,
 ): string {
   const requested = (requestedModel || "").trim();
   if (!requested) return requested;
@@ -76,7 +76,7 @@ export interface UpstreamKeyEntry {
 
 export function parseUpstreamKeyEntries(
   apiKeysJson?: string | null,
-  fallbackKey?: string
+  fallbackKey?: string,
 ): UpstreamKeyEntry[] {
   if (apiKeysJson) {
     try {
@@ -134,10 +134,7 @@ export function parseUpstreamKeyEntries(
   return [];
 }
 
-export function parseUpstreamKeys(
-  apiKeysJson?: string | null,
-  fallbackKey?: string
-): string[] {
+export function parseUpstreamKeys(apiKeysJson?: string | null, fallbackKey?: string): string[] {
   const entries = parseUpstreamKeyEntries(apiKeysJson, fallbackKey);
   return entries.filter((e) => e.isActive).map((e) => e.key);
 }
@@ -167,27 +164,18 @@ export function getApiKeyForUpstream(upstream: UpstreamKey): string {
   return activeEntries[idx]!.key;
 }
 
-export function getActiveUpstreamKeyEntries(
-  upstream: UpstreamKey
-): UpstreamKeyEntry[] {
+export function getActiveUpstreamKeyEntries(upstream: UpstreamKey): UpstreamKeyEntry[] {
   const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
   const active = entries.filter((e) => e.isActive);
   if (active.length > 0) return active;
   return entries;
 }
 
-export function getActiveUpstreamKeys(
-  provider: "openai" | "anthropic"
-): UpstreamKey[] {
+export function getActiveUpstreamKeys(provider: "openai" | "anthropic"): UpstreamKey[] {
   const list = db
     .select()
     .from(upstreamKeys)
-    .where(
-      and(
-        eq(upstreamKeys.provider, provider),
-        eq(upstreamKeys.isActive, 1)
-      )
-    )
+    .where(and(eq(upstreamKeys.provider, provider), eq(upstreamKeys.isActive, 1)))
     .all();
 
   // Filter out any upstream where ALL individual keys are toggled OFF
@@ -206,7 +194,7 @@ export function parseAllowedProviders(allowedJson?: string | null): string[] {
   return [];
 }
 
-let providerModelRotationIndex: Record<string, number> = {};
+const providerModelRotationIndex: Record<string, number> = {};
 
 // Providers pointing at the exact same upstream endpoint are the same backend.
 // When a request key allows both a custom provider and a pass-through (follow
@@ -220,14 +208,14 @@ function normalizeUpstreamBaseUrl(url?: string | null): string {
 function dedupeSameEndpointProviders(keys: UpstreamKey[]): UpstreamKey[] {
   const customEndpoints = new Set<string>();
   for (const key of keys) {
-    if (!Boolean((key as any).followUpstream)) {
+    if (!(key as any).followUpstream) {
       const base = normalizeUpstreamBaseUrl(key.baseUrl);
       if (base.length > 0) customEndpoints.add(base);
     }
   }
 
   return keys.filter((key) => {
-    if (!Boolean((key as any).followUpstream)) return true;
+    if (!(key as any).followUpstream) return true;
     const base = normalizeUpstreamBaseUrl(key.baseUrl);
     return !(base.length > 0 && customEndpoints.has(base));
   });
@@ -289,10 +277,7 @@ function collectSelfHosts(reqHeaders?: Headers): Set<string> {
 // Detects an upstream whose Base URL points back to Neko-Router itself. Routing a
 // request there causes an infinite self-loop, which the telemetry parser records as
 // duplicated traffic until the request times out.
-export function isSelfReferencingUpstream(
-  baseUrl?: string | null,
-  reqHeaders?: Headers
-): boolean {
+export function isSelfReferencingUpstream(baseUrl?: string | null, reqHeaders?: Headers): boolean {
   if (!baseUrl || !baseUrl.trim()) return false;
 
   let host: string;
@@ -308,7 +293,7 @@ export function isSelfReferencingUpstream(
 
 export function filterSelfReferencingUpstreams(
   upstreams: UpstreamKey[],
-  reqHeaders?: Headers
+  reqHeaders?: Headers,
 ): { upstreams: UpstreamKey[]; blocked: UpstreamKey[] } {
   const allowed: UpstreamKey[] = [];
   const blocked: UpstreamKey[] = [];
@@ -342,9 +327,14 @@ export interface UpstreamCandidatesResult {
 export function selectUpstreamCandidates(
   provider: "openai" | "anthropic",
   requestedModel?: string,
-  clientKey?: { id: string; name: string; allowedProviders?: string | null; roundRobinProviders?: number } | null,
+  clientKey?: {
+    id: string;
+    name: string;
+    allowedProviders?: string | null;
+    roundRobinProviders?: number;
+  } | null,
   maxProviders = 3,
-  options?: { preview?: boolean }
+  options?: { preview?: boolean },
 ): UpstreamCandidatesResult {
   const allActive = getActiveUpstreamKeys(provider);
   if (!allActive || allActive.length === 0) {
@@ -369,7 +359,7 @@ export function selectUpstreamCandidates(
     }
 
     eligibleKeys = allActive.filter(
-      (k) => allowedIds.includes(k.id) || allowedIds.includes(k.provider)
+      (k) => allowedIds.includes(k.id) || allowedIds.includes(k.provider),
     );
     if (eligibleKeys.length === 0) {
       return {
@@ -410,7 +400,7 @@ export function selectUpstreamCandidates(
       }
 
       // Pass-through: 100% bypass model check because it directly forwards to upstream
-      if (Boolean((k as any).followUpstream)) {
+      if ((k as any).followUpstream) {
         return true;
       }
 
@@ -457,13 +447,13 @@ export function selectUpstreamCandidates(
     const sorted = [...eligibleKeys].sort((a, b) => (b.weight || 1) - (a.weight || 1));
     primary = sorted[0];
   } else {
- // Round-robin ON: rotate across the providers having this exact same model!
- const rotationKey = `${clientKey?.id || "global"}:${provider}:${target || "any"}`;
- const currentIndex = (providerModelRotationIndex[rotationKey] || 0) % eligibleKeys.length;
- if (!options?.preview) {
-   providerModelRotationIndex[rotationKey] = (currentIndex + 1) % eligibleKeys.length;
- }
- primary = eligibleKeys[currentIndex];
+    // Round-robin ON: rotate across the providers having this exact same model!
+    const rotationKey = `${clientKey?.id || "global"}:${provider}:${target || "any"}`;
+    const currentIndex = (providerModelRotationIndex[rotationKey] || 0) % eligibleKeys.length;
+    if (!options?.preview) {
+      providerModelRotationIndex[rotationKey] = (currentIndex + 1) % eligibleKeys.length;
+    }
+    primary = eligibleKeys[currentIndex];
   }
   if (!primary) primary = eligibleKeys[0];
 
@@ -486,7 +476,12 @@ export function selectUpstreamCandidates(
 export function selectUpstreamKey(
   provider: "openai" | "anthropic",
   requestedModel?: string,
-  clientKey?: { id: string; name: string; allowedProviders?: string | null; roundRobinProviders?: number } | null
+  clientKey?: {
+    id: string;
+    name: string;
+    allowedProviders?: string | null;
+    roundRobinProviders?: number;
+  } | null,
 ): UpstreamSelectionResult {
   const result = selectUpstreamCandidates(provider, requestedModel, clientKey, 1);
   return {

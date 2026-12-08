@@ -1,12 +1,7 @@
-import React from "react";
-import {
-  Menu,
-  BookOpen,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
-import { UserMenu } from "./UserMenu";
+import { BookOpen, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import type React from "react";
 import type { AuthUser } from "../lib/api";
+import { UserMenu } from "./UserMenu";
 
 interface TopbarProps {
   group: string;
@@ -77,11 +72,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           </a>
 
           {currentUser && (
-            <UserMenu
-              user={currentUser}
-              onLogout={onLogout}
-              onNavigate={onNavigate}
-            />
+            <UserMenu user={currentUser} onLogout={onLogout} onNavigate={onNavigate} />
           )}
         </div>
       </div>

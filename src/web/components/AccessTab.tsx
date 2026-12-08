@@ -1,25 +1,22 @@
-import React, { useEffect, useState } from "react";
 import {
-  Users,
-  Ticket,
-  Copy,
+  AlertTriangle,
   Check,
-  Trash2,
+  CheckCircle2,
+  Copy,
+  KeyRound,
+  LogOut,
+  Power,
   Shield,
   ShieldCheck,
+  Ticket,
+  Trash2,
   UserPlus,
-  KeyRound,
-  Power,
-  AlertTriangle,
-  CheckCircle2,
-  LogOut,
+  Users,
 } from "lucide-react";
-import {
-  apiRequest,
-  type AuthUser,
-  type InviteItem,
-} from "../lib/api";
+import type React from "react";
+import { useEffect, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { type AuthUser, apiRequest, type InviteItem } from "../lib/api";
 
 interface AccessTabProps {
   currentUser: AuthUser;
@@ -41,9 +38,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
   const [copied, setCopied] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
 
-  const [status, setStatus] = useState<{ success: boolean; message: string } | null>(
-    null
-  );
+  const [status, setStatus] = useState<{ success: boolean; message: string } | null>(null);
 
   const [resetTarget, setResetTarget] = useState<string | null>(null);
   const [resetPassword, setResetPassword] = useState("");
@@ -116,7 +111,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
 
   const updateUser = async (
     id: string,
-    patch: { role?: "owner" | "admin"; isActive?: boolean }
+    patch: { role?: "owner" | "admin"; isActive?: boolean },
   ) => {
     try {
       await apiRequest(`/api/users/${id}`, {
@@ -198,9 +193,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       <div>
-        <h1 className="text-lg font-bold tracking-tight text-fg">
-          Users & Invites
-        </h1>
+        <h1 className="text-lg font-bold tracking-tight text-fg">Users & Invites</h1>
         <p className="text-xs text-fg-subtle">
           Manage dashboard accounts and one-time invite codes.
         </p>
@@ -208,7 +201,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
 
       {status && (
         <div
-          className={`p-3 rounded-md text-xs flex items-center space-x-2 ${ status.success ? "bg-success-bg border border-success-border text-success-fg" : "bg-danger-bg border border-danger-border text-danger-fg" }`}
+          className={`p-3 rounded-md text-xs flex items-center space-x-2 ${status.success ? "bg-success-bg border border-success-border text-success-fg" : "bg-danger-bg border border-danger-border text-danger-fg"}`}
         >
           {status.success ? (
             <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -223,16 +216,12 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
       <div className="skeuo-card p-6 space-y-4">
         <div className="flex items-center space-x-2 pb-2 border-b border-line">
           <UserPlus className="w-5 h-5 text-success-fg" />
-          <h3 className="text-sm font-semibold text-fg">
-            Create Invite Code
-          </h3>
+          <h3 className="text-sm font-semibold text-fg">Create Invite Code</h3>
         </div>
 
         <div className="flex flex-wrap items-end gap-3 text-xs">
           <div>
-            <label className="block font-medium text-fg-muted mb-1">
-              Role granted
-            </label>
+            <label className="block font-medium text-fg-muted mb-1">Role granted</label>
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value as "admin" | "owner")}
@@ -243,9 +232,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
             </select>
           </div>
           <div>
-            <label className="block font-medium text-fg-muted mb-1">
-              Expires in (hours)
-            </label>
+            <label className="block font-medium text-fg-muted mb-1">Expires in (hours)</label>
             <input
               type="number"
               min={1}
@@ -300,9 +287,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
       <div className="skeuo-card p-6 space-y-4">
         <div className="flex items-center space-x-2 pb-2 border-b border-line">
           <Users className="w-5 h-5 text-info-fg" />
-          <h3 className="text-sm font-semibold text-fg">
-            Dashboard Users
-          </h3>
+          <h3 className="text-sm font-semibold text-fg">Dashboard Users</h3>
         </div>
 
         <div className="space-y-2">
@@ -335,7 +320,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
               </span>
 
               <span
-                className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${ u.isActive ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-4 text-fg-muted border border-line-strong" }`}
+                className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${u.isActive ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-4 text-fg-muted border border-line-strong"}`}
               >
                 {u.isActive ? "active" : "disabled"}
               </span>
@@ -412,9 +397,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
       <div className="skeuo-card p-6 space-y-4">
         <div className="flex items-center space-x-2 pb-2 border-b border-line">
           <Ticket className="w-5 h-5 text-warning-fg" />
-          <h3 className="text-sm font-semibold text-fg">
-            Invite History
-          </h3>
+          <h3 className="text-sm font-semibold text-fg">Invite History</h3>
         </div>
 
         {invites.length === 0 ? (
@@ -428,19 +411,19 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
               >
                 <Ticket className="w-4 h-4 text-fg-subtle shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <div className="font-mono text-[11px] text-fg-muted truncate">
-                    {inv.id}
-                  </div>
+                  <div className="font-mono text-[11px] text-fg-muted truncate">{inv.id}</div>
                   <div className="text-[10px] text-fg-subtle">
                     Created by {inv.createdByName || "unknown"} ·{" "}
                     {new Date(inv.createdAt).toLocaleString()}
                   </div>
                 </div>
-                <span className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${roleBadge(inv.role)}`}>
+                <span
+                  className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${roleBadge(inv.role)}`}
+                >
                   {inv.role}
                 </span>
                 <span
-                  className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${ inv.status === "active" ? "bg-success-bg text-success-fg border border-success-border" : inv.status === "used" ? "bg-info-bg text-info-fg border border-info-border" : "bg-surface-4 text-fg-muted border border-line-strong" }`}
+                  className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${inv.status === "active" ? "bg-success-bg text-success-fg border border-success-border" : inv.status === "used" ? "bg-info-bg text-info-fg border border-info-border" : "bg-surface-4 text-fg-muted border border-line-strong"}`}
                 >
                   {inv.status}
                 </span>
@@ -448,8 +431,8 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
                   {inv.status === "used"
                     ? `by ${inv.usedByName || "unknown"}`
                     : inv.status === "active"
-                    ? `expires ${new Date(inv.expiresAt).toLocaleString()}`
-                    : "expired"}
+                      ? `expires ${new Date(inv.expiresAt).toLocaleString()}`
+                      : "expired"}
                 </span>
                 {inv.status === "active" && (
                   <button
@@ -471,9 +454,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
         <div className="flex items-center justify-between pb-2 border-b border-line">
           <div className="flex items-center space-x-2">
             <Shield className="w-5 h-5 text-success-fg" />
-            <h3 className="text-sm font-semibold text-fg">
-              My Account
-            </h3>
+            <h3 className="text-sm font-semibold text-fg">My Account</h3>
           </div>
           <button
             onClick={logoutAll}
@@ -484,11 +465,12 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
           </button>
         </div>
 
-        <form onSubmit={changeOwnPassword} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <form
+          onSubmit={changeOwnPassword}
+          className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs"
+        >
           <div>
-            <label className="block font-medium text-fg-muted mb-1">
-              Current Password
-            </label>
+            <label className="block font-medium text-fg-muted mb-1">Current Password</label>
             <input
               type="password"
               required
@@ -500,9 +482,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
             />
           </div>
           <div>
-            <label className="block font-medium text-fg-muted mb-1">
-              New Password
-            </label>
+            <label className="block font-medium text-fg-muted mb-1">New Password</label>
             <input
               type="password"
               required
@@ -515,9 +495,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
             />
           </div>
           <div>
-            <label className="block font-medium text-fg-muted mb-1">
-              Confirm New Password
-            </label>
+            <label className="block font-medium text-fg-muted mb-1">Confirm New Password</label>
             <input
               type="password"
               required

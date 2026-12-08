@@ -1,43 +1,44 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
-  Layers,
-  Plus,
-  Trash2,
-  ToggleLeft,
-  ToggleRight,
-  Wifi,
-  CheckCircle2,
-  XCircle,
-  RefreshCw,
-  Edit3,
-  Cpu,
-  Search,
   AlertCircle,
-  KeyRound,
-  Eye,
-  EyeOff,
-  RotateCw,
-  Loader2,
   Bot,
-  Table,
-  LayoutGrid,
-  UploadCloud,
+  Check,
+  CheckCircle2,
   ChevronRight,
   Copy,
+  Cpu,
+  Edit3,
   ExternalLink,
-  Check,
-  Rocket,
-  Sparkles,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Layers,
+  LayoutGrid,
+  Loader2,
+  Plus,
   Radio,
+  RefreshCw,
+  Rocket,
+  RotateCw,
+  Search,
+  Sparkles,
+  Table,
+  ToggleLeft,
+  ToggleRight,
+  Trash2,
+  UploadCloud,
+  Wifi,
   X,
+  XCircle,
 } from "lucide-react";
+import type React from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import {
   apiRequest,
+  type UpstreamKeyEntryItem,
   type UpstreamKeyItem,
   type UpstreamModelItem,
-  type UpstreamKeyEntryItem,
 } from "../lib/api";
-import { useAutoRefresh } from "../hooks/useAutoRefresh";
 
 export const OpenAIIcon: React.FC<{ className?: string }> = ({ className = "w-4 h-4" }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -102,19 +103,22 @@ export interface ProviderPreset {
   description?: string;
 }
 
-export function parseJwtInfo(token: string): { email?: string; exp?: number; isExpired?: boolean } | null {
+export function parseJwtInfo(
+  token: string,
+): { email?: string; exp?: number; isExpired?: boolean } | null {
   try {
     const parts = token.trim().split(".");
     const payloadPart = parts[1];
     if (parts.length === 3 && payloadPart) {
       const payloadStr = atob(payloadPart.replace(/-/g, "+").replace(/_/g, "/"));
       const payload = JSON.parse(payloadStr);
-      const email = payload?.email || payload?.["https://api.openai.com/profile"]?.email || payload?.sub;
+      const email =
+        payload?.email || payload?.["https://api.openai.com/profile"]?.email || payload?.sub;
       const exp = typeof payload?.exp === "number" ? payload.exp : undefined;
       const isExpired = exp ? Date.now() >= exp * 1000 : false;
       return { email, exp, isExpired };
     }
-  } catch (e) { }
+  } catch (e) {}
   return null;
 }
 
@@ -129,7 +133,8 @@ const PRESET_PROVIDERS: ProviderPreset[] = [
     category: "oauth",
     authType: "oauth",
     badge: "Google OAuth",
-    description: "Connect via Google Account OAuth (Antigravity Cloud Code). Store multiple Google accounts with automatic Round-Robin load balancing.",
+    description:
+      "Connect via Google Account OAuth (Antigravity Cloud Code). Store multiple Google accounts with automatic Round-Robin load balancing.",
     domainMatch: "cloudcode-pa.googleapis.com",
   },
   // OAuth Provider: GitHub Copilot
@@ -142,7 +147,8 @@ const PRESET_PROVIDERS: ProviderPreset[] = [
     category: "oauth",
     authType: "oauth",
     badge: "OAuth Device Flow",
-    description: "Connect via GitHub (OAuth Device Code). Store multiple GitHub Copilot accounts with automatic Round-Robin load balancing.",
+    description:
+      "Connect via GitHub (OAuth Device Code). Store multiple GitHub Copilot accounts with automatic Round-Robin load balancing.",
     domainMatch: "githubcopilot.com",
   },
   // OAuth Provider: OpenAI Codex
@@ -155,7 +161,8 @@ const PRESET_PROVIDERS: ProviderPreset[] = [
     category: "oauth",
     authType: "oauth",
     badge: "ChatGPT OAuth",
-    description: "Connect via OpenAI OAuth PKCE Flow (ChatGPT Codex CLI). Store multiple ChatGPT accounts with automatic Round-Robin request routing.",
+    description:
+      "Connect via OpenAI OAuth PKCE Flow (ChatGPT Codex CLI). Store multiple ChatGPT accounts with automatic Round-Robin request routing.",
     domainMatch: "chatgpt.com/backend-api/codex",
   },
   // API Provider Template: BandelBanget (Follow Upstream)
@@ -168,7 +175,8 @@ const PRESET_PROVIDERS: ProviderPreset[] = [
     category: "api_provider",
     authType: "api_key",
     badge: "Follow Upstream",
-    description: "Direct pass-through forwarding to BandelBanget. No local secret keys generated in Endpoint & Keys — requests forward with valid BandelBanget credentials and active models sync dynamically.",
+    description:
+      "Direct pass-through forwarding to BandelBanget. No local secret keys generated in Endpoint & Keys — requests forward with valid BandelBanget credentials and active models sync dynamically.",
   },
   // API Provider Template: BandelBanget (Input Key)
   {
@@ -180,7 +188,8 @@ const PRESET_PROVIDERS: ProviderPreset[] = [
     category: "api_provider",
     authType: "api_key",
     badge: "Input Key",
-    description: "Standard upstream provider targeting BandelBanget. Add your own personal API keys with automatic round-robin rotation, error fallback failover, and model filtering.",
+    description:
+      "Standard upstream provider targeting BandelBanget. Add your own personal API keys with automatic round-robin rotation, error fallback failover, and model filtering.",
   },
 ];
 
@@ -209,7 +218,11 @@ export const UpstreamKeysTab: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [isAccountMode, setIsAccountMode] = useState(false);
   const [checkingConnection, setCheckingConnection] = useState(false);
-  const [checkStatus, setCheckStatus] = useState<{ success: boolean; latencyMs?: number; error?: string } | null>(null);
+  const [checkStatus, setCheckStatus] = useState<{
+    success: boolean;
+    latencyMs?: number;
+    error?: string;
+  } | null>(null);
   const [modalError, setModalError] = useState("");
 
   // Models Manager Modal State
@@ -221,7 +234,8 @@ export const UpstreamKeysTab: React.FC = () => {
   const [togglingModelId, setTogglingModelId] = useState<string | null>(null);
 
   // Dedicated Connections Manager Modal State (9Router style)
-  const [activeConnectionsUpstream, setActiveConnectionsUpstream] = useState<UpstreamKeyItem | null>(null);
+  const [activeConnectionsUpstream, setActiveConnectionsUpstream] =
+    useState<UpstreamKeyItem | null>(null);
   const [connectionsList, setConnectionsList] = useState<UpstreamKeyEntryItem[]>([]);
   const [loadingConnections, setLoadingConnections] = useState(false);
   const [testingOneByOne, setTestingOneByOne] = useState(false);
@@ -266,7 +280,9 @@ export const UpstreamKeysTab: React.FC = () => {
   } | null>(null);
   const [copilotLoading, setCopilotLoading] = useState(false);
   const [copilotChecking, setCopilotChecking] = useState(false);
-  const [copilotStatus, setCopilotStatus] = useState<"idle" | "polling" | "success" | "error">("idle");
+  const [copilotStatus, setCopilotStatus] = useState<"idle" | "polling" | "success" | "error">(
+    "idle",
+  );
   const [copilotStatusText, setCopilotStatusText] = useState("");
   const [copilotError, setCopilotError] = useState("");
   const [copilotCopied, setCopilotCopied] = useState(false);
@@ -283,10 +299,13 @@ export const UpstreamKeysTab: React.FC = () => {
   const [antigravityAuthUrl, setAntigravityAuthUrl] = useState("");
   const [antigravityCode, setAntigravityCode] = useState("");
   const [antigravityLoading, setAntigravityLoading] = useState(false);
-  const [antigravityStatus, setAntigravityStatus] = useState<"idle" | "authorizing" | "exchanging" | "success" | "error">("idle");
+  const [antigravityStatus, setAntigravityStatus] = useState<
+    "idle" | "authorizing" | "exchanging" | "success" | "error"
+  >("idle");
   const [antigravityStatusText, setAntigravityStatusText] = useState("");
   const [antigravityError, setAntigravityError] = useState("");
-  const [antigravityTargetUpstream, setAntigravityTargetUpstream] = useState<UpstreamKeyItem | null>(null);
+  const [antigravityTargetUpstream, setAntigravityTargetUpstream] =
+    useState<UpstreamKeyItem | null>(null);
 
   // OpenAI Codex OAuth Flow State
   const [codexModalOpen, setCodexModalOpen] = useState(false);
@@ -294,7 +313,9 @@ export const UpstreamKeysTab: React.FC = () => {
   const [codexCodeVerifier, setCodexCodeVerifier] = useState("");
   const [codexCode, setCodexCode] = useState("");
   const [codexLoading, setCodexLoading] = useState(false);
-  const [codexStatus, setCodexStatus] = useState<"idle" | "authorizing" | "polling" | "exchanging" | "success" | "error">("idle");
+  const [codexStatus, setCodexStatus] = useState<
+    "idle" | "authorizing" | "polling" | "exchanging" | "success" | "error"
+  >("idle");
   const [codexStatusText, setCodexStatusText] = useState("");
   const [codexError, setCodexError] = useState("");
   const [codexTargetUpstream, setCodexTargetUpstream] = useState<UpstreamKeyItem | null>(null);
@@ -310,7 +331,10 @@ export const UpstreamKeysTab: React.FC = () => {
     return clientKeys.filter((ck) => {
       if (!ck.allowedProviders) return false;
       try {
-        const list = typeof ck.allowedProviders === "string" ? JSON.parse(ck.allowedProviders) : ck.allowedProviders;
+        const list =
+          typeof ck.allowedProviders === "string"
+            ? JSON.parse(ck.allowedProviders)
+            : ck.allowedProviders;
         if (Array.isArray(list)) {
           return (
             list.includes("up_bandelbanget_follow") ||
@@ -397,9 +421,10 @@ export const UpstreamKeysTab: React.FC = () => {
   const applyCopilotAccount = async (
     token: string,
     accountLabel: string,
-    target?: UpstreamKeyItem | null
+    target?: UpstreamKeyItem | null,
   ) => {
-    const effectiveTarget = target || (activeConnectionsUpstream ? activeConnectionsUpstream : null);
+    const effectiveTarget =
+      target || (activeConnectionsUpstream ? activeConnectionsUpstream : null);
 
     if (effectiveTarget) {
       const newEntry = {
@@ -426,7 +451,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
       if (activeConnectionsUpstream && activeConnectionsUpstream.id === effectiveTarget.id) {
         setActiveConnectionsUpstream((prev) =>
-          prev ? { ...prev, keyEntries: updatedEntries as any } : prev
+          prev ? { ...prev, keyEntries: updatedEntries as any } : prev,
         );
         setConnectionsList((prev) => [
           ...prev,
@@ -456,9 +481,7 @@ export const UpstreamKeysTab: React.FC = () => {
       });
     } else {
       const existing = upstreams.find(
-        (u) =>
-          u.baseUrl?.includes("githubcopilot.com") ||
-          u.name.toLowerCase().includes("copilot")
+        (u) => u.baseUrl?.includes("githubcopilot.com") || u.name.toLowerCase().includes("copilot"),
       );
       if (existing) {
         const newEntry = {
@@ -529,7 +552,11 @@ export const UpstreamKeysTab: React.FC = () => {
         const accountLabel = `@${pollRes.username || "github-user"}`;
         setCopilotStatusText(`Successfully connected as ${accountLabel}!`);
 
-        await applyCopilotAccount(pollRes.accessToken, accountLabel, copilotTargetUpstreamRef.current);
+        await applyCopilotAccount(
+          pollRes.accessToken,
+          accountLabel,
+          copilotTargetUpstreamRef.current,
+        );
 
         setTimeout(() => {
           closeCopilotModal();
@@ -538,8 +565,13 @@ export const UpstreamKeysTab: React.FC = () => {
       }
 
       if (pollRes.status === "slow_down") {
-        copilotIntervalSecRef.current = Math.max(copilotIntervalSecRef.current + 5, pollRes.interval || 10);
-        setCopilotStatusText(`Waiting for authorization on GitHub (pacing: ${copilotIntervalSecRef.current}s)...`);
+        copilotIntervalSecRef.current = Math.max(
+          copilotIntervalSecRef.current + 5,
+          pollRes.interval || 10,
+        );
+        setCopilotStatusText(
+          `Waiting for authorization on GitHub (pacing: ${copilotIntervalSecRef.current}s)...`,
+        );
       } else if (pollRes.status === "pending") {
         setCopilotStatus("polling");
         setCopilotStatusText("Waiting for authorization on GitHub...");
@@ -570,7 +602,8 @@ export const UpstreamKeysTab: React.FC = () => {
       copilotPollTimeoutRef.current = null;
     }
 
-    const effectiveTarget = targetUpstream || (activeConnectionsUpstream ? activeConnectionsUpstream : null);
+    const effectiveTarget =
+      targetUpstream || (activeConnectionsUpstream ? activeConnectionsUpstream : null);
     setCopilotTargetUpstream(effectiveTarget);
     copilotTargetUpstreamRef.current = effectiveTarget;
 
@@ -606,7 +639,7 @@ export const UpstreamKeysTab: React.FC = () => {
       try {
         await navigator.clipboard.writeText(res.user_code);
         setCopilotCopied(true);
-      } catch (e) { }
+      } catch (e) {}
 
       // Safe pacing interval (minimum 6 seconds to avoid GitHub's tight rate limiter)
       const baseInterval = Math.max(6, (res.interval || 5) + 1);
@@ -658,7 +691,9 @@ export const UpstreamKeysTab: React.FC = () => {
 
   const handleExchangeAntigravity = async () => {
     if (!antigravityCode.trim()) {
-      setAntigravityError("Please paste the authorization code, redirected callback URL, or active ya29 token");
+      setAntigravityError(
+        "Please paste the authorization code, redirected callback URL, or active ya29 token",
+      );
       return;
     }
 
@@ -686,7 +721,11 @@ export const UpstreamKeysTab: React.FC = () => {
         throw new Error(res.error || "Failed to exchange authorization code");
       }
 
-      const accountLabel = res.email ? `@${res.email}` : res.name ? `@${res.name}` : "@antigravity-account";
+      const accountLabel = res.email
+        ? `@${res.email}`
+        : res.name
+          ? `@${res.name}`
+          : "@antigravity-account";
       setAntigravityStatus("success");
       setAntigravityStatusText(`Successfully connected as ${accountLabel}!`);
 
@@ -698,7 +737,8 @@ export const UpstreamKeysTab: React.FC = () => {
         isActive: true,
       };
 
-      const effectiveTarget = antigravityTargetUpstream || (activeConnectionsUpstream ? activeConnectionsUpstream : null);
+      const effectiveTarget =
+        antigravityTargetUpstream || (activeConnectionsUpstream ? activeConnectionsUpstream : null);
       if (effectiveTarget) {
         const updatedEntries = [
           ...(effectiveTarget.keyEntries || []).map((k) => ({
@@ -720,7 +760,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
         if (activeConnectionsUpstream && activeConnectionsUpstream.id === effectiveTarget.id) {
           setActiveConnectionsUpstream((prev) =>
-            prev ? { ...prev, keyEntries: updatedEntries as any } : prev
+            prev ? { ...prev, keyEntries: updatedEntries as any } : prev,
           );
           setConnectionsList((prev) => [
             ...prev,
@@ -754,7 +794,7 @@ export const UpstreamKeysTab: React.FC = () => {
         const existing = upstreams.find(
           (u) =>
             u.baseUrl?.includes("cloudcode-pa.googleapis.com") ||
-            u.name.toLowerCase().includes("antigravity")
+            u.name.toLowerCase().includes("antigravity"),
         );
         if (existing) {
           await apiRequest(`/api/upstreams/${existing.id}`, {
@@ -803,7 +843,8 @@ export const UpstreamKeysTab: React.FC = () => {
   };
 
   const applyCodexAccount = async (newEntry: any, targetUpstream?: UpstreamKeyItem | null) => {
-    const effectiveTarget = targetUpstream || (activeConnectionsUpstream ? activeConnectionsUpstream : null);
+    const effectiveTarget =
+      targetUpstream || (activeConnectionsUpstream ? activeConnectionsUpstream : null);
     if (effectiveTarget) {
       const updatedEntries = [
         ...(effectiveTarget.keyEntries || []).map((k) => ({
@@ -825,7 +866,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
       if (activeConnectionsUpstream && activeConnectionsUpstream.id === effectiveTarget.id) {
         setActiveConnectionsUpstream((prev) =>
-          prev ? { ...prev, keyEntries: updatedEntries as any } : prev
+          prev ? { ...prev, keyEntries: updatedEntries as any } : prev,
         );
         setConnectionsList((prev) => [
           ...prev,
@@ -859,7 +900,7 @@ export const UpstreamKeysTab: React.FC = () => {
       const existing = upstreams.find(
         (u) =>
           u.baseUrl?.includes("chatgpt.com/backend-api/codex") ||
-          u.name.toLowerCase().includes("codex")
+          u.name.toLowerCase().includes("codex"),
       );
       if (existing) {
         await apiRequest(`/api/upstreams/${existing.id}`, {
@@ -947,7 +988,11 @@ export const UpstreamKeysTab: React.FC = () => {
           if (statusRes.status === "done" && statusRes.result) {
             clearInterval(pollTimer);
             const tokens = statusRes.result;
-            const accountLabel = tokens.email ? `@${tokens.email}` : tokens.name ? `@${tokens.name}` : "@openai-codex";
+            const accountLabel = tokens.email
+              ? `@${tokens.email}`
+              : tokens.name
+                ? `@${tokens.name}`
+                : "@openai-codex";
             setCodexStatus("success");
             setCodexStatusText(`Successfully connected as ${accountLabel}!`);
 
@@ -986,7 +1031,9 @@ export const UpstreamKeysTab: React.FC = () => {
 
   const handleExchangeCodex = async () => {
     if (!codexCode.trim()) {
-      setCodexError("Please paste the authorization code, redirected callback URL, or active ChatGPT token");
+      setCodexError(
+        "Please paste the authorization code, redirected callback URL, or active ChatGPT token",
+      );
       return;
     }
 
@@ -1035,7 +1082,11 @@ export const UpstreamKeysTab: React.FC = () => {
         throw new Error(res.error || "Failed to exchange or verify credentials");
       }
 
-      const accountLabel = res.email ? `@${res.email}` : res.name ? `@${res.name}` : "@openai-codex";
+      const accountLabel = res.email
+        ? `@${res.email}`
+        : res.name
+          ? `@${res.name}`
+          : "@openai-codex";
       setCodexStatus("success");
       setCodexStatusText(`Successfully connected as ${accountLabel}!`);
 
@@ -1080,8 +1131,13 @@ export const UpstreamKeysTab: React.FC = () => {
     const presetObj = typeof preset === "object" ? (preset as ProviderPreset) : null;
     setActivePreset(presetObj);
 
-    if (typeof preset === "object" && (preset.id === "bandelbanget-follow" || Boolean((preset as any).followUpstream))) {
-      const found = upstreams.find((u) => Boolean(u.followUpstream) || u.id === "up_bandelbanget_follow");
+    if (
+      typeof preset === "object" &&
+      (preset.id === "bandelbanget-follow" || Boolean((preset as any).followUpstream))
+    ) {
+      const found = upstreams.find(
+        (u) => Boolean(u.followUpstream) || u.id === "up_bandelbanget_follow",
+      );
       openPassThroughModal(found || null);
       return;
     }
@@ -1123,7 +1179,7 @@ export const UpstreamKeysTab: React.FC = () => {
         )
           .toLowerCase()
           .replace(/[^a-z0-9]/g, "")
-          .slice(0, 12)
+          .slice(0, 12),
       );
       setBaseUrl(preset.baseUrl || "");
     }
@@ -1134,7 +1190,15 @@ export const UpstreamKeysTab: React.FC = () => {
     setFormKeys([
       {
         id: `k_${Date.now()}`,
-        name: isAntigravity ? "@google-account" : isCopilot ? "@github-account" : isCodex ? "@openai-account" : isAccount ? "@account" : "Prod Key",
+        name: isAntigravity
+          ? "@google-account"
+          : isCopilot
+            ? "@github-account"
+            : isCodex
+              ? "@openai-account"
+              : isAccount
+                ? "@account"
+                : "Prod Key",
         key: "",
         isActive: true,
         showSecret: false,
@@ -1147,17 +1211,21 @@ export const UpstreamKeysTab: React.FC = () => {
     setEditingUpstream(item);
     // Only associate with presets if it's explicitly the official template provider or an OAuth provider
     let matchedPreset: ProviderPreset | null = null;
-    if (item.id === "up_bandelbanget_follow" || (Boolean(item.followUpstream) && item.name.toLowerCase() === "bandelbanget")) {
+    if (
+      item.id === "up_bandelbanget_follow" ||
+      (Boolean(item.followUpstream) && item.name.toLowerCase() === "bandelbanget")
+    ) {
       matchedPreset = PRESET_PROVIDERS.find((p) => p.id === "bandelbanget-follow") || null;
     } else if (item.id === "up_bandelbanget_input") {
       matchedPreset = PRESET_PROVIDERS.find((p) => p.id === "bandelbanget-input") || null;
     } else if (isOAuthUpstream(item)) {
-      matchedPreset = PRESET_PROVIDERS.find(
-        (p) =>
-          p.id === item.id ||
-          (p.domainMatch && item.baseUrl?.toLowerCase().includes(p.domainMatch)) ||
-          p.name.toLowerCase() === item.name.toLowerCase()
-      ) || null;
+      matchedPreset =
+        PRESET_PROVIDERS.find(
+          (p) =>
+            p.id === item.id ||
+            (p.domainMatch && item.baseUrl?.toLowerCase().includes(p.domainMatch)) ||
+            p.name.toLowerCase() === item.name.toLowerCase(),
+        ) || null;
     }
     setActivePreset(matchedPreset);
     setProvider(item.provider);
@@ -1184,7 +1252,7 @@ export const UpstreamKeysTab: React.FC = () => {
             isActive: e.isActive !== false,
             showSecret: false,
             jwtInfo: parseJwtInfo(e.key || ""),
-          }))
+          })),
         );
       } else {
         const fallback = res.upstream?.apiKey || item.apiKey || "";
@@ -1262,7 +1330,10 @@ export const UpstreamKeysTab: React.FC = () => {
     const jwt = parseJwtInfo(val);
     const prevName = target.name || "";
     let newName = prevName;
-    if (jwt?.email && (prevName.includes("Account #") || prevName.includes("user@email.com") || !prevName)) {
+    if (
+      jwt?.email &&
+      (prevName.includes("Account #") || prevName.includes("user@email.com") || !prevName)
+    ) {
       newName = jwt.email;
     }
 
@@ -1373,37 +1444,39 @@ export const UpstreamKeysTab: React.FC = () => {
       setModalError(
         isAccountMode
           ? "Please connect or provide at least one GitHub Copilot account"
-          : "Please provide at least one valid API Key"
+          : "Please provide at least one valid API Key",
       );
       return;
     }
 
     const resolvedName = isAccountMode
-      ? (alias?.trim() ||
-          (activePreset?.id === "antigravity"
-            ? "Antigravity Pool"
-            : activePreset?.id === "openai-codex"
-              ? "OpenAI Codex Pool"
-              : "GitHub Copilot Pool"))
+      ? alias?.trim() ||
+        (activePreset?.id === "antigravity"
+          ? "Antigravity Pool"
+          : activePreset?.id === "openai-codex"
+            ? "OpenAI Codex Pool"
+            : "GitHub Copilot Pool")
       : alias.trim();
 
     const resolvedPrefix = isAccountMode
-      ? (prefix?.trim() ||
-          (activePreset?.id === "antigravity"
-            ? "antigravity"
-            : activePreset?.id === "openai-codex"
-              ? "codex"
-              : "copilot"))
-      : (prefix ? prefix.trim() : null);
+      ? prefix?.trim() ||
+        (activePreset?.id === "antigravity"
+          ? "antigravity"
+          : activePreset?.id === "openai-codex"
+            ? "codex"
+            : "copilot")
+      : prefix
+        ? prefix.trim()
+        : null;
 
     const resolvedBaseUrl = isAccountMode
-      ? (baseUrl ||
-          (activePreset?.id === "antigravity"
-            ? "https://daily-cloudcode-pa.googleapis.com"
-            : activePreset?.id === "openai-codex"
-              ? "https://chatgpt.com/backend-api/codex/responses"
-              : "https://api.githubcopilot.com"))
-      : (baseUrl || undefined);
+      ? baseUrl ||
+        (activePreset?.id === "antigravity"
+          ? "https://daily-cloudcode-pa.googleapis.com"
+          : activePreset?.id === "openai-codex"
+            ? "https://chatgpt.com/backend-api/codex/responses"
+            : "https://api.githubcopilot.com")
+      : baseUrl || undefined;
 
     setSaving(true);
     try {
@@ -1457,7 +1530,12 @@ export const UpstreamKeysTab: React.FC = () => {
   };
 
   const handleDelete = async (id: string, name?: string) => {
-    if (!confirm(`Are you sure you want to completely remove the provider ${name ? `"${name}"` : ""}? All its configured keys, models, and settings will be deleted.\n\n(Tip: If you only want to delete specific keys, click the "Keys" button instead).`)) return;
+    if (
+      !confirm(
+        `Are you sure you want to completely remove the provider ${name ? `"${name}"` : ""}? All its configured keys, models, and settings will be deleted.\n\n(Tip: If you only want to delete specific keys, click the "Keys" button instead).`,
+      )
+    )
+      return;
     try {
       await apiRequest(`/api/upstreams/${id}`, { method: "DELETE" });
       await loadUpstreams();
@@ -1467,7 +1545,8 @@ export const UpstreamKeysTab: React.FC = () => {
   };
 
   const handleDeleteKeyDirect = async (upstreamId: string, keyId: string, keyName?: string) => {
-    if (!confirm(`Are you sure you want to delete ${keyName ? `"${keyName}"` : "this key"}?`)) return;
+    if (!confirm(`Are you sure you want to delete ${keyName ? `"${keyName}"` : "this key"}?`))
+      return;
     try {
       await apiRequest(`/api/upstreams/${upstreamId}/keys/${keyId}`, {
         method: "DELETE",
@@ -1512,7 +1591,9 @@ export const UpstreamKeysTab: React.FC = () => {
       });
       await loadUpstreams();
       const updated = await apiRequest<{ upstreams: UpstreamKeyItem[] }>("/api/upstreams");
-      const found = updated.upstreams.find((u) => Boolean(u.followUpstream) || u.id === "up_bandelbanget_follow");
+      const found = updated.upstreams.find(
+        (u) => Boolean(u.followUpstream) || u.id === "up_bandelbanget_follow",
+      );
       setPassThroughUpstream(found || null);
     } catch (e: any) {
       alert(e?.message || "Failed to enable Pass-Through");
@@ -1579,7 +1660,7 @@ export const UpstreamKeysTab: React.FC = () => {
     if (!activeConnectionsUpstream) return;
 
     setConnectionsList((prev) =>
-      prev.map((k) => (k.id === keyId ? { ...k, isActive: !currentActive } : k))
+      prev.map((k) => (k.id === keyId ? { ...k, isActive: !currentActive } : k)),
     );
 
     try {
@@ -1661,7 +1742,10 @@ export const UpstreamKeysTab: React.FC = () => {
         method: "POST",
       });
 
-      const nextStatus: Record<string, { testing?: boolean; success?: boolean; latencyMs?: number; error?: string }> = {};
+      const nextStatus: Record<
+        string,
+        { testing?: boolean; success?: boolean; latencyMs?: number; error?: string }
+      > = {};
       for (const r of res.results) {
         nextStatus[r.id] = {
           testing: false,
@@ -1721,7 +1805,8 @@ export const UpstreamKeysTab: React.FC = () => {
   const handleDeleteConnectionKey = async (keyId: string, name?: string) => {
     if (!activeConnectionsUpstream) return;
 
-    if (!confirm(`Are you sure you want to remove ${name ? `"${name}"` : "this connection key"}?`)) return;
+    if (!confirm(`Are you sure you want to remove ${name ? `"${name}"` : "this connection key"}?`))
+      return;
 
     try {
       const res = await apiRequest<{
@@ -1831,7 +1916,10 @@ export const UpstreamKeysTab: React.FC = () => {
       const trimmed = line.trim();
       if (!trimmed) continue;
       if (trimmed.includes(",") && !trimmed.includes(":")) {
-        const parts = trimmed.split(",").map((p) => p.trim()).filter(Boolean);
+        const parts = trimmed
+          .split(",")
+          .map((p) => p.trim())
+          .filter(Boolean);
         count += parts.length;
       } else {
         count += 1;
@@ -1892,7 +1980,10 @@ export const UpstreamKeysTab: React.FC = () => {
       const trimmed = line.trim();
       if (!trimmed) continue;
       if (trimmed.includes(",") && !trimmed.includes(":")) {
-        const parts = trimmed.split(",").map((p) => p.trim()).filter(Boolean);
+        const parts = trimmed
+          .split(",")
+          .map((p) => p.trim())
+          .filter(Boolean);
         for (const p of parts) {
           count++;
           const cleanKey = p.replace(/^["']|["']$/g, "").trim();
@@ -1984,7 +2075,7 @@ export const UpstreamKeysTab: React.FC = () => {
     setTogglingModelId(modelId);
 
     const updated = modelsList.map((m) =>
-      m.id === modelId ? { ...m, enabled: !currentEnabled } : m
+      m.id === modelId ? { ...m, enabled: !currentEnabled } : m,
     );
     setModelsList(updated);
 
@@ -2020,7 +2111,7 @@ export const UpstreamKeysTab: React.FC = () => {
   };
 
   const filteredModels = modelsList.filter((m) =>
-    m.id.toLowerCase().includes(modelsSearch.toLowerCase().trim())
+    m.id.toLowerCase().includes(modelsSearch.toLowerCase().trim()),
   );
 
   const totalEnabledInModal = modelsList.filter((m) => m.enabled).length;
@@ -2088,10 +2179,11 @@ export const UpstreamKeysTab: React.FC = () => {
   // Filtered Upstreams for Table View based on Search Query
   const filteredTableUpstreams = useMemo(() => {
     if (!query) return upstreams;
-    return upstreams.filter((u) =>
-      u.name.toLowerCase().includes(query) ||
-      u.provider.toLowerCase().includes(query) ||
-      (u.baseUrl && u.baseUrl.toLowerCase().includes(query))
+    return upstreams.filter(
+      (u) =>
+        u.name.toLowerCase().includes(query) ||
+        u.provider.toLowerCase().includes(query) ||
+        (u.baseUrl && u.baseUrl.toLowerCase().includes(query)),
     );
   }, [upstreams, query]);
 
@@ -2131,12 +2223,11 @@ export const UpstreamKeysTab: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2">
             <Layers className="w-5 h-5 text-brand-400" />
-            <h2 className="text-xl font-bold tracking-tight text-fg">
-              Providers
-            </h2>
+            <h2 className="text-xl font-bold tracking-tight text-fg">Providers</h2>
           </div>
           <p className="text-xs text-fg-subtle mt-0.5">
-            Manage your AI provider connections, multi-key pools, custom OpenAI/Anthropic proxies, and round-robin routing.
+            Manage your AI provider connections, multi-key pools, custom OpenAI/Anthropic proxies,
+            and round-robin routing.
           </p>
         </div>
 
@@ -2158,14 +2249,14 @@ export const UpstreamKeysTab: React.FC = () => {
           <div className="flex items-center rounded-md border border-line p-0.5 bg-surface-2">
             <button
               onClick={() => setViewMode("grid")}
-              className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "grid" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg" }`}
+              className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "grid" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
               title="Card Grid View (9Router style)"
             >
               <LayoutGrid className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => setViewMode("table")}
-              className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "table" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg" }`}
+              className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "table" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
               title="Table View"
             >
               <Table className="w-3.5 h-3.5" />
@@ -2212,14 +2303,24 @@ export const UpstreamKeysTab: React.FC = () => {
                   No custom providers configured
                 </p>
                 <p className="text-[11px] text-fg-subtle mt-1 max-w-md mx-auto">
-                  Click <strong>"+ Add OpenAI Compatible"</strong> or <strong>"+ Add Anthropic Compatible"</strong> to connect your custom proxy, Ryzumi AI, BandelBanget, or local endpoints.
+                  Click <strong>"+ Add OpenAI Compatible"</strong> or{" "}
+                  <strong>"+ Add Anthropic Compatible"</strong> to connect your custom proxy, Ryzumi
+                  AI, BandelBanget, or local endpoints.
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {filteredCustomUpstreams.map((item) => {
-                  const totalKeys = item.totalKeysCount || item.keyEntries?.length || (item.apiKeys?.length || (item.apiKey ? 1 : 0));
-                  const activeKeys = item.activeKeysCount ?? (item.keyEntries ? item.keyEntries.filter((k) => k.isActive).length : totalKeys);
+                  const totalKeys =
+                    item.totalKeysCount ||
+                    item.keyEntries?.length ||
+                    item.apiKeys?.length ||
+                    (item.apiKey ? 1 : 0);
+                  const activeKeys =
+                    item.activeKeysCount ??
+                    (item.keyEntries
+                      ? item.keyEntries.filter((k) => k.isActive).length
+                      : totalKeys);
                   const isRoundRobin = item.roundRobin !== false;
                   const modelsCount = item.totalModelsCount || 0;
                   const enabledCount = item.enabledModelsCount || 0;
@@ -2254,7 +2355,9 @@ export const UpstreamKeysTab: React.FC = () => {
                                   title="Manage or delete individual keys in pool"
                                 >
                                   <span className="w-1.5 h-1.5 rounded-full bg-success-solid animate-pulse" />
-                                  <span>{activeKeys}/{totalKeys} Keys</span>
+                                  <span>
+                                    {activeKeys}/{totalKeys} Keys
+                                  </span>
                                 </button>
                                 <span className="text-fg">·</span>
                                 <span className="text-[10px] uppercase font-bold text-fg-subtle">
@@ -2292,7 +2395,10 @@ export const UpstreamKeysTab: React.FC = () => {
 
                         {/* Base URL Subtitle */}
                         <div className="mt-2.5 text-[11px] font-mono text-fg-subtle truncate bg-surface-2 px-2 py-1 rounded">
-                          {item.baseUrl || (item.provider === "openai" ? "https://api.openai.com/v1" : "https://api.anthropic.com")}
+                          {item.baseUrl ||
+                            (item.provider === "openai"
+                              ? "https://api.openai.com/v1"
+                              : "https://api.anthropic.com")}
                         </div>
 
                         {/* Quick Keys Preview & Per-Key Delete */}
@@ -2309,7 +2415,11 @@ export const UpstreamKeysTab: React.FC = () => {
                                 }
                                 className="text-brand-300 hover:underline cursor-pointer font-medium flex items-center space-x-1"
                               >
-                                <span>{expandedCardKeyIds[item.id] ? "▾ Hide Key List" : `▸ Quick Keys (${item.keyEntries.length})`}</span>
+                                <span>
+                                  {expandedCardKeyIds[item.id]
+                                    ? "▾ Hide Key List"
+                                    : `▸ Quick Keys (${item.keyEntries.length})`}
+                                </span>
                               </button>
                               <button
                                 type="button"
@@ -2328,12 +2438,17 @@ export const UpstreamKeysTab: React.FC = () => {
                                     className="flex items-center justify-between px-1.5 py-1 rounded bg-surface-3 border border-line text-[11px]"
                                   >
                                     <div className="min-w-0 flex-1 flex items-center space-x-1.5 mr-2">
-                                      <span className={`w-1.5 h-1.5 rounded-full ${ke.isActive ? "bg-success-solid" : "bg-surface-4"}`} />
+                                      <span
+                                        className={`w-1.5 h-1.5 rounded-full ${ke.isActive ? "bg-success-solid" : "bg-surface-4"}`}
+                                      />
                                       <span className="font-semibold text-fg truncate">
                                         {ke.name || `Key #${idx + 1}`}
                                       </span>
                                       <span className="font-mono text-[10px] text-fg-subtle truncate">
-                                        {ke.maskedKey || (ke.key ? `${ke.key.slice(0, 6)}...${ke.key.slice(-4)}` : "")}
+                                        {ke.maskedKey ||
+                                          (ke.key
+                                            ? `${ke.key.slice(0, 6)}...${ke.key.slice(-4)}`
+                                            : "")}
                                       </span>
                                     </div>
                                     <button
@@ -2395,7 +2510,9 @@ export const UpstreamKeysTab: React.FC = () => {
                             disabled={testingId === item.id}
                             className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer"
                           >
-                            <Wifi className={`w-3 h-3 ${testingId === item.id ? "animate-pulse text-success-fg" : ""}`} />
+                            <Wifi
+                              className={`w-3 h-3 ${testingId === item.id ? "animate-pulse text-success-fg" : ""}`}
+                            />
                             <span>{testingId === item.id ? "..." : "Test"}</span>
                           </button>
                         </div>
@@ -2419,19 +2536,26 @@ export const UpstreamKeysTab: React.FC = () => {
                   </span>
                 </h3>
                 <p className="text-[11px] text-fg-subtle mt-0.5">
-                  Connect accounts via official OAuth. Store multiple accounts with automatic round-robin request routing between active accounts.
+                  Connect accounts via official OAuth. Store multiple accounts with automatic
+                  round-robin request routing between active accounts.
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-3.5">
               {PRESET_PROVIDERS.filter((p) => p.category === "oauth")
-                .filter((p) => !query || p.name.toLowerCase().includes(query) || p.id.includes(query))
+                .filter(
+                  (p) => !query || p.name.toLowerCase().includes(query) || p.id.includes(query),
+                )
                 .map((preset) => {
                   const connected = findUpstreamForPreset(preset);
                   const isConnected = Boolean(connected);
-                  const activeKeysCount = connected?.activeKeysCount ?? (connected?.keyEntries?.filter((k) => k.isActive).length ?? 0);
-                  const totalKeysCount = connected?.totalKeysCount ?? (connected?.keyEntries?.length ?? 0);
+                  const activeKeysCount =
+                    connected?.activeKeysCount ??
+                    connected?.keyEntries?.filter((k) => k.isActive).length ??
+                    0;
+                  const totalKeysCount =
+                    connected?.totalKeysCount ?? connected?.keyEntries?.length ?? 0;
 
                   return (
                     <div
@@ -2459,8 +2583,12 @@ export const UpstreamKeysTab: React.FC = () => {
                                     className="w-6 h-6 rounded object-contain"
                                     onError={(e) => {
                                       e.currentTarget.style.display = "none";
-                                      const fallback = e.currentTarget.parentElement?.querySelector(".antigravity-fallback");
-                                      if (fallback) (fallback as HTMLElement).style.display = "block";
+                                      const fallback =
+                                        e.currentTarget.parentElement?.querySelector(
+                                          ".antigravity-fallback",
+                                        );
+                                      if (fallback)
+                                        (fallback as HTMLElement).style.display = "block";
                                     }}
                                   />
                                   <Rocket className="antigravity-fallback hidden w-5 h-5 text-fg" />
@@ -2484,7 +2612,9 @@ export const UpstreamKeysTab: React.FC = () => {
                                 {isConnected ? (
                                   <span className="inline-flex items-center text-success-fg font-semibold">
                                     <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1 animate-pulse" />
-                                    <span>{activeKeysCount} of {totalKeysCount} Active Accounts</span>
+                                    <span>
+                                      {activeKeysCount} of {totalKeysCount} Active Accounts
+                                    </span>
                                   </span>
                                 ) : (
                                   <span className="text-fg-subtle">No accounts saved yet</span>
@@ -2558,20 +2688,29 @@ export const UpstreamKeysTab: React.FC = () => {
                   </span>
                 </h3>
                 <p className="text-[11px] text-fg-subtle mt-0.5">
-                  Pre-configured AI API providers. Choose between zero-key pass-through or custom key pool rotation.
+                  Pre-configured AI API providers. Choose between zero-key pass-through or custom
+                  key pool rotation.
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-3.5">
               {PRESET_PROVIDERS.filter((p) => p.category === "api_provider")
-                .filter((p) => !query || p.name.toLowerCase().includes(query) || p.id.includes(query))
+                .filter(
+                  (p) => !query || p.name.toLowerCase().includes(query) || p.id.includes(query),
+                )
                 .map((preset) => {
                   const connected = findUpstreamForPreset(preset);
                   const isConnected = Boolean(connected);
                   const isFollow = preset.id === "bandelbanget-follow";
-                  const totalKeysCount = isFollow ? 0 : (connected?.totalKeysCount ?? (connected?.keyEntries?.length ?? 0));
-                  const activeKeysCount = isFollow ? 0 : (connected?.activeKeysCount ?? (connected?.keyEntries?.filter((k) => k.isActive).length ?? 0));
+                  const totalKeysCount = isFollow
+                    ? 0
+                    : (connected?.totalKeysCount ?? connected?.keyEntries?.length ?? 0);
+                  const activeKeysCount = isFollow
+                    ? 0
+                    : (connected?.activeKeysCount ??
+                      connected?.keyEntries?.filter((k) => k.isActive).length ??
+                      0);
 
                   return (
                     <div
@@ -2601,7 +2740,8 @@ export const UpstreamKeysTab: React.FC = () => {
                                 className="w-6 h-6 rounded object-contain"
                                 onError={(e) => {
                                   e.currentTarget.style.display = "none";
-                                  const fallback = e.currentTarget.parentElement?.querySelector(".bb-fallback");
+                                  const fallback =
+                                    e.currentTarget.parentElement?.querySelector(".bb-fallback");
                                   if (fallback) (fallback as HTMLElement).style.display = "block";
                                 }}
                               />
@@ -2628,7 +2768,10 @@ export const UpstreamKeysTab: React.FC = () => {
                                     return isActive ? (
                                       <span className="inline-flex items-center text-success-fg font-semibold">
                                         <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1 animate-pulse" />
-                                        <span>Pass-Through Active ({linkedKeys.length} Secret Key{linkedKeys.length > 1 ? "s" : ""})</span>
+                                        <span>
+                                          Pass-Through Active ({linkedKeys.length} Secret Key
+                                          {linkedKeys.length > 1 ? "s" : ""})
+                                        </span>
                                       </span>
                                     ) : (
                                       <span className="inline-flex items-center text-fg-subtle font-medium">
@@ -2640,7 +2783,9 @@ export const UpstreamKeysTab: React.FC = () => {
                                 ) : isConnected && activeKeysCount > 0 ? (
                                   <span className="inline-flex items-center text-success-fg font-semibold">
                                     <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1 animate-pulse" />
-                                    <span>{activeKeysCount} of {totalKeysCount} Active Keys</span>
+                                    <span>
+                                      {activeKeysCount} of {totalKeysCount} Active Keys
+                                    </span>
                                   </span>
                                 ) : (
                                   <span className="text-fg-subtle">No API keys added yet</span>
@@ -2658,7 +2803,11 @@ export const UpstreamKeysTab: React.FC = () => {
                       <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
                         <div className="flex items-center space-x-2">
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-4 text-fg-subtle font-mono flex items-center space-x-1">
-                            {isFollow ? <Radio className="w-2.5 h-2.5 text-brand-300" /> : <RotateCw className="w-2.5 h-2.5" />}
+                            {isFollow ? (
+                              <Radio className="w-2.5 h-2.5 text-brand-300" />
+                            ) : (
+                              <RotateCw className="w-2.5 h-2.5" />
+                            )}
                             <span>{isFollow ? "Pass-Through Mode" : "Round-Robin"}</span>
                           </span>
                           {isConnected && connected && !isFollow && (
@@ -2726,14 +2875,23 @@ export const UpstreamKeysTab: React.FC = () => {
                       <Layers className="w-8 h-8 mx-auto mb-2 opacity-40" />
                       <p className="font-medium">No upstream providers configured</p>
                       <p className="text-[11px] mt-1">
-                        Add at least one OpenAI or Anthropic API key pool to allow Neko-Router to serve proxy requests.
+                        Add at least one OpenAI or Anthropic API key pool to allow Neko-Router to
+                        serve proxy requests.
                       </p>
                     </td>
                   </tr>
                 ) : (
                   filteredTableUpstreams.map((item) => {
-                    const totalKeys = item.totalKeysCount || item.keyEntries?.length || (item.apiKeys?.length || (item.apiKey ? 1 : 0));
-                    const activeKeys = item.activeKeysCount ?? (item.keyEntries ? item.keyEntries.filter((k) => k.isActive).length : totalKeys);
+                    const totalKeys =
+                      item.totalKeysCount ||
+                      item.keyEntries?.length ||
+                      item.apiKeys?.length ||
+                      (item.apiKey ? 1 : 0);
+                    const activeKeys =
+                      item.activeKeysCount ??
+                      (item.keyEntries
+                        ? item.keyEntries.filter((k) => k.isActive).length
+                        : totalKeys);
                     const isRoundRobin = item.roundRobin !== false;
                     const modelsCount = item.totalModelsCount || 0;
                     const enabledCount = item.enabledModelsCount || 0;
@@ -2743,14 +2901,12 @@ export const UpstreamKeysTab: React.FC = () => {
                       <tr key={item.id} className="hover:bg-surface-3 transition-colors">
                         <td className="px-5 py-3.5">
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${item.provider === "openai" ? "bg-success-bg text-success-fg border border-success-border" : "bg-warning-bg text-warning-fg border border-warning-border" }`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${item.provider === "openai" ? "bg-success-bg text-success-fg border border-success-border" : "bg-warning-bg text-warning-fg border border-warning-border"}`}
                           >
                             {item.provider}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 font-medium text-fg">
-                          {item.name}
-                        </td>
+                        <td className="px-5 py-3.5 font-medium text-fg">{item.name}</td>
                         <td className="px-5 py-3.5">
                           {item.followUpstream ? (
                             <button
@@ -2794,16 +2950,17 @@ export const UpstreamKeysTab: React.FC = () => {
                               Managed OAuth
                             </span>
                           ) : item.baseUrl ? (
-                            <span className="font-mono text-[11px] truncate max-w-[150px] inline-block" title={item.baseUrl}>
+                            <span
+                              className="font-mono text-[11px] truncate max-w-[150px] inline-block"
+                              title={item.baseUrl}
+                            >
                               {item.baseUrl}
                             </span>
                           ) : (
                             <span className="text-[11px] text-fg-subtle italic">Default</span>
                           )}
                         </td>
-                        <td className="px-5 py-3.5 font-semibold text-fg">
-                          {item.weight}x
-                        </td>
+                        <td className="px-5 py-3.5 font-semibold text-fg">{item.weight}x</td>
                         <td className="px-5 py-3.5">
                           {item.followUpstream ? (
                             <div className="flex items-center space-x-1.5">
@@ -2874,15 +3031,29 @@ export const UpstreamKeysTab: React.FC = () => {
                               disabled={testingId === item.id}
                               className="skeuo-btn px-2.5 py-1 rounded-md text-fg-muted flex items-center space-x-1 text-[11px] cursor-pointer"
                             >
-                              <Wifi className={`w-3 h-3 ${testingId === item.id ? "animate-pulse text-success-fg" : ""}`} />
+                              <Wifi
+                                className={`w-3 h-3 ${testingId === item.id ? "animate-pulse text-success-fg" : ""}`}
+                              />
                               <span>{testingId === item.id ? "Testing..." : "Test"}</span>
                             </button>
                             <button
-                              onClick={() => item.followUpstream ? openPassThroughModal(item) : openConnectionsModal(item)}
+                              onClick={() =>
+                                item.followUpstream
+                                  ? openPassThroughModal(item)
+                                  : openConnectionsModal(item)
+                              }
                               className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-success-fg cursor-pointer"
-                              title={item.followUpstream ? "Pass-Through Settings" : "Manage & Delete Keys"}
+                              title={
+                                item.followUpstream
+                                  ? "Pass-Through Settings"
+                                  : "Manage & Delete Keys"
+                              }
                             >
-                              {item.followUpstream ? <Radio className="w-3.5 h-3.5 text-brand-300" /> : <KeyRound className="w-3.5 h-3.5" />}
+                              {item.followUpstream ? (
+                                <Radio className="w-3.5 h-3.5 text-brand-300" />
+                              ) : (
+                                <KeyRound className="w-3.5 h-3.5" />
+                              )}
                             </button>
                             <button
                               onClick={() => openEditModal(item)}
@@ -2938,22 +3109,22 @@ export const UpstreamKeysTab: React.FC = () => {
                     ? `Edit ${activePreset.name}`
                     : `Setup ${activePreset.name}`
                   : isAccountMode
-                  ? isCurrentAntigravityPreset
-                    ? editingUpstream
-                      ? "Edit Antigravity"
-                      : "Setup Antigravity"
-                    : isCurrentCodexPreset
+                    ? isCurrentAntigravityPreset
                       ? editingUpstream
-                        ? "Edit OpenAI Codex"
-                        : "Setup OpenAI Codex"
-                      : isCurrentCopilotPreset
+                        ? "Edit Antigravity"
+                        : "Setup Antigravity"
+                      : isCurrentCodexPreset
                         ? editingUpstream
-                          ? "Edit GitHub Copilot"
-                          : "Setup GitHub Copilot"
-                        : "Setup OAuth Provider"
-                  : editingUpstream
-                    ? `Edit ${editingUpstream.name || (provider === "openai" ? "OpenAI" : "Anthropic") + " Compatible"}`
-                    : `Add ${provider === "openai" ? "OpenAI" : "Anthropic"} Compatible`}
+                          ? "Edit OpenAI Codex"
+                          : "Setup OpenAI Codex"
+                        : isCurrentCopilotPreset
+                          ? editingUpstream
+                            ? "Edit GitHub Copilot"
+                            : "Setup GitHub Copilot"
+                          : "Setup OAuth Provider"
+                    : editingUpstream
+                      ? `Edit ${editingUpstream.name || (provider === "openai" ? "OpenAI" : "Anthropic") + " Compatible"}`
+                      : `Add ${provider === "openai" ? "OpenAI" : "Anthropic"} Compatible`}
               </h3>
             </div>
 
@@ -2977,13 +3148,24 @@ export const UpstreamKeysTab: React.FC = () => {
                       </button>
                     </div>
                     <p className="text-[11px] text-fg-subtle leading-relaxed">
-                      Connect your Google accounts via Cloud Code OAuth. Store multiple accounts below and Neko-Router will automatically rotate requests using Round-Robin across active accounts.
+                      Connect your Google accounts via Cloud Code OAuth. Store multiple accounts
+                      below and Neko-Router will automatically rotate requests using Round-Robin
+                      across active accounts.
                     </p>
                     <div className="text-[10px] text-fg-subtle bg-canvas p-2.5 rounded-md border border-line space-y-1">
                       <div className="font-medium text-fg-muted">How to Connect:</div>
-                      <div>1. Click <strong>+ Login via Google</strong> above to open the official Google OAuth consent screen.</div>
-                      <div>2. After approval, copy and paste the redirected callback URL or authorization code into the prompt.</div>
-                      <div>3. You can also manually paste existing active Google access tokens (<code>ya29...</code>) below.</div>
+                      <div>
+                        1. Click <strong>+ Login via Google</strong> above to open the official
+                        Google OAuth consent screen.
+                      </div>
+                      <div>
+                        2. After approval, copy and paste the redirected callback URL or
+                        authorization code into the prompt.
+                      </div>
+                      <div>
+                        3. You can also manually paste existing active Google access tokens (
+                        <code>ya29...</code>) below.
+                      </div>
                     </div>
                   </>
                 ) : isCurrentCodexPreset ? (
@@ -3003,13 +3185,24 @@ export const UpstreamKeysTab: React.FC = () => {
                       </button>
                     </div>
                     <p className="text-[11px] text-fg-subtle leading-relaxed">
-                      Connect your OpenAI accounts via Codex CLI OAuth. Store multiple ChatGPT accounts below and Neko-Router will automatically rotate requests using Round-Robin across active accounts.
+                      Connect your OpenAI accounts via Codex CLI OAuth. Store multiple ChatGPT
+                      accounts below and Neko-Router will automatically rotate requests using
+                      Round-Robin across active accounts.
                     </p>
                     <div className="text-[10px] text-fg-subtle bg-canvas p-2.5 rounded-md border border-line space-y-1">
                       <div className="font-medium text-fg-muted">How to Connect:</div>
-                      <div>1. Click <strong>+ Login via OpenAI</strong> above to open the official OpenAI OAuth login screen.</div>
-                      <div>2. Sign in and approve authorization. The local callback on port 1455 will automatically catch and link the account.</div>
-                      <div>3. You can also manually paste existing ChatGPT access tokens (<code>eyJ...</code>) or the callback URL into the prompt below.</div>
+                      <div>
+                        1. Click <strong>+ Login via OpenAI</strong> above to open the official
+                        OpenAI OAuth login screen.
+                      </div>
+                      <div>
+                        2. Sign in and approve authorization. The local callback on port 1455 will
+                        automatically catch and link the account.
+                      </div>
+                      <div>
+                        3. You can also manually paste existing ChatGPT access tokens (
+                        <code>eyJ...</code>) or the callback URL into the prompt below.
+                      </div>
                     </div>
                   </>
                 ) : isCurrentCopilotPreset ? (
@@ -3029,13 +3222,32 @@ export const UpstreamKeysTab: React.FC = () => {
                       </button>
                     </div>
                     <p className="text-[11px] text-fg-subtle leading-relaxed">
-                      Connect your GitHub account via Device Code OAuth. Store multiple GitHub Copilot accounts below and Neko-Router will automatically rotate requests using Round-Robin across active accounts.
+                      Connect your GitHub account via Device Code OAuth. Store multiple GitHub
+                      Copilot accounts below and Neko-Router will automatically rotate requests
+                      using Round-Robin across active accounts.
                     </p>
                     <div className="text-[10px] text-fg-subtle bg-canvas p-2.5 rounded-md border border-line space-y-1">
                       <div className="font-medium text-fg-muted">How to Connect:</div>
-                      <div>1. Click <strong>+ Login via GitHub (Device Flow)</strong> above to obtain a verification code.</div>
-                      <div>2. Enter the code at <a href="https://github.com/login/device" target="_blank" rel="noreferrer" className="underline text-brand-300 font-medium">github.com/login/device</a> and approve authorization.</div>
-                      <div>3. The account will automatically be added to the list below. You can also manually paste existing <code>ghu_...</code> tokens.</div>
+                      <div>
+                        1. Click <strong>+ Login via GitHub (Device Flow)</strong> above to obtain a
+                        verification code.
+                      </div>
+                      <div>
+                        2. Enter the code at{" "}
+                        <a
+                          href="https://github.com/login/device"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline text-brand-300 font-medium"
+                        >
+                          github.com/login/device
+                        </a>{" "}
+                        and approve authorization.
+                      </div>
+                      <div>
+                        3. The account will automatically be added to the list below. You can also
+                        manually paste existing <code>ghu_...</code> tokens.
+                      </div>
                     </div>
                   </>
                 ) : null}
@@ -3052,12 +3264,16 @@ export const UpstreamKeysTab: React.FC = () => {
               {activePreset && !isAccountMode ? (
                 <div className="p-3.5 rounded-xl bg-surface-2 border border-line flex items-center justify-between text-xs">
                   <div className="flex items-center space-x-3">
-                    <div className={`w-9 h-9 rounded-lg ${activePreset.iconBg} flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden shadow-xs`}>
+                    <div
+                      className={`w-9 h-9 rounded-lg ${activePreset.iconBg} flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden shadow-xs`}
+                    >
                       <img
                         src="https://bandelbanget.xyz/favicon.ico"
                         alt={activePreset.name}
                         className="w-5 h-5 rounded object-contain"
-                        onError={(e) => { e.currentTarget.style.display = "none"; }}
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
                       />
                     </div>
                     <div>
@@ -3067,9 +3283,7 @@ export const UpstreamKeysTab: React.FC = () => {
                           {activePreset.badge || "Template Provider"}
                         </span>
                       </div>
-                      <div className="font-mono text-[11px] text-fg-subtle mt-0.5">
-                        {baseUrl}
-                      </div>
+                      <div className="font-mono text-[11px] text-fg-subtle mt-0.5">{baseUrl}</div>
                     </div>
                   </div>
                   <span className="text-[10px] text-success-fg font-semibold px-2 py-0.5 rounded bg-success-bg border border-success-border">
@@ -3080,18 +3294,14 @@ export const UpstreamKeysTab: React.FC = () => {
                 <>
                   {/* Name */}
                   <div>
-                    <label className="block font-medium text-fg-muted mb-1">
-                      Name *
-                    </label>
+                    <label className="block font-medium text-fg-muted mb-1">Name *</label>
                     <input
                       type="text"
                       required
                       value={alias}
                       onChange={(e) => setAlias(e.target.value)}
                       placeholder={
-                        provider === "openai"
-                          ? "OpenAI Compatible (Prod)"
-                          : "Anthropic Compatible"
+                        provider === "openai" ? "OpenAI Compatible (Prod)" : "Anthropic Compatible"
                       }
                       className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
                     />
@@ -3119,9 +3329,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
                   {/* API Type */}
                   <div>
-                    <label className="block font-medium text-fg-muted mb-1">
-                      API Type
-                    </label>
+                    <label className="block font-medium text-fg-muted mb-1">API Type</label>
                     <select
                       value={apiType}
                       onChange={(e) => setApiType(e.target.value)}
@@ -3135,15 +3343,17 @@ export const UpstreamKeysTab: React.FC = () => {
 
                   {/* Base URL */}
                   <div>
-                    <label className="block font-medium text-fg-muted mb-1">
-                      Base URL *
-                    </label>
+                    <label className="block font-medium text-fg-muted mb-1">Base URL *</label>
                     <input
                       type="url"
                       required
                       value={baseUrl}
                       onChange={(e) => setBaseUrl(e.target.value)}
-                      placeholder={provider === "openai" ? "https://api.openai.com/v1" : "https://api.anthropic.com"}
+                      placeholder={
+                        provider === "openai"
+                          ? "https://api.openai.com/v1"
+                          : "https://api.anthropic.com"
+                      }
                       className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring"
                     />
                     <p className="mt-1 text-[10px] text-fg-subtle">
@@ -3188,9 +3398,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
                   {/* Round Robin toggle */}
                   <div className="flex items-center space-x-1.5">
-                    <span className="text-[11px] font-medium text-fg-subtle">
-                      Round Robin
-                    </span>
+                    <span className="text-[11px] font-medium text-fg-subtle">Round Robin</span>
                     <button
                       type="button"
                       onClick={() => setRoundRobin(!roundRobin)}
@@ -3210,7 +3418,7 @@ export const UpstreamKeysTab: React.FC = () => {
                   {formKeys.map((k, idx) => (
                     <div
                       key={k.id}
-                      className={`p-2.5 rounded-lg border transition-all ${k.isActive ? "skeuo-card-subtle border-line" : "bg-surface-2 border-dashed border-line opacity-60" }`}
+                      className={`p-2.5 rounded-lg border transition-all ${k.isActive ? "skeuo-card-subtle border-line" : "bg-surface-2 border-dashed border-line opacity-60"}`}
                     >
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         <input
@@ -3292,7 +3500,11 @@ export const UpstreamKeysTab: React.FC = () => {
                           onClick={() => handleToggleShowSecret(idx)}
                           className="absolute right-2 top-1.5 text-fg-subtle hover:text-fg-muted cursor-pointer"
                         >
-                          {k.showSecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          {k.showSecret ? (
+                            <EyeOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
                         </button>
                       </div>
                     </div>
@@ -3301,8 +3513,8 @@ export const UpstreamKeysTab: React.FC = () => {
 
                 <div className="flex items-center justify-between mt-2 flex-wrap gap-2">
                   <div className="flex items-center space-x-3">
-                    {isAccountMode && (
-                      isCurrentAntigravityPreset ? (
+                    {isAccountMode &&
+                      (isCurrentAntigravityPreset ? (
                         <button
                           type="button"
                           onClick={() => startAntigravityOAuth()}
@@ -3329,8 +3541,7 @@ export const UpstreamKeysTab: React.FC = () => {
                           <GithubIcon className="w-3 h-3" />
                           <span>+ Login via GitHub</span>
                         </button>
-                      ) : null
-                    )}
+                      ) : null)}
                     <button
                       type="button"
                       onClick={handleAddKey}
@@ -3345,7 +3556,9 @@ export const UpstreamKeysTab: React.FC = () => {
                       className="inline-flex items-center space-x-1 text-[11px] font-medium text-fg-subtle hover:underline cursor-pointer"
                     >
                       <UploadCloud className="w-3 h-3" />
-                      <span>{isAccountMode ? "Bulk Paste Multiple Accounts" : "Bulk Paste Keys"}</span>
+                      <span>
+                        {isAccountMode ? "Bulk Paste Multiple Accounts" : "Bulk Paste Keys"}
+                      </span>
                     </button>
                   </div>
                   <span className="text-[10px] text-fg-subtle italic">
@@ -3364,7 +3577,9 @@ export const UpstreamKeysTab: React.FC = () => {
                     <div className="flex items-center justify-between text-xs font-semibold text-fg">
                       <span className="flex items-center space-x-1">
                         <UploadCloud className="w-3.5 h-3.5 text-fg-muted" />
-                        <span>{isAccountMode ? "Bulk Paste Multiple Accounts" : "Paste Multiple Keys"}</span>
+                        <span>
+                          {isAccountMode ? "Bulk Paste Multiple Accounts" : "Paste Multiple Keys"}
+                        </span>
                       </span>
                       <button
                         type="button"
@@ -3420,7 +3635,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
                 {checkStatus && (
                   <div
-                    className={`mt-2 p-2 rounded-md text-xs flex items-center space-x-2 ${checkStatus.success ? "bg-success-bg text-success-fg border border-success-border" : "bg-danger-bg text-danger-fg border border-danger-border" }`}
+                    className={`mt-2 p-2 rounded-md text-xs flex items-center space-x-2 ${checkStatus.success ? "bg-success-bg text-success-fg border border-success-border" : "bg-danger-bg text-danger-fg border border-danger-border"}`}
                   >
                     {checkStatus.success ? (
                       <CheckCircle2 className="w-4 h-4 shrink-0 text-success-fg" />
@@ -3468,11 +3683,7 @@ export const UpstreamKeysTab: React.FC = () => {
                     disabled={saving}
                     className="skeuo-btn-primary px-5 py-2 rounded-md text-xs font-semibold cursor-pointer"
                   >
-                    {saving
-                      ? "Saving..."
-                      : editingUpstream
-                        ? "Save Changes"
-                        : "Create"}
+                    {saving ? "Saving..." : editingUpstream ? "Save Changes" : "Create"}
                   </button>
                 </div>
               </div>
@@ -3494,17 +3705,27 @@ export const UpstreamKeysTab: React.FC = () => {
             {(() => {
               const isCopilotProvider =
                 activeConnectionsUpstream.name.toLowerCase().includes("copilot") ||
-                Boolean(activeConnectionsUpstream.baseUrl && activeConnectionsUpstream.baseUrl.includes("githubcopilot.com"));
+                Boolean(
+                  activeConnectionsUpstream.baseUrl &&
+                    activeConnectionsUpstream.baseUrl.includes("githubcopilot.com"),
+                );
 
               const isAntigravityProvider =
                 activeConnectionsUpstream.name.toLowerCase().includes("antigravity") ||
-                Boolean(activeConnectionsUpstream.baseUrl && activeConnectionsUpstream.baseUrl.includes("cloudcode-pa.googleapis.com"));
+                Boolean(
+                  activeConnectionsUpstream.baseUrl &&
+                    activeConnectionsUpstream.baseUrl.includes("cloudcode-pa.googleapis.com"),
+                );
 
               const isCodexProvider =
                 activeConnectionsUpstream.name.toLowerCase().includes("codex") ||
-                Boolean(activeConnectionsUpstream.baseUrl && activeConnectionsUpstream.baseUrl.includes("chatgpt.com/backend-api/codex"));
+                Boolean(
+                  activeConnectionsUpstream.baseUrl &&
+                    activeConnectionsUpstream.baseUrl.includes("chatgpt.com/backend-api/codex"),
+                );
 
-              const isAccountProvider = isCopilotProvider || isAntigravityProvider || isCodexProvider;
+              const isAccountProvider =
+                isCopilotProvider || isAntigravityProvider || isCodexProvider;
 
               return (
                 <>
@@ -3512,7 +3733,7 @@ export const UpstreamKeysTab: React.FC = () => {
                   <div className="flex items-start justify-between pb-3.5 border-b border-line">
                     <div className="flex items-center space-x-3 min-w-0">
                       <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border shadow-xs ${ isCopilotProvider ? "bg-surface-2 border-line text-fg" : isAntigravityProvider ? "bg-brand-subtle border-brand-500 text-fg" : isCodexProvider ? "bg-success-solid border-success-border text-fg-inverse" : "bg-surface-3 border-line text-fg" }`}
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border shadow-xs ${isCopilotProvider ? "bg-surface-2 border-line text-fg" : isAntigravityProvider ? "bg-brand-subtle border-brand-500 text-fg" : isCodexProvider ? "bg-success-solid border-success-border text-fg-inverse" : "bg-surface-3 border-line text-fg"}`}
                       >
                         {isCopilotProvider ? (
                           <GithubIcon className="w-5 h-5 text-fg" />
@@ -3531,21 +3752,21 @@ export const UpstreamKeysTab: React.FC = () => {
                             {isCopilotProvider
                               ? "GitHub Copilot Accounts"
                               : isAntigravityProvider
-                              ? "Antigravity Google Accounts"
-                              : isCodexProvider
-                              ? "OpenAI Codex Accounts"
-                              : `${activeConnectionsUpstream.name} Keys`}
+                                ? "Antigravity Google Accounts"
+                                : isCodexProvider
+                                  ? "OpenAI Codex Accounts"
+                                  : `${activeConnectionsUpstream.name} Keys`}
                           </h3>
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider shrink-0 ${ isCopilotProvider ? "bg-surface-3 text-fg border border-line" : isAntigravityProvider ? "bg-brand-subtle text-brand-300 border border-brand-500" : isCodexProvider ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-4 text-fg-subtle border border-line-strong" }`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider shrink-0 ${isCopilotProvider ? "bg-surface-3 text-fg border border-line" : isAntigravityProvider ? "bg-brand-subtle text-brand-300 border border-brand-500" : isCodexProvider ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-4 text-fg-subtle border border-line-strong"}`}
                           >
                             {isCopilotProvider
                               ? "OAuth Device Flow"
                               : isAntigravityProvider
-                              ? "Google OAuth"
-                              : isCodexProvider
-                              ? "ChatGPT OAuth"
-                              : activeConnectionsUpstream.provider}
+                                ? "Google OAuth"
+                                : isCodexProvider
+                                  ? "ChatGPT OAuth"
+                                  : activeConnectionsUpstream.provider}
                           </span>
                         </div>
                         <div className="flex items-center space-x-2 text-xs text-fg-subtle mt-0.5">
@@ -3555,12 +3776,16 @@ export const UpstreamKeysTab: React.FC = () => {
                           <span>•</span>
                           <span className="inline-flex items-center">
                             <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1.5 animate-pulse" />
-                            {connectionsList.filter((k) => k.isActive).length} of {connectionsList.length} {isAccountProvider ? "accounts active" : "keys active"}
+                            {connectionsList.filter((k) => k.isActive).length} of{" "}
+                            {connectionsList.length}{" "}
+                            {isAccountProvider ? "accounts active" : "keys active"}
                           </span>
                           {!isAccountProvider && activeConnectionsUpstream.baseUrl && (
                             <>
                               <span>•</span>
-                              <span className="font-mono text-[11px] truncate max-w-[200px]">{activeConnectionsUpstream.baseUrl}</span>
+                              <span className="font-mono text-[11px] truncate max-w-[200px]">
+                                {activeConnectionsUpstream.baseUrl}
+                              </span>
                             </>
                           )}
                         </div>
@@ -3583,12 +3808,17 @@ export const UpstreamKeysTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleToggleRoundRobinInConnections}
-                        className={`h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer transition-all border whitespace-nowrap shadow-xs ${ activeConnectionsUpstream.roundRobin !== false ? "bg-success-bg border-success-border text-success-fg hover:bg-success-bg" : "bg-surface-3 border-line text-fg-subtle" }`}
+                        className={`h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer transition-all border whitespace-nowrap shadow-xs ${activeConnectionsUpstream.roundRobin !== false ? "bg-success-bg border-success-border text-success-fg hover:bg-success-bg" : "bg-surface-3 border-line text-fg-subtle"}`}
                         title="Toggle round-robin load balancing across active keys"
                       >
                         <RotateCw className="w-3 h-3" />
-                        <span>Round-Robin: {activeConnectionsUpstream.roundRobin !== false ? "ON" : "OFF"}</span>
-                        <span className={`w-1.5 h-1.5 rounded-full ${activeConnectionsUpstream.roundRobin !== false ? "bg-success-solid shadow-xs shadow-[0_0_6px_var(--success-border)]" : "bg-surface-4"}`} />
+                        <span>
+                          Round-Robin:{" "}
+                          {activeConnectionsUpstream.roundRobin !== false ? "ON" : "OFF"}
+                        </span>
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${activeConnectionsUpstream.roundRobin !== false ? "bg-success-solid shadow-xs shadow-[0_0_6px_var(--success-border)]" : "bg-surface-4"}`}
+                        />
                       </button>
 
                       <button
@@ -3598,7 +3828,9 @@ export const UpstreamKeysTab: React.FC = () => {
                         className="skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shadow-xs"
                         title="Sequentially ping and verify every key/account in this pool"
                       >
-                        <RefreshCw className={`w-3.5 h-3.5 ${testingOneByOne ? "animate-spin text-brand-400" : ""}`} />
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${testingOneByOne ? "animate-spin text-brand-400" : ""}`}
+                        />
                         <span>{testingOneByOne ? "Testing..." : "Test All"}</span>
                       </button>
 
@@ -3609,7 +3841,13 @@ export const UpstreamKeysTab: React.FC = () => {
                         title="Manage models for this provider"
                       >
                         <Cpu className="w-3.5 h-3.5 text-brand-300" />
-                        <span>Models ({activeConnectionsUpstream.totalModelsCount || activeConnectionsUpstream.models?.length || 0})</span>
+                        <span>
+                          Models (
+                          {activeConnectionsUpstream.totalModelsCount ||
+                            activeConnectionsUpstream.models?.length ||
+                            0}
+                          )
+                        </span>
                       </button>
                     </div>
 
@@ -3622,7 +3860,7 @@ export const UpstreamKeysTab: React.FC = () => {
                           setMassImportError("");
                           setMassImportSuccess("");
                         }}
-                        className={`skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer whitespace-nowrap shadow-xs ${ isMassImportOpen ? "border-brand-500 text-brand-400" : "text-fg-subtle" }`}
+                        className={`skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer whitespace-nowrap shadow-xs ${isMassImportOpen ? "border-brand-500 text-brand-400" : "text-fg-subtle"}`}
                         title="Import multiple credentials in bulk"
                       >
                         <UploadCloud className="w-3.5 h-3.5" />
@@ -3635,7 +3873,7 @@ export const UpstreamKeysTab: React.FC = () => {
                           setIsAddingConnection(!isAddingConnection);
                           setIsMassImportOpen(false);
                         }}
-                        className={`skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer whitespace-nowrap shadow-xs ${ isAddingConnection ? "border-brand-500 text-brand-400" : "text-fg-subtle" }`}
+                        className={`skeuo-btn h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center space-x-1.5 cursor-pointer whitespace-nowrap shadow-xs ${isAddingConnection ? "border-brand-500 text-brand-400" : "text-fg-subtle"}`}
                         title="Add account token or key manually"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -3728,7 +3966,9 @@ export const UpstreamKeysTab: React.FC = () => {
                       setMassImportSuccess("");
                     }}
                     placeholder={
-                      activeConnectionsUpstream.name.toLowerCase().includes("copilot") || (activeConnectionsUpstream.baseUrl && activeConnectionsUpstream.baseUrl.includes("githubcopilot.com"))
+                      activeConnectionsUpstream.name.toLowerCase().includes("copilot") ||
+                      (activeConnectionsUpstream.baseUrl &&
+                        activeConnectionsUpstream.baseUrl.includes("githubcopilot.com"))
                         ? "@user1:ghu_...\n@user2:ghu_...\natau paste token ghu_... langsung per baris..."
                         : "Paste hundreds of keys here (one key per line, or comma-separated, or Label: Key)\nsk-proj-abc123456789...\nsk-proj-def987654321...\nBackup Key 3: sk-proj-111..."
                     }
@@ -3741,12 +3981,18 @@ export const UpstreamKeysTab: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                   <div>
-                    <label className="text-[10px] text-fg-muted block mb-1">Prefix / Default Label</label>
+                    <label className="text-[10px] text-fg-muted block mb-1">
+                      Prefix / Default Label
+                    </label>
                     <input
                       type="text"
                       value={massImportPrefix}
                       onChange={(e) => setMassImportPrefix(e.target.value)}
-                      placeholder={activeConnectionsUpstream.name.toLowerCase().includes("copilot") ? "@github-user" : "e.g. API Key"}
+                      placeholder={
+                        activeConnectionsUpstream.name.toLowerCase().includes("copilot")
+                          ? "@github-user"
+                          : "e.g. API Key"
+                      }
                       className="w-full px-2.5 py-1.5 rounded bg-surface-3 border border-line text-xs text-fg"
                     />
                   </div>
@@ -3790,7 +4036,12 @@ export const UpstreamKeysTab: React.FC = () => {
                     ) : (
                       <>
                         <UploadCloud className="w-3.5 h-3.5" />
-                        <span>Import {detectedKeysCount} {activeConnectionsUpstream.name.toLowerCase().includes("copilot") ? "Accounts" : "Keys"}</span>
+                        <span>
+                          Import {detectedKeysCount}{" "}
+                          {activeConnectionsUpstream.name.toLowerCase().includes("copilot")
+                            ? "Accounts"
+                            : "Keys"}
+                        </span>
                       </>
                     )}
                   </button>
@@ -3800,7 +4051,10 @@ export const UpstreamKeysTab: React.FC = () => {
 
             {/* Inline Add Key Box */}
             {isAddingConnection && (
-              <form onSubmit={handleSaveNewConnection} className="my-3 p-3.5 rounded-xl border border-brand-500 bg-brand-subtle space-y-2.5">
+              <form
+                onSubmit={handleSaveNewConnection}
+                className="my-3 p-3.5 rounded-xl border border-brand-500 bg-brand-subtle space-y-2.5"
+              >
                 <div className="text-xs font-bold text-fg flex items-center justify-between">
                   <span>
                     {activeConnectionsUpstream.name.toLowerCase().includes("copilot")
@@ -3862,7 +4116,9 @@ export const UpstreamKeysTab: React.FC = () => {
                     type="submit"
                     className="skeuo-btn-primary px-3 py-1 rounded text-xs font-medium cursor-pointer"
                   >
-                    {activeConnectionsUpstream.name.toLowerCase().includes("copilot") ? "Save Account" : "Save Key"}
+                    {activeConnectionsUpstream.name.toLowerCase().includes("copilot")
+                      ? "Save Account"
+                      : "Save Key"}
                   </button>
                 </div>
               </form>
@@ -3875,10 +4131,15 @@ export const UpstreamKeysTab: React.FC = () => {
                   <label className="flex items-center space-x-2 cursor-pointer font-medium text-fg-muted select-none">
                     <input
                       type="checkbox"
-                      checked={connectionsList.length > 0 && selectedConnKeyIds.size === connectionsList.length}
+                      checked={
+                        connectionsList.length > 0 &&
+                        selectedConnKeyIds.size === connectionsList.length
+                      }
                       ref={(el) => {
                         if (el) {
-                          el.indeterminate = selectedConnKeyIds.size > 0 && selectedConnKeyIds.size < connectionsList.length;
+                          el.indeterminate =
+                            selectedConnKeyIds.size > 0 &&
+                            selectedConnKeyIds.size < connectionsList.length;
                         }
                       }}
                       onChange={(e) => {
@@ -3936,7 +4197,8 @@ export const UpstreamKeysTab: React.FC = () => {
                   <KeyRound className="w-7 h-7 mx-auto mb-2 opacity-30" />
                   <p className="font-semibold text-fg-muted">No credentials configured yet.</p>
                   <p className="text-[11px] text-fg-subtle mt-1">
-                    Connect your account via OAuth or add a token/key above to activate this provider.
+                    Connect your account via OAuth or add a token/key above to activate this
+                    provider.
                   </p>
                 </div>
               ) : (
@@ -3944,19 +4206,28 @@ export const UpstreamKeysTab: React.FC = () => {
                   const testInfo = keyTestStatus[conn.id];
                   const isCop =
                     activeConnectionsUpstream.name.toLowerCase().includes("copilot") ||
-                    Boolean(activeConnectionsUpstream.baseUrl && activeConnectionsUpstream.baseUrl.includes("githubcopilot.com"));
+                    Boolean(
+                      activeConnectionsUpstream.baseUrl &&
+                        activeConnectionsUpstream.baseUrl.includes("githubcopilot.com"),
+                    );
                   const isAnti =
                     activeConnectionsUpstream.name.toLowerCase().includes("antigravity") ||
-                    Boolean(activeConnectionsUpstream.baseUrl && activeConnectionsUpstream.baseUrl.includes("cloudcode-pa.googleapis.com"));
+                    Boolean(
+                      activeConnectionsUpstream.baseUrl &&
+                        activeConnectionsUpstream.baseUrl.includes("cloudcode-pa.googleapis.com"),
+                    );
                   const isCdx =
                     activeConnectionsUpstream.name.toLowerCase().includes("codex") ||
-                    Boolean(activeConnectionsUpstream.baseUrl && activeConnectionsUpstream.baseUrl.includes("chatgpt.com/backend-api/codex"));
+                    Boolean(
+                      activeConnectionsUpstream.baseUrl &&
+                        activeConnectionsUpstream.baseUrl.includes("chatgpt.com/backend-api/codex"),
+                    );
                   const isAcc = isCop || isAnti || isCdx;
 
                   return (
                     <div
                       key={conn.id}
-                      className={`p-3 rounded-xl border transition-all ${conn.isActive ? "skeuo-card-subtle border-line bg-surface-2 shadow-xs" : "bg-surface-2 border-dashed border-line opacity-60" }`}
+                      className={`p-3 rounded-xl border transition-all ${conn.isActive ? "skeuo-card-subtle border-line bg-surface-2 shadow-xs" : "bg-surface-2 border-dashed border-line opacity-60"}`}
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center space-x-2.5 min-w-0 flex-1">
@@ -3978,7 +4249,7 @@ export const UpstreamKeysTab: React.FC = () => {
                             className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer shrink-0"
                           />
                           <div
-                            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border shadow-xs ${ isCop ? "bg-surface-3 text-fg border-line" : isAnti ? "bg-brand-subtle text-brand-300 border-brand-500" : isCdx ? "bg-success-solid text-success-fg border-success-border" : "bg-surface-3 text-fg border-line" }`}
+                            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border shadow-xs ${isCop ? "bg-surface-3 text-fg border-line" : isAnti ? "bg-brand-subtle text-brand-300 border-brand-500" : isCdx ? "bg-success-solid text-success-fg border-success-border" : "bg-surface-3 text-fg border-line"}`}
                           >
                             {isCop ? (
                               <GithubIcon className="w-4 h-4" />
@@ -4043,10 +4314,10 @@ export const UpstreamKeysTab: React.FC = () => {
                                   <Edit3 className="w-3 h-3" />
                                 </button>
                                 <span
-                                  className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold ${conn.isActive ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-4 text-fg-subtle border border-line-strong" }`}
+                                  className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold ${conn.isActive ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-4 text-fg-subtle border border-line-strong"}`}
                                 >
                                   <span
-                                    className={`w-1.5 h-1.5 rounded-full mr-1 ${conn.isActive ? "bg-success-solid animate-pulse" : "bg-surface-4" }`}
+                                    className={`w-1.5 h-1.5 rounded-full mr-1 ${conn.isActive ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
                                   />
                                   {conn.isActive ? "active" : "disabled"}
                                 </span>
@@ -4061,7 +4332,10 @@ export const UpstreamKeysTab: React.FC = () => {
                               <span className="select-all">
                                 {revealedKeyIds[conn.id] && conn.key
                                   ? conn.key
-                                  : conn.maskedKey || (conn.key ? `${conn.key.slice(0, 6)}••••••••${conn.key.slice(-4)}` : "••••••••••••")}
+                                  : conn.maskedKey ||
+                                    (conn.key
+                                      ? `${conn.key.slice(0, 6)}••••••••${conn.key.slice(-4)}`
+                                      : "••••••••••••")}
                               </span>
                               {conn.key && (
                                 <button
@@ -4070,7 +4344,11 @@ export const UpstreamKeysTab: React.FC = () => {
                                   className="p-0.5 rounded text-fg-subtle hover:text-fg cursor-pointer"
                                   title={revealedKeyIds[conn.id] ? "Hide Secret" : "Reveal Secret"}
                                 >
-                                  {revealedKeyIds[conn.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                                  {revealedKeyIds[conn.id] ? (
+                                    <EyeOff className="w-3 h-3" />
+                                  ) : (
+                                    <Eye className="w-3 h-3" />
+                                  )}
                                 </button>
                               )}
                               {conn.key && (
@@ -4080,7 +4358,11 @@ export const UpstreamKeysTab: React.FC = () => {
                                   className="p-0.5 rounded text-fg-subtle hover:text-fg cursor-pointer"
                                   title="Copy Token"
                                 >
-                                  {copiedKeyId === conn.id ? <Check className="w-3 h-3 text-success-fg" /> : <Copy className="w-3 h-3" />}
+                                  {copiedKeyId === conn.id ? (
+                                    <Check className="w-3 h-3 text-success-fg" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
                                 </button>
                               )}
                             </div>
@@ -4090,7 +4372,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         <div className="flex items-center space-x-2 shrink-0">
                           {testInfo && !testInfo.testing && (
                             <span
-                              className={`text-[10px] font-semibold px-2 py-0.5 rounded flex items-center space-x-1 ${testInfo.success ? "bg-success-bg text-success-fg border border-success-border" : "bg-danger-bg text-danger-fg border border-danger-border" }`}
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded flex items-center space-x-1 ${testInfo.success ? "bg-success-bg text-success-fg border border-success-border" : "bg-danger-bg text-danger-fg border border-danger-border"}`}
                               title={testInfo.error}
                             >
                               {testInfo.success ? (
@@ -4114,7 +4396,9 @@ export const UpstreamKeysTab: React.FC = () => {
                             className="skeuo-btn px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center space-x-1 cursor-pointer"
                             title="Test this single connection"
                           >
-                            <Wifi className={`w-3 h-3 ${testInfo?.testing ? "animate-pulse text-brand-400" : ""}`} />
+                            <Wifi
+                              className={`w-3 h-3 ${testInfo?.testing ? "animate-pulse text-brand-400" : ""}`}
+                            />
                             <span>{testInfo?.testing ? "Testing..." : "Test"}</span>
                           </button>
 
@@ -4132,12 +4416,12 @@ export const UpstreamKeysTab: React.FC = () => {
                             role="switch"
                             aria-checked={conn.isActive}
                             onClick={() => handleToggleConnectionKey(conn.id, conn.isActive)}
-                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${ conn.isActive ? "bg-success-solid" : "bg-surface-4" }`}
+                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${conn.isActive ? "bg-success-solid" : "bg-surface-4"}`}
                             title={conn.isActive ? "Disable this account" : "Enable this account"}
                           >
                             <span
                               aria-hidden="true"
-                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-md ring-0 transition duration-200 ease-in-out ${ conn.isActive ? "translate-x-4" : "translate-x-0" }`}
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-md ring-0 transition duration-200 ease-in-out ${conn.isActive ? "translate-x-4" : "translate-x-0"}`}
                             />
                           </button>
                         </div>
@@ -4153,7 +4437,11 @@ export const UpstreamKeysTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  if (confirm(`Are you sure you want to completely delete "${activeConnectionsUpstream.name}" provider?`)) {
+                  if (
+                    confirm(
+                      `Are you sure you want to completely delete "${activeConnectionsUpstream.name}" provider?`,
+                    )
+                  ) {
                     handleDelete(activeConnectionsUpstream.id);
                     setActiveConnectionsUpstream(null);
                   }
@@ -4207,7 +4495,9 @@ export const UpstreamKeysTab: React.FC = () => {
                   Model Routing Catalog: {activeModelsUpstream.name}
                 </h3>
                 <p className="text-xs text-fg-subtle mt-0.5">
-                  Provider: <span className="uppercase font-semibold">{activeModelsUpstream.provider}</span> · {totalEnabledInModal} of {modelsList.length} models active
+                  Provider:{" "}
+                  <span className="uppercase font-semibold">{activeModelsUpstream.provider}</span> ·{" "}
+                  {totalEnabledInModal} of {modelsList.length} models active
                 </p>
               </div>
             </div>
@@ -4215,7 +4505,9 @@ export const UpstreamKeysTab: React.FC = () => {
             <div className="my-3 p-3 rounded-md bg-warning-bg border border-warning-border text-warning-fg text-xs flex items-start space-x-2.5">
               <AlertCircle className="w-4 h-4 text-warning-fg shrink-0 mt-0.5" />
               <div className="leading-relaxed">
-                <span className="font-semibold">Security & Cost Policy:</span> All fetched models are set to <strong>OFF by default</strong>. Explicitly toggle ON only the models you want clients to be able to route through this upstream provider.
+                <span className="font-semibold">Security & Cost Policy:</span> All fetched models
+                are set to <strong>OFF by default</strong>. Explicitly toggle ON only the models you
+                want clients to be able to route through this upstream provider.
               </div>
             </div>
 
@@ -4277,7 +4569,8 @@ export const UpstreamKeysTab: React.FC = () => {
                   <Cpu className="w-8 h-8 mx-auto mb-2 opacity-30" />
                   <p className="font-semibold text-fg-muted">No models discovered yet</p>
                   <p className="mt-1 text-[11px]">
-                    Click <strong>"Fetch Models from Provider"</strong> above to auto-discover all models supported by this upstream.
+                    Click <strong>"Fetch Models from Provider"</strong> above to auto-discover all
+                    models supported by this upstream.
                   </p>
                 </div>
               ) : filteredModels.length === 0 ? (
@@ -4292,7 +4585,7 @@ export const UpstreamKeysTab: React.FC = () => {
                   >
                     <div className="flex items-center space-x-2.5 min-w-0 pr-2">
                       <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${m.enabled ? "bg-success-solid shadow-[0_0_6px_var(--success-border)]" : "bg-surface-4" }`}
+                        className={`w-2 h-2 rounded-full shrink-0 ${m.enabled ? "bg-success-solid shadow-[0_0_6px_var(--success-border)]" : "bg-surface-4"}`}
                       />
                       <div className="min-w-0">
                         <span className="font-mono text-xs font-semibold text-fg truncate block">
@@ -4303,7 +4596,7 @@ export const UpstreamKeysTab: React.FC = () => {
 
                     <div className="flex items-center space-x-3 shrink-0">
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded ${m.enabled ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-3 text-fg-subtle" }`}
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded ${m.enabled ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-3 text-fg-subtle"}`}
                       >
                         {m.enabled ? "ENABLED" : "OFF"}
                       </span>
@@ -4314,10 +4607,10 @@ export const UpstreamKeysTab: React.FC = () => {
                         aria-checked={m.enabled}
                         disabled={togglingModelId === m.id}
                         onClick={() => handleToggleModel(m.id, m.enabled)}
-                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-150 ease-in-out focus:outline-none ${m.enabled ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3" }`}
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-150 ease-in-out focus:outline-none ${m.enabled ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3"}`}
                       >
                         <span
-                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-150 ease-in-out ${m.enabled ? "translate-x-4" : "translate-x-0" }`}
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-150 ease-in-out ${m.enabled ? "translate-x-4" : "translate-x-0"}`}
                         />
                       </button>
                     </div>
@@ -4364,9 +4657,7 @@ export const UpstreamKeysTab: React.FC = () => {
                       OAuth 2.0
                     </span>
                   </h3>
-                  <p className="text-[11px] text-fg-subtle">
-                    Device Code Authorization Flow
-                  </p>
+                  <p className="text-[11px] text-fg-subtle">Device Code Authorization Flow</p>
                 </div>
               </div>
               <button
@@ -4422,9 +4713,9 @@ export const UpstreamKeysTab: React.FC = () => {
                         await navigator.clipboard.writeText(copilotDeviceInfo.user_code);
                         setCopilotCopied(true);
                         setTimeout(() => setCopilotCopied(false), 3000);
-                      } catch (e) { }
+                      } catch (e) {}
                     }}
-                    className={`px-3.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer transition-colors shadow-xs ${ copilotCopied ? "bg-success-solid text-fg-inverse" : "bg-surface-3 text-fg hover:bg-surface-4 border border-line" }`}
+                    className={`px-3.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer transition-colors shadow-xs ${copilotCopied ? "bg-success-solid text-fg-inverse" : "bg-surface-3 text-fg hover:bg-surface-4 border border-line"}`}
                   >
                     {copilotCopied ? (
                       <>
@@ -4453,7 +4744,7 @@ export const UpstreamKeysTab: React.FC = () => {
                       try {
                         await navigator.clipboard.writeText(copilotDeviceInfo.user_code);
                         setCopilotCopied(true);
-                      } catch (e) { }
+                      } catch (e) {}
                     }}
                     className="w-full py-2.5 px-4 rounded-xl bg-surface-2 text-fg hover:bg-surface-3 font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
                   >
@@ -4478,8 +4769,14 @@ export const UpstreamKeysTab: React.FC = () => {
                         className="skeuo-btn px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
                         title="Click to check right away if you just approved on GitHub"
                       >
-                        <RefreshCw className={`w-3.5 h-3.5 ${copilotChecking ? "animate-spin text-success-fg" : ""}`} />
-                        <span>{copilotChecking ? "Checking authorization..." : "Check Authorization Now"}</span>
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${copilotChecking ? "animate-spin text-success-fg" : ""}`}
+                        />
+                        <span>
+                          {copilotChecking
+                            ? "Checking authorization..."
+                            : "Check Authorization Now"}
+                        </span>
                       </button>
                     </div>
                   )}
@@ -4528,9 +4825,7 @@ export const UpstreamKeysTab: React.FC = () => {
                       Google OAuth
                     </span>
                   </h3>
-                  <p className="text-[11px] text-fg-subtle">
-                    Cloud Code Assist Authorization
-                  </p>
+                  <p className="text-[11px] text-fg-subtle">Cloud Code Assist Authorization</p>
                 </div>
               </div>
               <button
@@ -4578,7 +4873,8 @@ export const UpstreamKeysTab: React.FC = () => {
                     <ExternalLink className="w-3.5 h-3.5 opacity-80" />
                   </a>
                   <p className="text-[10px] text-fg-subtle leading-relaxed">
-                    Sign in to your Google account and grant Cloud Code permissions. After approval, you will be redirected to the callback URL.
+                    Sign in to your Google account and grant Cloud Code permissions. After approval,
+                    you will be redirected to the callback URL.
                   </p>
                 </div>
 
@@ -4668,9 +4964,7 @@ export const UpstreamKeysTab: React.FC = () => {
                       OAuth PKCE
                     </span>
                   </h3>
-                  <p className="text-[11px] text-fg-subtle">
-                    ChatGPT Codex CLI Authorization
-                  </p>
+                  <p className="text-[11px] text-fg-subtle">ChatGPT Codex CLI Authorization</p>
                 </div>
               </div>
               <button
@@ -4685,7 +4979,8 @@ export const UpstreamKeysTab: React.FC = () => {
               <div className="py-10 text-center space-y-3">
                 <Loader2 className="w-8 h-8 mx-auto animate-spin text-success-fg" />
                 <p className="text-xs text-fg-subtle">
-                  {codexStatusText || "Starting local listener and generating authorization link..."}
+                  {codexStatusText ||
+                    "Starting local listener and generating authorization link..."}
                 </p>
               </div>
             ) : codexError && codexStatus === "error" && !codexAuthUrl ? (
@@ -4720,11 +5015,14 @@ export const UpstreamKeysTab: React.FC = () => {
                   <div className="p-2.5 rounded-lg bg-surface-2 border border-line text-[11px] text-fg-subtle flex items-start space-x-2">
                     <span className="w-2 h-2 rounded-full bg-success-solid animate-ping mt-1 shrink-0" />
                     <div>
-                      <p className="font-semibold text-fg">
-                        Automatic Callback Listener Active
-                      </p>
+                      <p className="font-semibold text-fg">Automatic Callback Listener Active</p>
                       <p className="text-[10px] mt-0.5">
-                        Listening on <code className="text-success-fg font-mono">http://localhost:{codexLocalPort}</code>. Once approved in your browser, Neko-Router will automatically complete the connection!
+                        Listening on{" "}
+                        <code className="text-success-fg font-mono">
+                          http://localhost:{codexLocalPort}
+                        </code>
+                        . Once approved in your browser, Neko-Router will automatically complete the
+                        connection!
                       </p>
                     </div>
                   </div>
@@ -4819,9 +5117,7 @@ export const UpstreamKeysTab: React.FC = () => {
                 </div>
                 <div>
                   <div className="flex items-center space-x-2">
-                    <h3 className="text-sm font-bold text-fg">
-                      BandelBanget
-                    </h3>
+                    <h3 className="text-sm font-bold text-fg">BandelBanget</h3>
                     <span className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-bold border border-brand-500">
                       Follow Upstream
                     </span>
@@ -4835,7 +5131,9 @@ export const UpstreamKeysTab: React.FC = () => {
 
             {/* Explanatory Info Card */}
             {(() => {
-              const modalLinkedKeys = passThroughUpstream ? getPassThroughLinkedKeys(passThroughUpstream.id) : [];
+              const modalLinkedKeys = passThroughUpstream
+                ? getPassThroughLinkedKeys(passThroughUpstream.id)
+                : [];
               const isActive = modalLinkedKeys.length > 0;
 
               if (isActive) {
@@ -4843,10 +5141,17 @@ export const UpstreamKeysTab: React.FC = () => {
                   <div className="p-4 rounded-xl bg-brand-subtle border border-brand-500 text-xs space-y-2">
                     <div className="flex items-center space-x-2 text-brand-300 font-bold">
                       <Radio className="w-4 h-4 text-brand-300 animate-pulse" />
-                      <span>Direct Pass-Through Active ({modalLinkedKeys.length} Secret Key{modalLinkedKeys.length > 1 ? "s" : ""} Linked)</span>
+                      <span>
+                        Direct Pass-Through Active ({modalLinkedKeys.length} Secret Key
+                        {modalLinkedKeys.length > 1 ? "s" : ""} Linked)
+                      </span>
                     </div>
                     <p className="text-fg-muted text-[11px] leading-relaxed">
-                      Requests to BandelBanget models are forwarded transparently using client-supplied credentials (pass-through). Model validation is 100% bypassed to follow upstream directly. <strong>Neko-Router does not require, store, or rotate API keys</strong> for this mode.
+                      Requests to BandelBanget models are forwarded transparently using
+                      client-supplied credentials (pass-through). Model validation is 100% bypassed
+                      to follow upstream directly.{" "}
+                      <strong>Neko-Router does not require, store, or rotate API keys</strong> for
+                      this mode.
                     </p>
                   </div>
                 );
@@ -4860,7 +5165,9 @@ export const UpstreamKeysTab: React.FC = () => {
                       <span>Pass-Through Ready</span>
                     </div>
                     <p className="text-fg-subtle text-[11px] leading-relaxed">
-                      Provider is enabled. It is considered actively routed once configured in <strong>Create AI Proxy Secret Key</strong> (Endpoint & Keys menu) by enabling BandelBanget [Pass-Through].
+                      Provider is enabled. It is considered actively routed once configured in{" "}
+                      <strong>Create AI Proxy Secret Key</strong> (Endpoint & Keys menu) by enabling
+                      BandelBanget [Pass-Through].
                     </p>
                   </div>
                 );
@@ -4873,7 +5180,9 @@ export const UpstreamKeysTab: React.FC = () => {
                     <span>Pass-Through Not Configured</span>
                   </div>
                   <p className="text-fg-subtle text-[11px] leading-relaxed">
-                    Click <strong>Enable Pass-Through</strong> below to add BandelBanget. No API keys or secret strings are required. Model filtering is bypassed to follow upstream directly.
+                    Click <strong>Enable Pass-Through</strong> below to add BandelBanget. No API
+                    keys or secret strings are required. Model filtering is bypassed to follow
+                    upstream directly.
                   </p>
                 </div>
               );

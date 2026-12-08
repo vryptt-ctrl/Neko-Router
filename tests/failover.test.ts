@@ -1,16 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import {
-  buildFailoverKeyCandidates,
-  isRetryableStatus,
-} from "../src/services/failover";
+import { buildFailoverKeyCandidates, isRetryableStatus } from "../src/services/failover";
 
 describe("buildFailoverKeyCandidates", () => {
   test("puts the primary key first and dedupes keys", () => {
-    const result = buildFailoverKeyCandidates("a", [
-      { key: "a" },
-      { key: "a" },
-      { key: "b" },
-    ]);
+    const result = buildFailoverKeyCandidates("a", [{ key: "a" }, { key: "a" }, { key: "b" }]);
     expect(result[0]).toBe("a");
     expect(result).toHaveLength(2);
     expect(new Set(result)).toEqual(new Set(["a", "b"]));
@@ -32,9 +25,7 @@ describe("buildFailoverKeyCandidates", () => {
   });
 
   test("ignores empty and whitespace-only keys", () => {
-    expect(buildFailoverKeyCandidates("", [{ key: " " }, { key: "a" }])).toEqual([
-      "a",
-    ]);
+    expect(buildFailoverKeyCandidates("", [{ key: " " }, { key: "a" }])).toEqual(["a"]);
   });
 });
 

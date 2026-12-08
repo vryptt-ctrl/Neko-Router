@@ -1,35 +1,31 @@
-import React, { useState, useEffect } from "react";
 import {
-  Key,
-  Plus,
-  Copy,
-  Check,
-  Trash2,
-  ToggleLeft,
-  ToggleRight,
-  RefreshCw,
-  Gauge,
-  RotateCcw,
   AlertTriangle,
-  Zap,
+  Check,
+  CheckCircle2,
+  Copy,
+  Edit3,
+  Gauge,
+  Key,
   Layers,
-  Sliders,
+  Loader2,
+  Plus,
+  Radio,
+  RefreshCw,
+  RotateCcw,
   RotateCw,
   Shield,
-  Terminal,
   Shuffle,
-  Edit3,
-  CheckCircle2,
-  Radio,
-  Loader2,
+  Sliders,
+  Terminal,
+  ToggleLeft,
+  ToggleRight,
+  Trash2,
+  Zap,
 } from "lucide-react";
-import {
-  apiRequest,
-  type ClientKeyItem,
-  type ApiKeyItem,
-  type UpstreamKeyItem,
-} from "../lib/api";
+import type React from "react";
+import { useEffect, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { type ApiKeyItem, apiRequest, type ClientKeyItem, type UpstreamKeyItem } from "../lib/api";
 
 export const ClientKeysTab: React.FC = () => {
   // Subtab navigation: "secret-keys" (AI Proxy) vs "router-keys" (Integration API)
@@ -47,7 +43,7 @@ export const ClientKeysTab: React.FC = () => {
     setActiveSubTabState(tab);
     try {
       localStorage.setItem("neko_client_keys_subtab", tab);
-    } catch { }
+    } catch {}
   };
 
   // Data state
@@ -89,9 +85,13 @@ export const ClientKeysTab: React.FC = () => {
   const [editingSecretKey, setEditingSecretKey] = useState<ClientKeyItem | null>(null);
   const [editSecretName, setEditSecretName] = useState("");
   const [editSecretApiKeyId, setEditSecretApiKeyId] = useState("");
-  const [editSecretRateLimitType, setEditSecretRateLimitType] = useState<"unlimited" | "custom">("unlimited");
+  const [editSecretRateLimitType, setEditSecretRateLimitType] = useState<"unlimited" | "custom">(
+    "unlimited",
+  );
   const [editSecretRateLimit, setEditSecretRateLimit] = useState<number | "">(60);
-  const [editSecretTokenLimitType, setEditSecretTokenLimitType] = useState<"unlimited" | "custom">("unlimited");
+  const [editSecretTokenLimitType, setEditSecretTokenLimitType] = useState<"unlimited" | "custom">(
+    "unlimited",
+  );
   const [editSecretTokenLimit, setEditSecretTokenLimit] = useState<number | "">(1000000);
   const [editSecretUsedTokens, setEditSecretUsedTokens] = useState<number>(0);
   const [editSecretIsActive, setEditSecretIsActive] = useState<boolean>(true);
@@ -102,7 +102,10 @@ export const ClientKeysTab: React.FC = () => {
   const [rotatingSecretKey, setRotatingSecretKey] = useState<ClientKeyItem | null>(null);
   const [customRotateSecretKey, setCustomRotateSecretKey] = useState("");
   const [rotatingSecretLoading, setRotatingSecretLoading] = useState(false);
-  const [rotatedSecretResult, setRotatedSecretResult] = useState<{ key: string; displayKey: string } | null>(null);
+  const [rotatedSecretResult, setRotatedSecretResult] = useState<{
+    key: string;
+    displayKey: string;
+  } | null>(null);
   const [rotateSecretError, setRotateSecretError] = useState("");
 
   // Modal State: Edit Router API Key
@@ -116,7 +119,10 @@ export const ClientKeysTab: React.FC = () => {
   const [rotatingApiKey, setRotatingApiKey] = useState<ApiKeyItem | null>(null);
   const [customRotateApiKey, setCustomRotateApiKey] = useState("");
   const [rotatingApiKeyLoading, setRotatingApiKeyLoading] = useState(false);
-  const [rotatedApiKeyResult, setRotatedApiKeyResult] = useState<{ key: string; displayKey: string } | null>(null);
+  const [rotatedApiKeyResult, setRotatedApiKeyResult] = useState<{
+    key: string;
+    displayKey: string;
+  } | null>(null);
   const [rotateApiKeyError, setRotateApiKeyError] = useState("");
 
   const loadData = async (silent = false) => {
@@ -182,7 +188,8 @@ export const ClientKeysTab: React.FC = () => {
     return `nr-api-${random}`;
   };
 
-  const isPassThrough = (u: any) => Boolean(u?.followUpstream || u?.id === "up_bandelbanget_follow");
+  const isPassThrough = (u: any) =>
+    Boolean(u?.followUpstream || u?.id === "up_bandelbanget_follow");
 
   // --- Handlers: Secret Keys (AI Proxy) ---
   const openCreateSecretModal = () => {
@@ -214,7 +221,7 @@ export const ClientKeysTab: React.FC = () => {
         body: JSON.stringify({
           name: newSecretName,
           apiKeyId: selectedApiKeyId || undefined,
-          customKey: isPassThroughChecked ? undefined : (newCustomSecretKey || undefined),
+          customKey: isPassThroughChecked ? undefined : newCustomSecretKey || undefined,
           tokenLimit: newTokenLimit || undefined,
           rateLimit: newRateLimit || undefined,
           allowedProviders: newAllowedProviders,
@@ -271,7 +278,8 @@ export const ClientKeysTab: React.FC = () => {
   const handleDeleteSelectedSecrets = async () => {
     if (selectedSecretIds.size === 0) return;
     const count = selectedSecretIds.size;
-    if (!confirm(`Are you sure you want to revoke and delete ${count} selected secret key(s)?`)) return;
+    if (!confirm(`Are you sure you want to revoke and delete ${count} selected secret key(s)?`))
+      return;
     setDeletingSecretBatch(true);
     try {
       await apiRequest("/api/keys/batch-delete", {
@@ -382,7 +390,7 @@ export const ClientKeysTab: React.FC = () => {
           body: JSON.stringify({
             customKey: customRotateSecretKey.trim() || undefined,
           }),
-        }
+        },
       );
       setRotatedSecretResult({ key: res.key, displayKey: res.displayKey });
       await loadData();
@@ -445,7 +453,7 @@ export const ClientKeysTab: React.FC = () => {
           body: JSON.stringify({
             customKey: customRotateApiKey.trim() || undefined,
           }),
-        }
+        },
       );
       setRotatedApiKeyResult({ key: res.key, displayKey: res.displayKey });
       await loadData();
@@ -500,7 +508,11 @@ export const ClientKeysTab: React.FC = () => {
   };
 
   const handleDeleteApiKey = async (id: string, name: string) => {
-    if (!confirm(`Revoke and delete Router API Key "${name}"? Owned secret keys will remain but will be unassigned.`)) {
+    if (
+      !confirm(
+        `Revoke and delete Router API Key "${name}"? Owned secret keys will remain but will be unassigned.`,
+      )
+    ) {
       return;
     }
     try {
@@ -519,7 +531,11 @@ export const ClientKeysTab: React.FC = () => {
   const handleDeleteSelectedRouterKeys = async () => {
     if (selectedRouterKeyIds.size === 0) return;
     const count = selectedRouterKeyIds.size;
-    if (!confirm(`Are you sure you want to revoke and delete ${count} selected router API key(s)? Owned secret keys will remain but will be unassigned.`)) {
+    if (
+      !confirm(
+        `Are you sure you want to revoke and delete ${count} selected router API key(s)? Owned secret keys will remain but will be unassigned.`,
+      )
+    ) {
       return;
     }
     setDeletingRouterBatch(true);
@@ -543,7 +559,9 @@ export const ClientKeysTab: React.FC = () => {
     const current = activePermKey.allowedProviders || [];
     const willAllow = !current.includes(providerId);
     const targetUpstream = upstreams.find((u) => u.id === providerId);
-    const isTargetFollow = targetUpstream ? isPassThrough(targetUpstream) : (providerId === "up_bandelbanget_follow" || providerId === "bb");
+    const isTargetFollow = targetUpstream
+      ? isPassThrough(targetUpstream)
+      : providerId === "up_bandelbanget_follow" || providerId === "bb";
 
     let updated: string[];
     if (willAllow) {
@@ -554,7 +572,7 @@ export const ClientKeysTab: React.FC = () => {
         // Normal provider: remove any pass-through
         const nonFollow = current.filter((p) => {
           const up = upstreams.find((u) => u.id === p);
-          return up ? !isPassThrough(up) : (p !== "up_bandelbanget_follow" && p !== "bb");
+          return up ? !isPassThrough(up) : p !== "up_bandelbanget_follow" && p !== "bb";
         });
         updated = [...nonFollow, providerId];
       }
@@ -580,7 +598,7 @@ export const ClientKeysTab: React.FC = () => {
     if (!activePermKey) return;
     const isPermPassThrough = (activePermKey.allowedProviders || []).some((id) => {
       const up = upstreams.find((u) => u.id === id);
-      return up ? isPassThrough(up) : (id === "up_bandelbanget_follow" || id === "bb");
+      return up ? isPassThrough(up) : id === "up_bandelbanget_follow" || id === "bb";
     });
 
     const target = allowAll
@@ -632,11 +650,10 @@ export const ClientKeysTab: React.FC = () => {
       {/* Top Header & Sub-tab Selector */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-fg">
-            Endpoint & Keys
-          </h2>
+          <h2 className="text-xl font-bold tracking-tight text-fg">Endpoint & Keys</h2>
           <p className="text-xs text-fg-subtle">
-            Manage Router Integration API Keys and AI Proxy Secret Keys independently with a 1-to-many relationship.
+            Manage Router Integration API Keys and AI Proxy Secret Keys independently with a
+            1-to-many relationship.
           </p>
         </div>
 
@@ -645,7 +662,7 @@ export const ClientKeysTab: React.FC = () => {
           <div className="flex items-center p-1 rounded-lg bg-surface-3 border border-line text-xs">
             <button
               onClick={() => setActiveSubTab("secret-keys")}
-              className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeSubTab === "secret-keys" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-subtle hover:text-fg" }`}
+              className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeSubTab === "secret-keys" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
             >
               <Key className="w-3.5 h-3.5" />
               <span>Secret Keys (AI Proxy)</span>
@@ -656,7 +673,7 @@ export const ClientKeysTab: React.FC = () => {
 
             <button
               onClick={() => setActiveSubTab("router-keys")}
-              className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeSubTab === "router-keys" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-subtle hover:text-fg" }`}
+              className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeSubTab === "router-keys" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
             >
               <Terminal className="w-3.5 h-3.5" />
               <span>API Keys (Router Integration)</span>
@@ -680,7 +697,11 @@ export const ClientKeysTab: React.FC = () => {
                 Secret Keys (<code className="font-mono text-[11px]">sk-neko-...</code>)
               </span>
               <p className="text-[11px] text-fg-subtle mt-0.5 leading-relaxed">
-                Used strictly by AI clients & SDKs (OpenAI, Anthropic, Cursor, Cline) to query <code className="font-mono">/v1/chat/completions</code>, <code className="font-mono">/v1/messages</code>, and <code className="font-mono">/v1/models</code>. Each secret key is strictly owned by one API Key.
+                Used strictly by AI clients & SDKs (OpenAI, Anthropic, Cursor, Cline) to query{" "}
+                <code className="font-mono">/v1/chat/completions</code>,{" "}
+                <code className="font-mono">/v1/messages</code>, and{" "}
+                <code className="font-mono">/v1/models</code>. Each secret key is strictly owned by
+                one API Key.
               </p>
             </div>
           </div>
@@ -694,7 +715,9 @@ export const ClientKeysTab: React.FC = () => {
                 Router API Keys (<code className="font-mono text-[11px]">nr-api-...</code>)
               </span>
               <p className="text-[11px] text-fg-subtle mt-0.5 leading-relaxed">
-                Used strictly to authenticate against Neko-Router's programmatic management API (<code className="font-mono">/api/...</code>). One Router API Key can own and manage multiple Secret Keys.
+                Used strictly to authenticate against Neko-Router's programmatic management API (
+                <code className="font-mono">/api/...</code>). One Router API Key can own and manage
+                multiple Secret Keys.
               </p>
             </div>
           </div>
@@ -706,11 +729,10 @@ export const ClientKeysTab: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-fg">
-                AI Proxy Secret Keys
-              </h3>
+              <h3 className="text-sm font-bold text-fg">AI Proxy Secret Keys</h3>
               <p className="text-[11px] text-fg-subtle">
-                Client keys for downstream AI tools. Controls provider access (default OFF), quotas, and round-robin routing.
+                Client keys for downstream AI tools. Controls provider access (default OFF), quotas,
+                and round-robin routing.
               </p>
             </div>
             <button
@@ -757,12 +779,18 @@ export const ClientKeysTab: React.FC = () => {
                     <th className="w-10 pl-4 pr-1 py-3">
                       <input
                         type="checkbox"
-                        checked={secretKeys.length > 0 && selectedSecretIds.size === secretKeys.length}
+                        checked={
+                          secretKeys.length > 0 && selectedSecretIds.size === secretKeys.length
+                        }
                         ref={(el) => {
-                          if (el) el.indeterminate = selectedSecretIds.size > 0 && selectedSecretIds.size < secretKeys.length;
+                          if (el)
+                            el.indeterminate =
+                              selectedSecretIds.size > 0 &&
+                              selectedSecretIds.size < secretKeys.length;
                         }}
                         onChange={(e) => {
-                          if (e.target.checked) setSelectedSecretIds(new Set(secretKeys.map((k) => k.id)));
+                          if (e.target.checked)
+                            setSelectedSecretIds(new Set(secretKeys.map((k) => k.id)));
                           else setSelectedSecretIds(new Set());
                         }}
                         className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer"
@@ -786,27 +814,35 @@ export const ClientKeysTab: React.FC = () => {
                         <Key className="w-8 h-8 mx-auto mb-2 opacity-40" />
                         <p className="font-medium">No secret keys configured yet</p>
                         <p className="text-[11px] mt-1">
-                          Generate a secret key to grant AI clients access to Neko-Router's proxy endpoints.
+                          Generate a secret key to grant AI clients access to Neko-Router's proxy
+                          endpoints.
                         </p>
                       </td>
                     </tr>
                   ) : (
                     secretKeys.map((k) => {
                       const isCopied = copiedId === k.id;
-                      const hasTokenLimit = k.tokenLimit !== null && k.tokenLimit !== undefined && k.tokenLimit > 0;
+                      const hasTokenLimit =
+                        k.tokenLimit !== null && k.tokenLimit !== undefined && k.tokenLimit > 0;
                       const percentage = hasTokenLimit
-                        ? Math.min(100, Math.round(((k.usedTokens || 0) / (k.tokenLimit || 1)) * 100))
+                        ? Math.min(
+                            100,
+                            Math.round(((k.usedTokens || 0) / (k.tokenLimit || 1)) * 100),
+                          )
                         : 0;
-                      const isExceeded = hasTokenLimit && (k.usedTokens || 0) >= (k.tokenLimit || 1);
+                      const isExceeded =
+                        hasTokenLimit && (k.usedTokens || 0) >= (k.tokenLimit || 1);
 
                       const isKeyPassThrough = Boolean(
                         k.isFollowUpstream ||
-                        k.key === "bb-default" ||
-                        k.key?.startsWith("bb-default") ||
-                        (k.allowedProviders || []).some((id) => {
-                          const up = upstreams.find((u) => u.id === id);
-                          return up ? isPassThrough(up) : (id === "up_bandelbanget_follow" || id === "bb");
-                        })
+                          k.key === "bb-default" ||
+                          k.key?.startsWith("bb-default") ||
+                          (k.allowedProviders || []).some((id) => {
+                            const up = upstreams.find((u) => u.id === id);
+                            return up
+                              ? isPassThrough(up)
+                              : id === "up_bandelbanget_follow" || id === "bb";
+                          }),
                       );
 
                       const relevantUpstreams = isKeyPassThrough
@@ -814,7 +850,7 @@ export const ClientKeysTab: React.FC = () => {
                         : upstreams.filter((u) => !isPassThrough(u));
 
                       const allowedCount = (k.allowedProviders || []).filter((id) =>
-                        relevantUpstreams.some((u) => u.id === id)
+                        relevantUpstreams.some((u) => u.id === id),
                       ).length;
                       const isRoundRobin = k.roundRobinProviders !== false;
 
@@ -847,7 +883,9 @@ export const ClientKeysTab: React.FC = () => {
                             </div>
                           </td>
                           <td className="px-5 py-3.5 font-mono text-fg-subtle">
-                            {isKeyPassThrough || k.key === "bb-default" || k.key?.startsWith("bb-default") ? (
+                            {isKeyPassThrough ||
+                            k.key === "bb-default" ||
+                            k.key?.startsWith("bb-default") ? (
                               <div className="flex items-center space-x-2">
                                 <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded text-[11px] font-bold bg-brand-subtle text-brand-300 border border-brand-500">
                                   <Radio className="w-3 h-3 text-brand-300 animate-pulse" />
@@ -890,12 +928,16 @@ export const ClientKeysTab: React.FC = () => {
                               {k.isActive ? (
                                 <>
                                   <ToggleRight className="w-5 h-5 text-success-fg" />
-                                  <span className="text-[11px] font-medium text-success-fg">Active</span>
+                                  <span className="text-[11px] font-medium text-success-fg">
+                                    Active
+                                  </span>
                                 </>
                               ) : (
                                 <>
                                   <ToggleLeft className="w-5 h-5 text-fg-subtle" />
-                                  <span className="text-[11px] font-medium text-fg-subtle">Disabled</span>
+                                  <span className="text-[11px] font-medium text-fg-subtle">
+                                    Disabled
+                                  </span>
                                 </>
                               )}
                             </button>
@@ -959,7 +1001,7 @@ export const ClientKeysTab: React.FC = () => {
                                 </div>
                                 <div className="w-full h-1.5 rounded-sm bg-surface-3 overflow-hidden">
                                   <div
-                                    className={`h-full rounded-sm transition-all ${isExceeded ? "bg-danger-solid" : percentage > 80 ? "bg-warning-solid" : "bg-brand" }`}
+                                    className={`h-full rounded-sm transition-all ${isExceeded ? "bg-danger-solid" : percentage > 80 ? "bg-warning-solid" : "bg-brand"}`}
                                     style={{ width: `${percentage}%` }}
                                   />
                                 </div>
@@ -989,7 +1031,9 @@ export const ClientKeysTab: React.FC = () => {
                                 {k.rateLimit} req/m
                               </span>
                             ) : (
-                              <span className="text-fg-subtle group-hover:text-brand-400 transition-colors">Unlimited</span>
+                              <span className="text-fg-subtle group-hover:text-brand-400 transition-colors">
+                                Unlimited
+                              </span>
                             )}
                           </td>
 
@@ -1058,11 +1102,10 @@ export const ClientKeysTab: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-fg">
-                Router Integration API Keys
-              </h3>
+              <h3 className="text-sm font-bold text-fg">Router Integration API Keys</h3>
               <p className="text-[11px] text-fg-subtle">
-                Master keys used for programmatic management, router automation, and owning secret keys.
+                Master keys used for programmatic management, router automation, and owning secret
+                keys.
               </p>
             </div>
             <button
@@ -1109,12 +1152,19 @@ export const ClientKeysTab: React.FC = () => {
                     <th className="w-10 pl-4 pr-1 py-3">
                       <input
                         type="checkbox"
-                        checked={routerApiKeys.length > 0 && selectedRouterKeyIds.size === routerApiKeys.length}
+                        checked={
+                          routerApiKeys.length > 0 &&
+                          selectedRouterKeyIds.size === routerApiKeys.length
+                        }
                         ref={(el) => {
-                          if (el) el.indeterminate = selectedRouterKeyIds.size > 0 && selectedRouterKeyIds.size < routerApiKeys.length;
+                          if (el)
+                            el.indeterminate =
+                              selectedRouterKeyIds.size > 0 &&
+                              selectedRouterKeyIds.size < routerApiKeys.length;
                         }}
                         onChange={(e) => {
-                          if (e.target.checked) setSelectedRouterKeyIds(new Set(routerApiKeys.map((k) => k.id)));
+                          if (e.target.checked)
+                            setSelectedRouterKeyIds(new Set(routerApiKeys.map((k) => k.id)));
                           else setSelectedRouterKeyIds(new Set());
                         }}
                         className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer"
@@ -1137,7 +1187,8 @@ export const ClientKeysTab: React.FC = () => {
                         <Terminal className="w-8 h-8 mx-auto mb-2 opacity-40" />
                         <p className="font-medium">No router integration API keys found</p>
                         <p className="text-[11px] mt-1">
-                          Create an API key to integrate external services or manage downstream secret keys.
+                          Create an API key to integrate external services or manage downstream
+                          secret keys.
                         </p>
                       </td>
                     </tr>
@@ -1162,9 +1213,7 @@ export const ClientKeysTab: React.FC = () => {
                               className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer"
                             />
                           </td>
-                          <td className="px-5 py-3.5 font-semibold text-fg">
-                            {ak.name}
-                          </td>
+                          <td className="px-5 py-3.5 font-semibold text-fg">{ak.name}</td>
                           <td className="px-5 py-3.5 font-mono text-fg-subtle">
                             <div className="flex items-center space-x-2">
                               <span className="skeuo-card-subtle px-2 py-0.5 rounded text-[11px]">
@@ -1189,7 +1238,10 @@ export const ClientKeysTab: React.FC = () => {
                           <td className="px-5 py-3.5">
                             <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-brand-subtle text-brand-300 border border-brand-500 text-[11px] font-bold">
                               <Key className="w-3 h-3" />
-                              <span>{ak.secretKeysCount} Secret {ak.secretKeysCount === 1 ? "Key" : "Keys"}</span>
+                              <span>
+                                {ak.secretKeysCount} Secret{" "}
+                                {ak.secretKeysCount === 1 ? "Key" : "Keys"}
+                              </span>
                             </span>
                           </td>
                           <td className="px-5 py-3.5">
@@ -1200,12 +1252,16 @@ export const ClientKeysTab: React.FC = () => {
                               {ak.isActive ? (
                                 <>
                                   <ToggleRight className="w-5 h-5 text-success-fg" />
-                                  <span className="text-[11px] font-medium text-success-fg">Active</span>
+                                  <span className="text-[11px] font-medium text-success-fg">
+                                    Active
+                                  </span>
                                 </>
                               ) : (
                                 <>
                                   <ToggleLeft className="w-5 h-5 text-fg-subtle" />
-                                  <span className="text-[11px] font-medium text-fg-subtle">Disabled</span>
+                                  <span className="text-[11px] font-medium text-fg-subtle">
+                                    Disabled
+                                  </span>
                                 </>
                               )}
                             </button>
@@ -1281,9 +1337,7 @@ export const ClientKeysTab: React.FC = () => {
                 <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
                 <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
               </div>
-              <h3 className="text-sm font-bold text-fg">
-                Create AI Proxy Secret Key
-              </h3>
+              <h3 className="text-sm font-bold text-fg">Create AI Proxy Secret Key</h3>
             </div>
 
             {secretError && (
@@ -1312,7 +1366,8 @@ export const ClientKeysTab: React.FC = () => {
                   </select>
                 ) : (
                   <div className="p-2.5 rounded-md bg-warning-bg border border-warning-border text-warning-fg text-[11px]">
-                    No Router API Keys exist yet. A "Default API Key" will be created automatically to own this secret key.
+                    No Router API Keys exist yet. A "Default API Key" will be created automatically
+                    to own this secret key.
                   </div>
                 )}
                 <p className="mt-1 text-[10px] text-fg-subtle">
@@ -1337,7 +1392,7 @@ export const ClientKeysTab: React.FC = () => {
               {(() => {
                 const isPassThroughChecked = newAllowedProviders.some((id) => {
                   const up = upstreams.find((u) => u.id === id);
-                  return up ? isPassThrough(up) : (id === "up_bandelbanget_follow" || id === "bb");
+                  return up ? isPassThrough(up) : id === "up_bandelbanget_follow" || id === "bb";
                 });
                 const displayedUpstreams = isPassThroughChecked
                   ? upstreams.filter(isPassThrough)
@@ -1381,7 +1436,9 @@ export const ClientKeysTab: React.FC = () => {
                           )}
                         </div>
                         <p className="mt-1 text-[10px] text-fg-subtle">
-                          All Secret Keys are formatted with <code className="font-mono text-warning-fg font-semibold">sk-neko-</code> prefix automatically.
+                          All Secret Keys are formatted with{" "}
+                          <code className="font-mono text-warning-fg font-semibold">sk-neko-</code>{" "}
+                          prefix automatically.
                         </p>
                       </div>
                     )}
@@ -1405,9 +1462,13 @@ export const ClientKeysTab: React.FC = () => {
                             type="button"
                             onClick={() => {
                               if (isPassThroughChecked) {
-                                setNewAllowedProviders(upstreams.filter(isPassThrough).map((u) => u.id));
+                                setNewAllowedProviders(
+                                  upstreams.filter(isPassThrough).map((u) => u.id),
+                                );
                               } else {
-                                setNewAllowedProviders(upstreams.filter((u) => !isPassThrough(u)).map((u) => u.id));
+                                setNewAllowedProviders(
+                                  upstreams.filter((u) => !isPassThrough(u)).map((u) => u.id),
+                                );
                               }
                             }}
                             className="text-[10px] font-semibold px-2 py-0.5 rounded skeuo-btn text-brand-300 cursor-pointer"
@@ -1428,7 +1489,10 @@ export const ClientKeysTab: React.FC = () => {
                         <div className="p-2.5 rounded-lg bg-brand-subtle border border-brand-500 text-xs text-brand-300 flex items-center justify-between">
                           <div className="flex items-center space-x-2">
                             <span className="w-2 h-2 rounded-full bg-brand animate-pulse shrink-0" />
-                            <span>Pass-Through Mode: Non-pass-through providers hidden (cannot be mixed).</span>
+                            <span>
+                              Pass-Through Mode: Non-pass-through providers hidden (cannot be
+                              mixed).
+                            </span>
                           </div>
                           <button
                             type="button"
@@ -1452,7 +1516,7 @@ export const ClientKeysTab: React.FC = () => {
                             return (
                               <label
                                 key={u.id}
-                                className={`flex items-center justify-between p-2 rounded-md border text-xs cursor-pointer transition-colors ${isChecked ? "bg-success-bg border-success-border text-fg" : "bg-surface-3 border-line text-fg-subtle" }`}
+                                className={`flex items-center justify-between p-2 rounded-md border text-xs cursor-pointer transition-colors ${isChecked ? "bg-success-bg border-success-border text-fg" : "bg-surface-3 border-line text-fg-subtle"}`}
                               >
                                 <div className="flex items-center space-x-2 min-w-0">
                                   <input
@@ -1461,7 +1525,9 @@ export const ClientKeysTab: React.FC = () => {
                                     onChange={() => {
                                       const isTargetFollow = isPassThrough(u);
                                       if (isChecked) {
-                                        setNewAllowedProviders(newAllowedProviders.filter((id) => id !== u.id));
+                                        setNewAllowedProviders(
+                                          newAllowedProviders.filter((id) => id !== u.id),
+                                        );
                                       } else {
                                         if (isTargetFollow) {
                                           setNewCustomSecretKey("");
@@ -1469,7 +1535,9 @@ export const ClientKeysTab: React.FC = () => {
                                         } else {
                                           const nonFollow = newAllowedProviders.filter((id) => {
                                             const up = upstreams.find((x) => x.id === id);
-                                            return up ? !isPassThrough(up) : (id !== "up_bandelbanget_follow" && id !== "bb");
+                                            return up
+                                              ? !isPassThrough(up)
+                                              : id !== "up_bandelbanget_follow" && id !== "bb";
                                           });
                                           setNewAllowedProviders([...nonFollow, u.id]);
                                         }
@@ -1492,7 +1560,7 @@ export const ClientKeysTab: React.FC = () => {
                                   </span>
                                 </div>
                                 <span className="text-[10px] font-mono text-fg-subtle truncate max-w-[140px]">
-                                  {isFollow ? "Direct Pass-Through" : (u.baseUrl || "Official API")}
+                                  {isFollow ? "Direct Pass-Through" : u.baseUrl || "Official API"}
                                 </span>
                               </label>
                             );
@@ -1507,7 +1575,8 @@ export const ClientKeysTab: React.FC = () => {
                             Round Robin Providers (Same Model)
                           </span>
                           <p className="text-[10px] text-fg-subtle">
-                            When multiple allowed providers have the requested model, rotate requests evenly.
+                            When multiple allowed providers have the requested model, rotate
+                            requests evenly.
                           </p>
                         </div>
                         <button
@@ -1611,9 +1680,7 @@ export const ClientKeysTab: React.FC = () => {
                 <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
                 <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
               </div>
-              <h3 className="text-sm font-bold text-fg">
-                Create Router Integration API Key
-              </h3>
+              <h3 className="text-sm font-bold text-fg">Create Router Integration API Key</h3>
             </div>
 
             {apiKeyError && (
@@ -1652,9 +1719,7 @@ export const ClientKeysTab: React.FC = () => {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="font-medium text-fg-muted">
-                    Custom Key String (optional)
-                  </label>
+                  <label className="font-medium text-fg-muted">Custom Key String (optional)</label>
                   <button
                     type="button"
                     onClick={() => setNewCustomApiKey(generateRandomApiKey())}
@@ -1685,7 +1750,8 @@ export const ClientKeysTab: React.FC = () => {
                   )}
                 </div>
                 <p className="mt-1 text-[10px] text-fg-subtle">
-                  Custom key will be formatted with <code className="font-mono font-semibold">nr-api-</code> prefix automatically.
+                  Custom key will be formatted with{" "}
+                  <code className="font-mono font-semibold">nr-api-</code> prefix automatically.
                 </p>
               </div>
 
@@ -1733,11 +1799,12 @@ export const ClientKeysTab: React.FC = () => {
                 <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-fg">
-                  Provider Access: {activePermKey.name}
-                </h3>
+                <h3 className="text-sm font-bold text-fg">Provider Access: {activePermKey.name}</h3>
                 <p className="text-[11px] text-fg-subtle mt-0.5">
-                  Owned by: <span className="font-semibold text-success-fg">{activePermKey.apiKeyName || "Unassigned"}</span>
+                  Owned by:{" "}
+                  <span className="font-semibold text-success-fg">
+                    {activePermKey.apiKeyName || "Unassigned"}
+                  </span>
                 </p>
               </div>
             </div>
@@ -1745,9 +1812,7 @@ export const ClientKeysTab: React.FC = () => {
             {/* Quick Actions & Round Robin Toggle */}
             <div className="p-3 my-3 rounded-lg bg-surface-2 border border-line space-y-2.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-fg">
-                  Quick Access Controls
-                </span>
+                <span className="font-semibold text-fg">Quick Access Controls</span>
                 <div className="flex items-center space-x-1.5">
                   <button
                     type="button"
@@ -1773,7 +1838,8 @@ export const ClientKeysTab: React.FC = () => {
                     <span>Round Robin Providers (Same Model)</span>
                   </span>
                   <p className="text-[10px] text-fg-subtle mt-0.5">
-                    When multiple allowed providers have the requested model, rotate requests evenly.
+                    When multiple allowed providers have the requested model, rotate requests
+                    evenly.
                   </p>
                 </div>
                 <button
@@ -1796,10 +1862,12 @@ export const ClientKeysTab: React.FC = () => {
               {(() => {
                 const isPermPassThrough = Boolean(
                   activePermKey.isFollowUpstream ||
-                  (activePermKey.allowedProviders || []).some((id) => {
-                    const up = upstreams.find((u) => u.id === id);
-                    return up ? isPassThrough(up) : (id === "up_bandelbanget_follow" || id === "bb");
-                  })
+                    (activePermKey.allowedProviders || []).some((id) => {
+                      const up = upstreams.find((u) => u.id === id);
+                      return up
+                        ? isPassThrough(up)
+                        : id === "up_bandelbanget_follow" || id === "bb";
+                    }),
                 );
                 const displayedPermUpstreams = isPermPassThrough
                   ? upstreams.filter(isPassThrough)
@@ -1811,7 +1879,9 @@ export const ClientKeysTab: React.FC = () => {
                       <div className="p-2.5 rounded-lg bg-brand-subtle border border-brand-500 text-xs text-brand-300 flex items-center justify-between mb-2">
                         <div className="flex items-center space-x-2">
                           <span className="w-2 h-2 rounded-full bg-brand animate-pulse shrink-0" />
-                          <span>Pass-Through Mode: Non-pass-through providers hidden (cannot be mixed).</span>
+                          <span>
+                            Pass-Through Mode: Non-pass-through providers hidden (cannot be mixed).
+                          </span>
                         </div>
                         <button
                           type="button"
@@ -1834,55 +1904,55 @@ export const ClientKeysTab: React.FC = () => {
                         return (
                           <div
                             key={u.id}
-                            className={`p-3 rounded-lg border flex items-center justify-between transition-colors ${isAllowed ? "skeuo-card-subtle border-success-border" : "bg-surface-2 border-line opacity-60" }`}
+                            className={`p-3 rounded-lg border flex items-center justify-between transition-colors ${isAllowed ? "skeuo-card-subtle border-success-border" : "bg-surface-2 border-line opacity-60"}`}
                           >
-                      <div className="min-w-0 flex-1 pr-2">
-                        <div className="flex items-center space-x-2">
-                          <span className="font-bold text-xs text-fg truncate">
-                            {u.name}
-                          </span>
-                          {Boolean((u as any).followUpstream || u.id === "up_bandelbanget_follow") ? (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-bold border border-brand-500 shrink-0">
-                              Pass-Through
-                            </span>
-                          ) : (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-4 text-fg-subtle font-medium border border-line-strong shrink-0">
-                              Input Key
-                            </span>
-                          )}
-                          <span
-                            className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold uppercase tracking-wider ${u.provider === "openai" ? "bg-success-bg text-success-fg border border-success-border" : "bg-warning-bg text-warning-fg border border-warning-border" }`}
-                          >
-                            {u.provider}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-fg-subtle font-mono mt-0.5 truncate">
-                          {Boolean((u as any).followUpstream || u.id === "up_bandelbanget_follow") ? "Direct Pass-Through" : (u.baseUrl || "Official API")}
-                        </div>
-                      </div>
+                            <div className="min-w-0 flex-1 pr-2">
+                              <div className="flex items-center space-x-2">
+                                <span className="font-bold text-xs text-fg truncate">{u.name}</span>
+                                {(u as any).followUpstream || u.id === "up_bandelbanget_follow" ? (
+                                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-bold border border-brand-500 shrink-0">
+                                    Pass-Through
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-4 text-fg-subtle font-medium border border-line-strong shrink-0">
+                                    Input Key
+                                  </span>
+                                )}
+                                <span
+                                  className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold uppercase tracking-wider ${u.provider === "openai" ? "bg-success-bg text-success-fg border border-success-border" : "bg-warning-bg text-warning-fg border border-warning-border"}`}
+                                >
+                                  {u.provider}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-fg-subtle font-mono mt-0.5 truncate">
+                                {(u as any).followUpstream || u.id === "up_bandelbanget_follow"
+                                  ? "Direct Pass-Through"
+                                  : u.baseUrl || "Official API"}
+                              </div>
+                            </div>
 
-                      <div className="flex items-center space-x-3 shrink-0">
-                        <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded ${isAllowed ? "bg-success-bg text-success-fg" : "bg-surface-3 text-fg-subtle" }`}
-                        >
-                          {isAllowed ? "ALLOWED" : "OFF"}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleProviderForActiveKey(u.id)}
-                          className="p-1 cursor-pointer"
-                        >
-                          {isAllowed ? (
-                            <ToggleRight className="w-6 h-6 text-success-fg" />
-                          ) : (
-                            <ToggleLeft className="w-6 h-6 text-fg-subtle" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
+                            <div className="flex items-center space-x-3 shrink-0">
+                              <span
+                                className={`text-[10px] font-semibold px-2 py-0.5 rounded ${isAllowed ? "bg-success-bg text-success-fg" : "bg-surface-3 text-fg-subtle"}`}
+                              >
+                                {isAllowed ? "ALLOWED" : "OFF"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleProviderForActiveKey(u.id)}
+                                className="p-1 cursor-pointer"
+                              >
+                                {isAllowed ? (
+                                  <ToggleRight className="w-6 h-6 text-success-fg" />
+                                ) : (
+                                  <ToggleLeft className="w-6 h-6 text-fg-subtle" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
                   </>
                 );
               })()}
@@ -1893,21 +1963,24 @@ export const ClientKeysTab: React.FC = () => {
               {(() => {
                 const isPermPassThrough = Boolean(
                   activePermKey.isFollowUpstream ||
-                  (activePermKey.allowedProviders || []).some((id) => {
-                    const up = upstreams.find((u) => u.id === id);
-                    return up ? isPassThrough(up) : (id === "up_bandelbanget_follow" || id === "bb");
-                  })
+                    (activePermKey.allowedProviders || []).some((id) => {
+                      const up = upstreams.find((u) => u.id === id);
+                      return up
+                        ? isPassThrough(up)
+                        : id === "up_bandelbanget_follow" || id === "bb";
+                    }),
                 );
                 const relevantList = isPermPassThrough
                   ? upstreams.filter(isPassThrough)
                   : upstreams.filter((u) => !isPassThrough(u));
                 const allowedInMode = (activePermKey.allowedProviders || []).filter((id) =>
-                  relevantList.some((u) => u.id === id)
+                  relevantList.some((u) => u.id === id),
                 ).length;
 
                 return (
                   <span className="text-fg-subtle text-[11px]">
-                    {allowedInMode} of {relevantList.length} provider{relevantList.length === 1 ? "" : "s"} allowed
+                    {allowedInMode} of {relevantList.length} provider
+                    {relevantList.length === 1 ? "" : "s"} allowed
                   </span>
                 );
               })()}
@@ -1978,13 +2051,11 @@ export const ClientKeysTab: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-medium text-fg-muted mb-1">
-                    Status
-                  </label>
+                  <label className="block font-medium text-fg-muted mb-1">Status</label>
                   <button
                     type="button"
                     onClick={() => setEditSecretIsActive(!editSecretIsActive)}
-                    className={`w-full px-3 py-2 rounded-md border flex items-center justify-between font-semibold transition-colors cursor-pointer ${editSecretIsActive ? "bg-success-bg border-success-border text-success-fg" : "bg-surface-3 border-line text-fg-subtle" }`}
+                    className={`w-full px-3 py-2 rounded-md border flex items-center justify-between font-semibold transition-colors cursor-pointer ${editSecretIsActive ? "bg-success-bg border-success-border text-success-fg" : "bg-surface-3 border-line text-fg-subtle"}`}
                   >
                     <span>{editSecretIsActive ? "Active" : "Disabled"}</span>
                     {editSecretIsActive ? (
@@ -2036,14 +2107,14 @@ export const ClientKeysTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setEditSecretTokenLimitType("unlimited")}
-                      className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretTokenLimitType === "unlimited" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-muted hover:text-fg" }`}
+                      className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretTokenLimitType === "unlimited" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-muted hover:text-fg"}`}
                     >
                       Unlimited
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditSecretTokenLimitType("custom")}
-                      className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretTokenLimitType === "custom" ? "bg-surface-2 text-brand-300 font-semibold shadow-xs" : "text-fg-muted hover:text-fg" }`}
+                      className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretTokenLimitType === "custom" ? "bg-surface-2 text-brand-300 font-semibold shadow-xs" : "text-fg-muted hover:text-fg"}`}
                     >
                       Custom Limit
                     </button>
@@ -2054,9 +2125,7 @@ export const ClientKeysTab: React.FC = () => {
                   <div className="space-y-2 pt-1">
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[11px] text-fg-subtle">
-                          Allocated Token Limit:
-                        </span>
+                        <span className="text-[11px] text-fg-subtle">Allocated Token Limit:</span>
                         {typeof editSecretTokenLimit === "number" && (
                           <span className="font-mono text-[11px] font-semibold text-brand-300">
                             {editSecretTokenLimit.toLocaleString()} tokens
@@ -2132,9 +2201,7 @@ export const ClientKeysTab: React.FC = () => {
                 {/* Current Token Usage & Reset Used Tokens Control */}
                 <div className="pt-2 border-t border-line">
                   <div className="flex items-center justify-between text-[11px] mb-1.5">
-                    <span className="text-fg-subtle">
-                      Consumed Usage:
-                    </span>
+                    <span className="text-fg-subtle">Consumed Usage:</span>
                     <div className="flex items-center space-x-2">
                       <span className="font-mono font-bold text-fg">
                         {editSecretUsedTokens.toLocaleString()} tokens
@@ -2153,13 +2220,13 @@ export const ClientKeysTab: React.FC = () => {
                   {editSecretTokenLimitType === "custom" && Number(editSecretTokenLimit) > 0 && (
                     <div className="w-full h-1.5 rounded-sm bg-surface-3 overflow-hidden">
                       <div
-                        className={`h-full rounded-sm transition-all ${editSecretUsedTokens >= Number(editSecretTokenLimit) ? "bg-danger-solid" : (editSecretUsedTokens / Number(editSecretTokenLimit)) * 100 > 80 ? "bg-warning-solid" : "bg-brand" }`}
+                        className={`h-full rounded-sm transition-all ${editSecretUsedTokens >= Number(editSecretTokenLimit) ? "bg-danger-solid" : (editSecretUsedTokens / Number(editSecretTokenLimit)) * 100 > 80 ? "bg-warning-solid" : "bg-brand"}`}
                         style={{
                           width: `${Math.min(
                             100,
                             Math.round(
-                              (editSecretUsedTokens / Number(editSecretTokenLimit || 1)) * 100
-                            )
+                              (editSecretUsedTokens / Number(editSecretTokenLimit || 1)) * 100,
+                            ),
                           )}%`,
                         }}
                       />
@@ -2186,7 +2253,7 @@ export const ClientKeysTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setRateLimitPreset("unlimited")}
-                      className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretRateLimitType === "unlimited" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-muted hover:text-fg" }`}
+                      className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretRateLimitType === "unlimited" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-muted hover:text-fg"}`}
                     >
                       Unlimited
                     </button>
@@ -2196,7 +2263,7 @@ export const ClientKeysTab: React.FC = () => {
                         setEditSecretRateLimitType("custom");
                         if (!editSecretRateLimit) setEditSecretRateLimit(60);
                       }}
-                      className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretRateLimitType === "custom" ? "bg-surface-2 text-success-fg font-semibold shadow-xs" : "text-fg-muted hover:text-fg" }`}
+                      className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretRateLimitType === "custom" ? "bg-surface-2 text-success-fg font-semibold shadow-xs" : "text-fg-muted hover:text-fg"}`}
                     >
                       Custom Limit
                     </button>
@@ -2225,7 +2292,7 @@ export const ClientKeysTab: React.FC = () => {
                           key={preset}
                           type="button"
                           onClick={() => setRateLimitPreset(preset)}
-                          className={`skeuo-btn px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors ${editSecretRateLimit === preset ? "border-success-border text-success-fg font-bold" : "text-fg-muted" }`}
+                          className={`skeuo-btn px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors ${editSecretRateLimit === preset ? "border-success-border text-success-fg font-bold" : "text-fg-muted"}`}
                         >
                           {preset}/m
                         </button>
@@ -2309,18 +2376,17 @@ export const ClientKeysTab: React.FC = () => {
                   </div>
                   <p className="text-[11px] leading-relaxed text-warning-fg">
                     Regenerating this key will immediately revoke the current key (
-                    <code className="font-mono">{rotatingSecretKey.displayKey}</code>).
-                    Any downstream applications, AI SDKs, or IDE extensions (Cursor, Cline, OpenAI
-                    SDK) actively using it will immediately receive 401 Unauthorized errors until updated with the new key.
+                    <code className="font-mono">{rotatingSecretKey.displayKey}</code>). Any
+                    downstream applications, AI SDKs, or IDE extensions (Cursor, Cline, OpenAI SDK)
+                    actively using it will immediately receive 401 Unauthorized errors until updated
+                    with the new key.
                   </p>
                 </div>
 
                 {/* Optional Custom Key string */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-medium text-fg-muted">
-                      Custom New Key (optional)
-                    </label>
+                    <label className="font-medium text-fg-muted">Custom New Key (optional)</label>
                     <button
                       type="button"
                       onClick={() => setCustomRotateSecretKey(generateRandomSecretKey())}
@@ -2392,14 +2458,13 @@ export const ClientKeysTab: React.FC = () => {
                     <span>Secret Key Rotated Successfully!</span>
                   </div>
                   <p className="text-[11px] text-success-fg">
-                    The old key has been permanently invalidated. Copy the new key below and update your application.
+                    The old key has been permanently invalidated. Copy the new key below and update
+                    your application.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block font-medium text-fg-muted mb-1">
-                    New Secret Key:
-                  </label>
+                  <label className="block font-medium text-fg-muted mb-1">New Secret Key:</label>
                   <div className="flex items-center space-x-2 p-2.5 rounded-lg skeuo-inset bg-surface-2 border border-line font-mono text-xs text-fg break-all">
                     <span className="flex-1 select-all">{rotatedSecretResult.key}</span>
                     <button
@@ -2484,9 +2549,7 @@ export const ClientKeysTab: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-medium text-fg-muted mb-1">
-                  Description / Note
-                </label>
+                <label className="block font-medium text-fg-muted mb-1">Description / Note</label>
                 <textarea
                   rows={2}
                   value={editApiKeyDesc}
@@ -2558,15 +2621,15 @@ export const ClientKeysTab: React.FC = () => {
                     <span>Invalidation Warning</span>
                   </div>
                   <p className="text-[11px] leading-relaxed text-warning-fg">
-                    Regenerating this Router API Key will immediately revoke <code className="font-mono">{rotatingApiKey.displayKey}</code>. External scripts or automations using this key to access management APIs will fail until updated.
+                    Regenerating this Router API Key will immediately revoke{" "}
+                    <code className="font-mono">{rotatingApiKey.displayKey}</code>. External scripts
+                    or automations using this key to access management APIs will fail until updated.
                   </p>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-medium text-fg-muted">
-                      Custom New Key (optional)
-                    </label>
+                    <label className="font-medium text-fg-muted">Custom New Key (optional)</label>
                     <button
                       type="button"
                       onClick={() => setCustomRotateApiKey(generateRandomApiKey())}

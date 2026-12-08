@@ -1,8 +1,8 @@
+import { desc, eq, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db, sqlite } from "../db";
 import { apiKeys, clientKeys } from "../db/schema";
 import { authMiddleware } from "../middleware/auth";
-import { eq, desc, sql } from "drizzle-orm";
 
 function generateApiKeyString(custom?: string): string {
   if (custom && custom.trim().length > 0) {
@@ -45,10 +45,7 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
         ...k,
         isActive: k.isActive === 1,
         secretKeysCount: Number(k.secretKeysCount || 0),
-        displayKey:
-          k.key.length > 18
-            ? `${k.key.slice(0, 11)}...${k.key.slice(-4)}`
-            : k.key,
+        displayKey: k.key.length > 18 ? `${k.key.slice(0, 11)}...${k.key.slice(-4)}` : k.key,
       })),
     };
   })
@@ -59,11 +56,7 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
       const keyStr = generateApiKeyString(customKey);
 
       // Check duplicate
-      const existing = db
-        .select()
-        .from(apiKeys)
-        .where(eq(apiKeys.key, keyStr))
-        .get();
+      const existing = db.select().from(apiKeys).where(eq(apiKeys.key, keyStr)).get();
 
       if (existing) {
         set.status = 400;
@@ -105,16 +98,12 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
         description: t.Optional(t.String()),
         customKey: t.Optional(t.String()),
       }),
-    }
+    },
   )
   .patch(
     "/:id",
     ({ params: { id }, body, set }) => {
-      const existing = db
-        .select()
-        .from(apiKeys)
-        .where(eq(apiKeys.id, id))
-        .get();
+      const existing = db.select().from(apiKeys).where(eq(apiKeys.id, id)).get();
 
       if (!existing) {
         set.status = 404;
@@ -123,13 +112,11 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
 
       const updateData: Partial<typeof apiKeys.$inferInsert> = {};
       if (body.name !== undefined) updateData.name = body.name.trim();
-      if (body.description !== undefined) updateData.description = body.description ? body.description.trim() : null;
+      if (body.description !== undefined)
+        updateData.description = body.description ? body.description.trim() : null;
       if (body.isActive !== undefined) updateData.isActive = body.isActive ? 1 : 0;
 
-      db.update(apiKeys)
-        .set(updateData)
-        .where(eq(apiKeys.id, id))
-        .run();
+      db.update(apiKeys).set(updateData).where(eq(apiKeys.id, id)).run();
 
       return { success: true };
     },
@@ -139,14 +126,10 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
         description: t.Optional(t.Nullable(t.String())),
         isActive: t.Optional(t.Boolean()),
       }),
-    }
+    },
   )
   .patch("/:id/toggle", ({ params: { id }, set }) => {
-    const existing = db
-      .select()
-      .from(apiKeys)
-      .where(eq(apiKeys.id, id))
-      .get();
+    const existing = db.select().from(apiKeys).where(eq(apiKeys.id, id)).get();
 
     if (!existing) {
       set.status = 404;
@@ -154,21 +137,14 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
     }
 
     const nextState = existing.isActive ? 0 : 1;
-    db.update(apiKeys)
-      .set({ isActive: nextState })
-      .where(eq(apiKeys.id, id))
-      .run();
+    db.update(apiKeys).set({ isActive: nextState }).where(eq(apiKeys.id, id)).run();
 
     return { success: true, isActive: nextState === 1 };
   })
   .post(
     "/:id/rotate",
     ({ params: { id }, body, set }) => {
-      const existing = db
-        .select()
-        .from(apiKeys)
-        .where(eq(apiKeys.id, id))
-        .get();
+      const existing = db.select().from(apiKeys).where(eq(apiKeys.id, id)).get();
 
       if (!existing) {
         set.status = 404;
@@ -178,26 +154,17 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
       const customKey = body?.customKey;
       const newKeyStr = generateApiKeyString(customKey);
 
-      const duplicate = db
-        .select()
-        .from(apiKeys)
-        .where(eq(apiKeys.key, newKeyStr))
-        .get();
+      const duplicate = db.select().from(apiKeys).where(eq(apiKeys.key, newKeyStr)).get();
 
       if (duplicate && duplicate.id !== id) {
         set.status = 400;
         return { error: "API Key already exists" };
       }
 
-      db.update(apiKeys)
-        .set({ key: newKeyStr })
-        .where(eq(apiKeys.id, id))
-        .run();
+      db.update(apiKeys).set({ key: newKeyStr }).where(eq(apiKeys.id, id)).run();
 
       const displayKey =
-        newKeyStr.length > 18
-          ? `${newKeyStr.slice(0, 11)}...${newKeyStr.slice(-4)}`
-          : newKeyStr;
+        newKeyStr.length > 18 ? `${newKeyStr.slice(0, 11)}...${newKeyStr.slice(-4)}` : newKeyStr;
 
       return {
         success: true,
@@ -210,18 +177,14 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
       body: t.Optional(
         t.Object({
           customKey: t.Optional(t.String()),
-        })
+        }),
       ),
-    }
+    },
   )
   .post(
     "/:id/regenerate",
     ({ params: { id }, body, set }) => {
-      const existing = db
-        .select()
-        .from(apiKeys)
-        .where(eq(apiKeys.id, id))
-        .get();
+      const existing = db.select().from(apiKeys).where(eq(apiKeys.id, id)).get();
 
       if (!existing) {
         set.status = 404;
@@ -231,26 +194,17 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
       const customKey = body?.customKey;
       const newKeyStr = generateApiKeyString(customKey);
 
-      const duplicate = db
-        .select()
-        .from(apiKeys)
-        .where(eq(apiKeys.key, newKeyStr))
-        .get();
+      const duplicate = db.select().from(apiKeys).where(eq(apiKeys.key, newKeyStr)).get();
 
       if (duplicate && duplicate.id !== id) {
         set.status = 400;
         return { error: "API Key already exists" };
       }
 
-      db.update(apiKeys)
-        .set({ key: newKeyStr })
-        .where(eq(apiKeys.id, id))
-        .run();
+      db.update(apiKeys).set({ key: newKeyStr }).where(eq(apiKeys.id, id)).run();
 
       const displayKey =
-        newKeyStr.length > 18
-          ? `${newKeyStr.slice(0, 11)}...${newKeyStr.slice(-4)}`
-          : newKeyStr;
+        newKeyStr.length > 18 ? `${newKeyStr.slice(0, 11)}...${newKeyStr.slice(-4)}` : newKeyStr;
 
       return {
         success: true,
@@ -263,9 +217,9 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
       body: t.Optional(
         t.Object({
           customKey: t.Optional(t.String()),
-        })
+        }),
       ),
-    }
+    },
   )
   .post(
     "/batch-delete",
@@ -285,14 +239,10 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
       body: t.Object({
         ids: t.Array(t.String()),
       }),
-    }
+    },
   )
   .delete("/:id", ({ params: { id }, set }) => {
-    const existing = db
-      .select()
-      .from(apiKeys)
-      .where(eq(apiKeys.id, id))
-      .get();
+    const existing = db.select().from(apiKeys).where(eq(apiKeys.id, id)).get();
 
     if (!existing) {
       set.status = 404;

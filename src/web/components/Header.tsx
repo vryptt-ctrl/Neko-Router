@@ -1,16 +1,16 @@
-import React from "react";
 import {
-Sun,
-  Moon,
-  LogOut,
+  Activity,
+  BarChart3,
   BookOpen,
-  Radio,
+  Database,
   Key,
   Layers,
-  Activity,
-  Database,
-  BarChart3,
+  LogOut,
+  Moon,
+  Radio,
+  Sun,
 } from "lucide-react";
+import type React from "react";
 
 interface HeaderProps {
   activeTab: string;
@@ -41,11 +41,11 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center justify-between h-16">
           {/* Brand */}
           <div className="flex items-center space-x-3">
-<img
-src="/android-chrome-192x192.png"
-alt="Neko-Router"
-className="w-10 h-10 rounded-xl shadow-sm"
-/>
+            <img
+              src="/android-chrome-192x192.png"
+              alt="Neko-Router"
+              className="w-10 h-10 rounded-xl shadow-sm"
+            />
             <div>
               <div className="flex items-center space-x-2">
                 <span className="font-bold text-lg tracking-tight text-fg">
@@ -56,9 +56,7 @@ className="w-10 h-10 rounded-xl shadow-sm"
                   GATEWAY
                 </span>
               </div>
-              <p className="text-xs text-fg-subtle hidden sm:block">
-                Ultra-low latency AI proxy
-              </p>
+              <p className="text-xs text-fg-subtle hidden sm:block">Ultra-low latency AI proxy</p>
             </div>
           </div>
 
@@ -71,7 +69,7 @@ className="w-10 h-10 rounded-xl shadow-sm"
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${ isActive ? "bg-surface-2 text-fg font-semibold" : "text-fg-subtle hover:text-fg hover:bg-surface-2" }`}
+                  className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-surface-2 text-fg font-semibold" : "text-fg-subtle hover:text-fg hover:bg-surface-2"}`}
                 >
                   <Icon className="w-4 h-4" />
                   <span>{tab.label}</span>
@@ -99,11 +97,7 @@ className="w-10 h-10 rounded-xl shadow-sm"
               className="p-2 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-2 transition-colors"
               aria-label="Toggle theme"
             >
-              {theme === "dark" ? (
-                <Sun className="w-4 h-4" />
-              ) : (
-                <Moon className="w-4 h-4" />
-              )}
+              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
             {/* Logout */}
@@ -126,7 +120,7 @@ className="w-10 h-10 rounded-xl shadow-sm"
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs whitespace-nowrap font-medium transition-colors ${ isActive ? "bg-surface-2 text-fg" : "text-fg-subtle hover:bg-surface-2" }`}
+                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs whitespace-nowrap font-medium transition-colors ${isActive ? "bg-surface-2 text-fg" : "text-fg-subtle hover:bg-surface-2"}`}
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{tab.label}</span>

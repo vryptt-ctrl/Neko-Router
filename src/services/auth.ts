@@ -1,24 +1,24 @@
-import { sqlite, db } from "../db";
-import {
-  clientKeys,
-  apiKeys,
-  users,
-  invites,
-  type ClientKey,
-  type ApiKey,
-  type User,
-  type Invite,
-} from "../db/schema";
-import { eq, desc } from "drizzle-orm";
 import { createHash, randomBytes } from "crypto";
+import { desc, eq } from "drizzle-orm";
+import { db, sqlite } from "../db";
+import {
+  type ApiKey,
+  apiKeys,
+  type ClientKey,
+  clientKeys,
+  type Invite,
+  invites,
+  type User,
+  users,
+} from "../db/schema";
 
 let processJwtFallback: string | null = null;
 
 export function getJwtSecret(): string {
   try {
-    const row = sqlite
-      .query("SELECT value FROM settings WHERE key = 'jwt_secret'")
-      .get() as { value: string } | null;
+    const row = sqlite.query("SELECT value FROM settings WHERE key = 'jwt_secret'").get() as {
+      value: string;
+    } | null;
     if (row?.value) return row.value;
   } catch (e) {
     // Fall through to env/random below.
@@ -86,9 +86,7 @@ export function countOwners(): number {
 export function findUserByUsername(username: string): User | null {
   const normalized = normalizeUsername(username);
   if (!normalized) return null;
-  return (
-    db.select().from(users).where(eq(users.username, normalized)).get() ?? null
-  );
+  return db.select().from(users).where(eq(users.username, normalized)).get() ?? null;
 }
 
 export function findUserById(id: string): User | null {
@@ -149,10 +147,7 @@ export async function createUser(input: {
   return { user };
 }
 
-export async function verifyUserPassword(
-  user: User,
-  password: string
-): Promise<boolean> {
+export async function verifyUserPassword(user: User, password: string): Promise<boolean> {
   if (!user?.passwordHash || !password) return false;
   try {
     return await Bun.password.verify(password, user.passwordHash);
@@ -164,7 +159,7 @@ export async function verifyUserPassword(
 
 export async function updateUserPassword(
   userId: string,
-  newPassword: string
+  newPassword: string,
 ): Promise<{ success: boolean; error?: string }> {
   if (!newPassword || newPassword.length < 8) {
     return { success: false, error: "Password must be at least 8 characters" };
@@ -188,10 +183,7 @@ export async function updateUserPassword(
 
 export function touchLastLogin(userId: string): void {
   try {
-    db.update(users)
-      .set({ lastLoginAt: Date.now() })
-      .where(eq(users.id, userId))
-      .run();
+    db.update(users).set({ lastLoginAt: Date.now() }).where(eq(users.id, userId)).run();
   } catch (e) {}
 }
 
@@ -204,19 +196,14 @@ export function bumpTokenVersion(userId: string): void {
     .run();
 }
 
-export function updateUser(
-  userId: string,
-  patch: { role?: UserRole; isActive?: boolean }
-): void {
+export function updateUser(userId: string, patch: { role?: UserRole; isActive?: boolean }): void {
   const user = findUserById(userId);
   if (!user) return;
 
   const nextRole = patch.role ?? (user.role as UserRole);
-  const nextActive =
-    patch.isActive === undefined ? user.isActive : patch.isActive ? 1 : 0;
+  const nextActive = patch.isActive === undefined ? user.isActive : patch.isActive ? 1 : 0;
 
-  const invalidate =
-    nextRole !== user.role || nextActive !== user.isActive;
+  const invalidate = nextRole !== user.role || nextActive !== user.isActive;
 
   db.update(users)
     .set({
@@ -243,7 +230,7 @@ export function hashInviteCode(code: string): string {
 export function createInvite(
   createdBy: string,
   role: UserRole = "admin",
-  expiresInHours = 48
+  expiresInHours = 48,
 ): { code: string; invite: Invite } {
   const code = randomBytes(32).toString("base64url");
   const invite: Invite = {
@@ -283,7 +270,7 @@ export function getValidInvite(code: string): Invite | null {
 export function claimInvite(inviteId: string, claimId: string): boolean {
   const result = sqlite.run(
     "UPDATE invites SET used_by = ?, used_at = ? WHERE id = ? AND used_by IS NULL AND used_at IS NULL",
-    [claimId, Date.now(), inviteId]
+    [claimId, Date.now(), inviteId],
   );
   return Number(result.changes) === 1;
 }
@@ -293,10 +280,7 @@ export function finalizeInvite(inviteId: string, userId: string): void {
 }
 
 export function releaseInvite(inviteId: string): void {
-  sqlite.run(
-    "UPDATE invites SET used_by = NULL, used_at = NULL WHERE id = ?",
-    [inviteId]
-  );
+  sqlite.run("UPDATE invites SET used_by = NULL, used_at = NULL WHERE id = ?", [inviteId]);
 }
 
 export function listInvites(): Invite[] {
@@ -316,7 +300,7 @@ const loginAttempts = new Map<string, number[]>();
 export function isLoginRateLimited(
   key: string,
   maxAttempts = 10,
-  windowMs = 5 * 60 * 1000
+  windowMs = 5 * 60 * 1000,
 ): boolean {
   const now = Date.now();
   const recent = (loginAttempts.get(key) || []).filter((t) => t > now - windowMs);
@@ -362,7 +346,7 @@ export function getTurnstileConfig(): {
 
 export async function verifyTurnstileToken(
   token: string,
-  remoteIp?: string
+  remoteIp?: string,
 ): Promise<{ success: boolean; error?: string }> {
   const { secretKey, enabled } = getTurnstileConfig();
   if (!enabled) {
@@ -384,16 +368,13 @@ export async function verifyTurnstileToken(
       formData.append("remoteip", remoteIp);
     }
 
-    const res = await fetch(
-      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-      {
-        method: "POST",
-        body: formData,
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-      }
-    );
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: formData,
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+    });
 
     const data = (await res.json()) as {
       success: boolean;
@@ -418,39 +399,24 @@ export async function verifyTurnstileToken(
   }
 }
 
-export async function validateApiKey(
-  providedKey: string
-): Promise<ApiKey | null> {
+export async function validateApiKey(providedKey: string): Promise<ApiKey | null> {
   if (!providedKey) return null;
-  const keyRecord = db
-    .select()
-    .from(apiKeys)
-    .where(eq(apiKeys.key, providedKey))
-    .get();
+  const keyRecord = db.select().from(apiKeys).where(eq(apiKeys.key, providedKey)).get();
 
   if (!keyRecord || !keyRecord.isActive) {
     return null;
   }
 
   try {
-    db.update(apiKeys)
-      .set({ lastUsedAt: Date.now() })
-      .where(eq(apiKeys.id, keyRecord.id))
-      .run();
+    db.update(apiKeys).set({ lastUsedAt: Date.now() }).where(eq(apiKeys.id, keyRecord.id)).run();
   } catch (e) {}
 
   return keyRecord;
 }
 
-export async function validateClientKey(
-  providedKey: string
-): Promise<ClientKey | null> {
+export async function validateClientKey(providedKey: string): Promise<ClientKey | null> {
   if (!providedKey) return null;
-  const keyRecord = db
-    .select()
-    .from(clientKeys)
-    .where(eq(clientKeys.key, providedKey))
-    .get();
+  const keyRecord = db.select().from(clientKeys).where(eq(clientKeys.key, providedKey)).get();
 
   if (keyRecord && keyRecord.isActive) {
     // Update lastUsedAt asynchronously
@@ -470,10 +436,10 @@ export async function validateClientKey(
 
 export function incrementClientKeyTokens(clientKeyId: string, tokens: number): void {
   try {
-    sqlite.run(
-      "UPDATE client_keys SET used_tokens = used_tokens + ? WHERE id = ?",
-      [tokens, clientKeyId]
-    );
+    sqlite.run("UPDATE client_keys SET used_tokens = used_tokens + ? WHERE id = ?", [
+      tokens,
+      clientKeyId,
+    ]);
   } catch (e) {
     console.error("Failed to increment key tokens:", e);
   }

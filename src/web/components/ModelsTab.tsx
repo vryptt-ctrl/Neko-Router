@@ -1,33 +1,33 @@
-import React, { useEffect, useMemo, useState } from "react";
 import {
-  Boxes,
-  Copy,
-  Check,
-  Search,
-  Loader2,
-  KeyRound,
   Activity,
-  Gauge,
-  Zap,
-  Hash,
+  AlertTriangle,
+  Boxes,
+  Brain,
+  Check,
   ChevronDown,
   ChevronUp,
-  Layers,
-  Eye,
-  Brain,
-  Wrench,
-  AlertTriangle,
   Clock,
+  Copy,
+  Eye,
+  Gauge,
+  Hash,
+  KeyRound,
+  Layers,
+  Loader2,
+  Search,
   ShieldCheck,
   Shuffle,
+  Wrench,
+  Zap,
 } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import {
   apiRequest,
   type ClientKeyItem,
   type RouterModelItem,
   type RouterModelsResponse,
 } from "../lib/api";
-import { useAutoRefresh } from "../hooks/useAutoRefresh";
 
 function formatCompact(value: number | undefined | null): string {
   const n = Number(value || 0);
@@ -155,7 +155,7 @@ function StatCard({
 function StatusBadge({ status }: { status: string }) {
   return (
     <span
-      className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold capitalize ${ STATUS_STYLES[status] || STATUS_STYLES.idle }`}
+      className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold capitalize ${STATUS_STYLES[status] || STATUS_STYLES.idle}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[status] || STATUS_DOT.idle}`} />
       <span>{status}</span>
@@ -180,8 +180,8 @@ function ModelsEmptyState({
         {hasNoProviders
           ? "This client key has no upstream providers enabled, so it cannot access any model. Open Client Access Keys → provider permissions to enable at least one provider."
           : hasModels
-          ? "No enabled models were found on the active upstream providers. Enable models in Upstream Providers first."
-          : "Try clearing the search query or switching the provider filter."}
+            ? "No enabled models were found on the active upstream providers. Enable models in Upstream Providers first."
+            : "Try clearing the search query or switching the provider filter."}
       </p>
     </>
   );
@@ -195,9 +195,7 @@ function ModelDetails({ model }: { model: RouterModelItem }) {
         <div className="text-[10px] font-bold tracking-wider uppercase text-fg-muted">
           Model Information
         </div>
-        <p className="text-fg-muted">
-          {model.description || "No description available."}
-        </p>
+        <p className="text-fg-muted">{model.description || "No description available."}</p>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-1">
           <span className="text-fg-muted">Router ID</span>
           <code className="font-mono text-fg break-all">{model.id}</code>
@@ -314,7 +312,7 @@ export const ModelsTab: React.FC = () => {
     setError("");
     try {
       const res = await apiRequest<RouterModelsResponse>(
-        `/api/models${keyId ? `?keyId=${encodeURIComponent(keyId)}` : ""}`
+        `/api/models${keyId ? `?keyId=${encodeURIComponent(keyId)}` : ""}`,
       );
       setData(res);
     } catch (e: any) {
@@ -335,15 +333,11 @@ export const ModelsTab: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKeyId]);
 
-  useAutoRefresh(
-    () => loadModels(selectedKeyId, true),
-    30000,
-    Boolean(selectedKeyId)
-  );
+  useAutoRefresh(() => loadModels(selectedKeyId, true), 30000, Boolean(selectedKeyId));
 
   const selectedKey = useMemo(
     () => keys.find((k) => k.id === selectedKeyId) || null,
-    [keys, selectedKeyId]
+    [keys, selectedKeyId],
   );
 
   const providers = useMemo(() => {
@@ -379,8 +373,7 @@ export const ModelsTab: React.FC = () => {
     copyText(filteredModels.map((m) => m.id).join("\n"), "__all__");
   };
 
-  const hasNoProviders =
-    Boolean(data?.key) && (data?.key?.allowedProviders?.length || 0) === 0;
+  const hasNoProviders = Boolean(data?.key) && (data?.key?.allowedProviders?.length || 0) === 0;
 
   return (
     <div className="space-y-5">
@@ -392,8 +385,9 @@ export const ModelsTab: React.FC = () => {
             <span>Router Model Catalog</span>
           </h2>
           <p className="text-[11px] text-fg-subtle mt-0.5">
-            Model IDs resolved exactly like <code className="font-mono">/v1/models</code> — copy them straight into
-            your AI client. Filter by client key to see only the models that key can actually use.
+            Model IDs resolved exactly like <code className="font-mono">/v1/models</code> — copy
+            them straight into your AI client. Filter by client key to see only the models that key
+            can actually use.
           </p>
         </div>
         <div className="flex items-center space-x-2 shrink-0">
@@ -408,7 +402,9 @@ export const ModelsTab: React.FC = () => {
             ) : (
               <Copy className="w-3.5 h-3.5" />
             )}
-            <span>{copiedId === "__all__" ? "Copied!" : `Copy IDs (${filteredModels.length})`}</span>
+            <span>
+              {copiedId === "__all__" ? "Copied!" : `Copy IDs (${filteredModels.length})`}
+            </span>
           </button>
         </div>
       </div>
@@ -492,7 +488,7 @@ export const ModelsTab: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line text-[11px]">
             <span className="inline-flex items-center space-x-1.5 font-semibold text-fg">
               <span
-                className={`w-1.5 h-1.5 rounded-full ${ selectedKey.isActive ? "bg-success-solid" : "bg-surface-4" }`}
+                className={`w-1.5 h-1.5 rounded-full ${selectedKey.isActive ? "bg-success-solid" : "bg-surface-4"}`}
               />
               <span>{selectedKey.name}</span>
             </span>
@@ -517,7 +513,8 @@ export const ModelsTab: React.FC = () => {
             )}
             {selectedKey.tokenLimit ? (
               <span className="text-fg-subtle">
-                quota {formatCompact(selectedKey.usedTokens)} / {formatCompact(selectedKey.tokenLimit)} tokens
+                quota {formatCompact(selectedKey.usedTokens)} /{" "}
+                {formatCompact(selectedKey.tokenLimit)} tokens
               </span>
             ) : null}
           </div>
@@ -561,7 +558,11 @@ export const ModelsTab: React.FC = () => {
           />
           <StatCard
             label="Avg Latency"
-            value={data.stats.avg_latency_ms > 0 ? `${data.stats.avg_latency_ms.toLocaleString()} ms` : "—"}
+            value={
+              data.stats.avg_latency_ms > 0
+                ? `${data.stats.avg_latency_ms.toLocaleString()} ms`
+                : "—"
+            }
             hint="weighted by requests"
             icon={<Gauge className="w-3.5 h-3.5" />}
             accent="bg-warning-bg text-warning-fg"
@@ -631,7 +632,7 @@ export const ModelsTab: React.FC = () => {
                           type="button"
                           aria-label={`Copy ${model.id}`}
                           onClick={() => copyText(model.id, model.id)}
-                          className={`p-1.5 rounded border transition-colors cursor-pointer ${ isCopied ? "border-success-border bg-success-bg text-success-fg" : "border-line text-fg-subtle hover:text-fg hover:bg-surface-3" }`}
+                          className={`p-1.5 rounded border transition-colors cursor-pointer ${isCopied ? "border-success-border bg-success-bg text-success-fg" : "border-line text-fg-subtle hover:text-fg hover:bg-surface-3"}`}
                         >
                           {isCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                         </button>
@@ -764,7 +765,7 @@ export const ModelsTab: React.FC = () => {
                                   e.stopPropagation();
                                   copyText(model.id, model.id);
                                 }}
-                                className={`mt-0.5 p-1 rounded border transition-colors cursor-pointer ${ isCopied ? "border-success-border bg-success-bg text-success-fg" : "border-line text-fg-subtle hover:text-fg hover:bg-surface-3" }`}
+                                className={`mt-0.5 p-1 rounded border transition-colors cursor-pointer ${isCopied ? "border-success-border bg-success-bg text-success-fg" : "border-line text-fg-subtle hover:text-fg hover:bg-surface-3"}`}
                                 title="Copy model ID"
                               >
                                 {isCopied ? (
@@ -779,7 +780,9 @@ export const ModelsTab: React.FC = () => {
                                 </code>
                                 <span className="block text-[10px] text-fg-subtle mt-0.5 break-all">
                                   {model.name}
-                                  {model.root && model.root !== model.id ? ` · root: ${model.root}` : ""}
+                                  {model.root && model.root !== model.id
+                                    ? ` · root: ${model.root}`
+                                    : ""}
                                 </span>
                               </div>
                             </div>
@@ -800,10 +803,10 @@ export const ModelsTab: React.FC = () => {
                           </td>
                           <td className="px-4 py-3 align-top">
                             <span
-                              className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold capitalize ${ STATUS_STYLES[model.status] || STATUS_STYLES.idle }`}
+                              className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold capitalize ${STATUS_STYLES[model.status] || STATUS_STYLES.idle}`}
                             >
                               <span
-                                className={`w-1.5 h-1.5 rounded-full ${ STATUS_DOT[model.status] || STATUS_DOT.idle }`}
+                                className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[model.status] || STATUS_DOT.idle}`}
                               />
                               <span>{model.status}</span>
                             </span>
@@ -859,13 +862,13 @@ export const ModelsTab: React.FC = () => {
                           </td>
                         </tr>
 
- {isExpanded && (
- <tr className="bg-surface-2">
- <td colSpan={12} className="px-5 py-4">
- <ModelDetails model={model} />
- </td>
- </tr>
- )}
+                        {isExpanded && (
+                          <tr className="bg-surface-2">
+                            <td colSpan={12} className="px-5 py-4">
+                              <ModelDetails model={model} />
+                            </td>
+                          </tr>
+                        )}
                       </React.Fragment>
                     );
                   })
@@ -882,8 +885,8 @@ export const ModelsTab: React.FC = () => {
                 {selectedKey ? ` accessible by “${selectedKey.name}”` : " across all providers"}
               </span>
               <span>
-                Copy an ID and use it directly as the <code className="font-mono">model</code> parameter via the
-                router.
+                Copy an ID and use it directly as the <code className="font-mono">model</code>{" "}
+                parameter via the router.
               </span>
             </div>
           )}

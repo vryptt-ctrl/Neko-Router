@@ -1,16 +1,16 @@
+import { and, eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../db";
-import { upstreamKeys, clientKeys, apiKeys } from "../db/schema";
+import { apiKeys, clientKeys, upstreamKeys } from "../db/schema";
 import { authMiddleware } from "../middleware/auth";
-import { eq, and } from "drizzle-orm";
 import {
   BANDELBANGET_CONFIG,
-  fetchBandelBangetLiveModels,
-  testBandelBangetConnection,
   ensureBandelBangetProviders,
+  fetchBandelBangetLiveModels,
   syncBandelBangetFollowUpstreamModels,
+  testBandelBangetConnection,
 } from "../services/bandelbanget";
-import { parseUpstreamModels, parseUpstreamKeyEntries } from "../services/router";
+import { parseUpstreamKeyEntries, parseUpstreamModels } from "../services/router";
 
 export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
   .use(authMiddleware)
@@ -108,9 +108,9 @@ export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
       body: t.Optional(
         t.Object({
           key: t.Optional(t.String()),
-        })
+        }),
       ),
-    }
+    },
   )
   // 5. Toggle provider active state
   .post(
@@ -135,7 +135,7 @@ export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
         id: t.String(),
         isActive: t.Boolean(),
       }),
-    }
+    },
   )
   // 6. Quick create a Follow Upstream key directly for Endpoint & Keys
   .post(
@@ -213,5 +213,5 @@ export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
       body: t.Object({
         name: t.Optional(t.String()),
       }),
-    }
+    },
   );

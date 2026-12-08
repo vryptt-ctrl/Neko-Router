@@ -1,6 +1,6 @@
-import * as cheerio from "cheerio";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import * as cheerio from "cheerio";
 import { search as duckDuckScrapeSearch, SafeSearchType } from "duck-duck-scrape";
 
 const DEFAULT_TIMEOUT = 20000;
@@ -13,8 +13,7 @@ const MAX_REDIRECTS = 5;
 const FETCH_CACHE_TTL_MS = 3 * 60 * 1000;
 const FETCH_CACHE_MAX_ENTRIES = 100;
 
-const LYNX_UA =
-  "Lynx/2.8.9rel.1 libwww-FM/2.14 SSL-MM/1.4.1 OpenSSL/1.0.2k-fips";
+const LYNX_UA = "Lynx/2.8.9rel.1 libwww-FM/2.14 SSL-MM/1.4.1 OpenSSL/1.0.2k-fips";
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
@@ -42,7 +41,7 @@ export interface WebFetchResult {
 async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
-  timeoutMs = DEFAULT_TIMEOUT
+  timeoutMs = DEFAULT_TIMEOUT,
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -113,11 +112,7 @@ function getCachedSearch(key: string): SearchCacheEntry | null {
   return entry;
 }
 
-function setCachedSearch(
-  key: string,
-  provider: string,
-  results: WebSearchResult[]
-): void {
+function setCachedSearch(key: string, provider: string, results: WebSearchResult[]): void {
   if (results.length === 0) return;
   if (searchCache.size >= SEARCH_CACHE_MAX_ENTRIES) {
     const oldestKey = searchCache.keys().next().value;
@@ -152,16 +147,10 @@ function clearEngineCooldown(engine: SearchEngine): void {
   getEngineGroupState(engine.group).cooldownUntil = 0;
 }
 
-function withEngineSlot<T>(
-  engine: SearchEngine,
-  fn: () => Promise<T>
-): Promise<T> {
+function withEngineSlot<T>(engine: SearchEngine, fn: () => Promise<T>): Promise<T> {
   const state = getEngineGroupState(engine.group);
   const run = state.chain.then(async () => {
-    const waitUntil = Math.max(
-      state.lastRequestAt + engine.minIntervalMs,
-      state.cooldownUntil
-    );
+    const waitUntil = Math.max(state.lastRequestAt + engine.minIntervalMs, state.cooldownUntil);
     const waitMs = waitUntil - Date.now();
     if (waitMs > 0) await sleep(waitMs);
     try {
@@ -172,7 +161,7 @@ function withEngineSlot<T>(
   });
   state.chain = run.then(
     () => undefined,
-    () => undefined
+    () => undefined,
   );
   return run;
 }
@@ -194,22 +183,14 @@ async function fetchDuckDuckGoLite(query: string): Promise<Response> {
   const url = new URL("https://lite.duckduckgo.com/lite/");
   url.searchParams.set("q", query);
   url.searchParams.set("kl", "wt-wt");
-  return fetchWithTimeout(
-    url.toString(),
-    { method: "GET", headers: getSearchHeaders() },
-    15000
-  );
+  return fetchWithTimeout(url.toString(), { method: "GET", headers: getSearchHeaders() }, 15000);
 }
 
 async function fetchDuckDuckGoHtml(query: string): Promise<Response> {
   const url = new URL("https://html.duckduckgo.com/html/");
   url.searchParams.set("q", query);
   url.searchParams.set("kl", "wt-wt");
-  return fetchWithTimeout(
-    url.toString(),
-    { method: "GET", headers: getSearchHeaders() },
-    15000
-  );
+  return fetchWithTimeout(url.toString(), { method: "GET", headers: getSearchHeaders() }, 15000);
 }
 
 function parseDuckDuckGoLite(html: string): WebSearchResult[] {
@@ -224,12 +205,7 @@ function parseDuckDuckGoLite(html: string): WebSearchResult[] {
     const row = $(element).closest("tr");
     let snippet = row.find(".result-snippet").text().replace(/\s+/g, " ").trim();
     if (!snippet) {
-      snippet = row
-        .next()
-        .find(".result-snippet")
-        .text()
-        .replace(/\s+/g, " ")
-        .trim();
+      snippet = row.next().find(".result-snippet").text().replace(/\s+/g, " ").trim();
     }
     if (!snippet) {
       snippet = row.next().text().replace(/\s+/g, " ").trim();
@@ -251,11 +227,7 @@ function parseDuckDuckGoHtml(html: string): WebSearchResult[] {
     if (!title || !url) return;
 
     const container = $(element).closest(".result");
-    let snippet = container
-      .find(".result__snippet")
-      .text()
-      .replace(/\s+/g, " ")
-      .trim();
+    let snippet = container.find(".result__snippet").text().replace(/\s+/g, " ").trim();
     if (!snippet) {
       snippet = $(element)
         .closest(".result__body")
@@ -301,10 +273,7 @@ function decodeHtmlEntities(text: string): string {
   return text.replace(/&(#x?[0-9a-f]+|[a-z][a-z0-9]+);/gi, (match, entity: string) => {
     if (entity.startsWith("#")) {
       const isHex = entity[1]?.toLowerCase() === "x";
-      const code = Number.parseInt(
-        isHex ? entity.slice(2) : entity.slice(1),
-        isHex ? 16 : 10
-      );
+      const code = Number.parseInt(isHex ? entity.slice(2) : entity.slice(1), isHex ? 16 : 10);
       if (Number.isFinite(code) && code > 0 && code <= 0x10ffff) {
         try {
           return String.fromCodePoint(code);
@@ -339,8 +308,7 @@ function shuffle<T>(items: T[]): T[] {
 function getBrowserHeaders(referer: string): Record<string, string> {
   return {
     "User-Agent": BROWSER_UA,
-    Accept:
-      "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
     "Cache-Control": "no-cache",
     Pragma: "no-cache",
@@ -353,15 +321,13 @@ function getBrowserHeaders(referer: string): Record<string, string> {
 function looksLikeSearchChallenge(status: number, html: string): boolean {
   if (status === 202 || status === 403 || status === 429) return true;
   return /anubis_challenge|challenge-form|anomaly-modal|unusual traffic|g-recaptcha|h-captcha|id=["']captcha["']/i.test(
-    html
+    html,
   );
 }
 
 function looksLikeDuckDuckGoChallenge(status: number, html: string): boolean {
   if (status === 202 || status === 403 || status === 429) return true;
-  return /anomaly-modal|challenge-form|bots use DuckDuckGo|id=["']captcha["']/i.test(
-    html
-  );
+  return /anomaly-modal|challenge-form|bots use DuckDuckGo|id=["']captcha["']/i.test(html);
 }
 
 function unwrapYahooUrl(href?: string): string | null {
@@ -382,10 +348,7 @@ function unwrapYahooUrl(href?: string): string | null {
   return null;
 }
 
-async function searchYahoo(
-  query: string,
-  limit: number
-): Promise<WebSearchResult[]> {
+async function searchYahoo(query: string, limit: number): Promise<WebSearchResult[]> {
   const url = new URL("https://search.yahoo.com/search");
   url.searchParams.set("p", query);
   url.searchParams.set("fr2", "p:s,v:w,m:sa:all");
@@ -393,7 +356,7 @@ async function searchYahoo(
   const response = await fetchWithTimeout(
     url.toString(),
     { headers: getBrowserHeaders("https://search.yahoo.com/") },
-    15000
+    15000,
   );
   const html = await response.text();
 
@@ -412,20 +375,10 @@ async function searchYahoo(
     if (anchor.length === 0) anchor = $(element).find("a[href]").first();
 
     const target = unwrapYahooUrl(anchor.attr("href"));
-    const title = $(element)
-      .find("h3")
-      .first()
-      .text()
-      .replace(/\s+/g, " ")
-      .trim();
+    const title = $(element).find("h3").first().text().replace(/\s+/g, " ").trim();
     if (!target || !title) return;
 
-    const snippet = $(element)
-      .find(".compText")
-      .first()
-      .text()
-      .replace(/\s+/g, " ")
-      .trim();
+    const snippet = $(element).find(".compText").first().text().replace(/\s+/g, " ").trim();
 
     results.push({ title, url: target, snippet });
   });
@@ -433,46 +386,31 @@ async function searchYahoo(
   return results;
 }
 
-async function searchDuckDuckGoLite(
-  query: string,
-  limit: number
-): Promise<WebSearchResult[]> {
+async function searchDuckDuckGoLite(query: string, limit: number): Promise<WebSearchResult[]> {
   const response = await fetchDuckDuckGoLite(query);
   const html = await response.text();
 
   if (looksLikeDuckDuckGoChallenge(response.status, html)) {
-    throw new SearchRateLimitError(
-      `DuckDuckGo Lite HTTP ${response.status}`,
-      30000
-    );
+    throw new SearchRateLimitError(`DuckDuckGo Lite HTTP ${response.status}`, 30000);
   }
   if (!response.ok) throw new Error(`DuckDuckGo Lite HTTP ${response.status}`);
 
   return parseDuckDuckGoLite(html).slice(0, limit);
 }
 
-async function searchDuckDuckGoHtml(
-  query: string,
-  limit: number
-): Promise<WebSearchResult[]> {
+async function searchDuckDuckGoHtml(query: string, limit: number): Promise<WebSearchResult[]> {
   const response = await fetchDuckDuckGoHtml(query);
   const html = await response.text();
 
   if (looksLikeDuckDuckGoChallenge(response.status, html)) {
-    throw new SearchRateLimitError(
-      `DuckDuckGo HTML HTTP ${response.status}`,
-      30000
-    );
+    throw new SearchRateLimitError(`DuckDuckGo HTML HTTP ${response.status}`, 30000);
   }
   if (!response.ok) throw new Error(`DuckDuckGo HTML HTTP ${response.status}`);
 
   return parseDuckDuckGoHtml(html).slice(0, limit);
 }
 
-async function searchDuckDuckGoScrape(
-  query: string,
-  limit: number
-): Promise<WebSearchResult[]> {
+async function searchDuckDuckGoScrape(query: string, limit: number): Promise<WebSearchResult[]> {
   try {
     const data = await duckDuckScrapeSearch(
       query,
@@ -480,7 +418,7 @@ async function searchDuckDuckGoScrape(
         safeSearch: SafeSearchType.MODERATE,
         region: "wt-wt",
       },
-      { timeout: 15000 }
+      { timeout: 15000 },
     );
 
     if (data.noResults || !Array.isArray(data.results)) return [];
@@ -490,17 +428,12 @@ async function searchDuckDuckGoScrape(
       .map((result) => ({
         title: cleanHtmlText(result.title || ""),
         url: result.url || "",
-        snippet: cleanHtmlText(
-          result.description || result.rawDescription || ""
-        ),
+        snippet: cleanHtmlText(result.description || result.rawDescription || ""),
       }))
       .filter((result) => result.title && result.url);
   } catch (error: any) {
     if (/anomaly|too quickly|rate limit/i.test(error?.message || "")) {
-      throw new SearchRateLimitError(
-        `DuckDuckGo Scrape: ${error.message}`,
-        30000
-      );
+      throw new SearchRateLimitError(`DuckDuckGo Scrape: ${error.message}`, 30000);
     }
     throw error;
   }
@@ -553,7 +486,7 @@ const SEARCH_DEADLINE_MS = 15000;
 
 function runEnginePool(
   query: string,
-  cacheKey: string
+  cacheKey: string,
 ): Promise<{ provider: string; results: WebSearchResult[] }> {
   const engines = shuffle(SEARCH_ENGINES);
 
@@ -636,11 +569,11 @@ function runEnginePool(
           }
           reject(
             new Error(
-              `Search timed out after ${SEARCH_DEADLINE_MS}ms (${errors.join("; ") || "no engine responded"})`
-            )
+              `Search timed out after ${SEARCH_DEADLINE_MS}ms (${errors.join("; ") || "no engine responded"})`,
+            ),
           );
         });
-      }, SEARCH_DEADLINE_MS)
+      }, SEARCH_DEADLINE_MS),
     );
 
     engines.forEach((engine, index) => {
@@ -648,19 +581,14 @@ function runEnginePool(
         launch(engine);
         return;
       }
-      timers.push(
-        setTimeout(() => launch(engine), index * SEARCH_ENGINE_STAGGER_MS)
-      );
+      timers.push(setTimeout(() => launch(engine), index * SEARCH_ENGINE_STAGGER_MS));
     });
 
     maybeFinish();
   });
 }
 
-export async function searchDuckDuckGo(
-  query: string,
-  maxResults = 5
-): Promise<WebSearchResponse> {
+export async function searchDuckDuckGo(query: string, maxResults = 5): Promise<WebSearchResponse> {
   if (!query || typeof query !== "string") {
     throw new Error("Search query must be a non-empty string");
   }
@@ -803,7 +731,7 @@ function getCharset(contentType: string): string {
 async function readTextLimited(
   response: Response,
   maxBytes: number,
-  contentType: string
+  contentType: string,
 ): Promise<{ text: string; truncated: boolean }> {
   if (!response.body) {
     return { text: await response.text(), truncated: false };
@@ -866,7 +794,7 @@ function isTextualContentType(contentType: string): boolean {
 
 function extractReadableHtml(
   html: string,
-  maxChars: number
+  maxChars: number,
 ): { title: string; content: string; truncated: boolean } {
   const $ = cheerio.load(html);
 
@@ -880,9 +808,7 @@ function extractReadableHtml(
   let main = $('article, main, [role="main"]');
   if (main.length === 0) main = $("body");
 
-  main
-    .find('[style*="display:none"], [style*="display: none"], .hidden, .hide')
-    .remove();
+  main.find('[style*="display:none"], [style*="display: none"], .hidden, .hide').remove();
 
   const lines: string[] = [];
   const softCap = maxChars + Math.max(2000, Math.floor(maxChars * 0.5));
@@ -914,8 +840,7 @@ function extractReadableHtml(
   let cleanText = lines.join("\n\n");
   if (!cleanText || cleanText.length < 50) {
     const bodyText = $("body").text();
-    const cappedBody =
-      bodyText.length > maxChars * 4 ? bodyText.slice(0, maxChars * 4) : bodyText;
+    const cappedBody = bodyText.length > maxChars * 4 ? bodyText.slice(0, maxChars * 4) : bodyText;
     cleanText = cappedBody
       .replace(/\n\s*\n+/g, "\n")
       .replace(/[ \t]+/g, " ")
@@ -974,19 +899,16 @@ function getResponseByteCap(limit: number, contentType: string): number {
   if (/json/i.test(contentType) || /(?:application|text)\/xml/i.test(contentType)) {
     return MAX_RESPONSE_BYTES;
   }
-  return Math.min(
-    MAX_RESPONSE_BYTES,
-    Math.max(MIN_RESPONSE_BYTES, limit * 16 + 64 * 1024)
-  );
+  return Math.min(MAX_RESPONSE_BYTES, Math.max(MIN_RESPONSE_BYTES, limit * 16 + 64 * 1024));
 }
 
 export async function fetchWebPage(
   input: string,
-  maxChars = DEFAULT_MAX_CONTENT_LENGTH
+  maxChars = DEFAULT_MAX_CONTENT_LENGTH,
 ): Promise<WebFetchResult> {
   const limit = Math.min(
     Math.max(Math.floor(Number(maxChars) || DEFAULT_MAX_CONTENT_LENGTH), 500),
-    MAX_CONTENT_LENGTH_CAP
+    MAX_CONTENT_LENGTH_CAP,
   );
 
   const cacheKey = getFetchCacheKey(normalizeTargetUrl(input), limit);
@@ -1007,10 +929,7 @@ export async function fetchWebPage(
   }
 }
 
-async function fetchWebPageUncached(
-  input: string,
-  limit: number
-): Promise<WebFetchResult> {
+async function fetchWebPageUncached(input: string, limit: number): Promise<WebFetchResult> {
   let targetUrl = normalizeTargetUrl(input);
   let response: Response | null = null;
 
@@ -1055,7 +974,7 @@ async function fetchWebPageUncached(
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
     throw new Error(
-      `Request failed with HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ""}`
+      `Request failed with HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ""}`,
     );
   }
 
@@ -1063,7 +982,7 @@ async function fetchWebPageUncached(
   const textResult = await readTextLimited(
     response,
     getResponseByteCap(limit, contentType),
-    contentType
+    contentType,
   );
   const rawData = textResult.text;
   const byteTruncated = textResult.truncated;

@@ -1,5 +1,6 @@
-import React, { useState } from "react";
-import { Ticket, UserRound, Lock, ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, Ticket, UserRound } from "lucide-react";
+import type React from "react";
+import { useState } from "react";
 import { apiRequest } from "../lib/api";
 
 interface RegisterScreenProps {
@@ -11,9 +12,7 @@ function getInviteFromUrl(): string {
   return new URLSearchParams(window.location.search).get("invite") || "";
 }
 
-export const RegisterScreen: React.FC<RegisterScreenProps> = ({
-  onRegisterSuccess,
-}) => {
+export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onRegisterSuccess }) => {
   const [inviteCode, setInviteCode] = useState(getInviteFromUrl);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -69,9 +68,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
             alt="Neko-Router"
             className="inline-block w-12 h-12 rounded-lg border border-line shadow-popover mb-3"
           />
-          <h1 className="text-xl font-bold tracking-tight text-fg">
-            Join Neko-Router
-          </h1>
+          <h1 className="text-xl font-bold tracking-tight text-fg">Join Neko-Router</h1>
           <p className="mt-1 text-xs text-fg-subtle">
             Create your account with an invite code from the owner
           </p>
@@ -85,9 +82,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">
-              Invite Code
-            </label>
+            <label className="block text-xs font-medium text-fg-muted mb-1">Invite Code</label>
             <div className="relative">
               <input
                 type="text"
@@ -103,9 +98,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">
-              Username
-            </label>
+            <label className="block text-xs font-medium text-fg-muted mb-1">Username</label>
             <div className="relative">
               <input
                 type="text"
@@ -140,9 +133,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">
-              Confirm Password
-            </label>
+            <label className="block text-xs font-medium text-fg-muted mb-1">Confirm Password</label>
             <div className="relative">
               <input
                 type="password"

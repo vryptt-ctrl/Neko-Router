@@ -1,52 +1,77 @@
+import { desc, eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../db";
 import { upstreamKeys } from "../db/schema";
 import { authMiddleware } from "../middleware/auth";
-import { eq, desc } from "drizzle-orm";
 import {
-  getBaseUrl,
-  getApiKeyForUpstream,
-  parseUpstreamKeys,
-  parseUpstreamKeyEntries,
-  parseUpstreamModels,
-  type UpstreamKeyEntry,
-} from "../services/router";
-import {
-  requestGitHubDeviceCode,
-  pollGitHubDeviceToken,
-  getCopilotInternalToken,
-  fetchCopilotLiveModels,
-  GITHUB_COPILOT_CONFIG,
-  COPILOT_DEFAULT_MODELS,
-} from "../services/copilot";
-import {
+  ANTIGRAVITY_CONFIG,
+  ANTIGRAVITY_DEFAULT_MODELS,
   buildAntigravityAuthUrl,
   exchangeAntigravityCode,
   fetchAntigravityModels,
-  ANTIGRAVITY_CONFIG,
-  ANTIGRAVITY_DEFAULT_MODELS,
 } from "../services/antigravity";
+import { fetchBandelBangetLiveModels } from "../services/bandelbanget";
 import {
   buildCodexAuthUrl,
-  exchangeCodexCode,
-  generatePkce,
-  startCodexCallbackServer,
-  getCodexSession,
-  removeCodexSession,
-  extractCodexJwtClaims,
   CODEX_CONFIG,
   CODEX_DEFAULT_MODELS,
+  exchangeCodexCode,
+  extractCodexJwtClaims,
+  generatePkce,
+  getCodexSession,
+  removeCodexSession,
+  startCodexCallbackServer,
 } from "../services/codex";
-import { fetchBandelBangetLiveModels } from "../services/bandelbanget";
+import {
+  COPILOT_DEFAULT_MODELS,
+  fetchCopilotLiveModels,
+  GITHUB_COPILOT_CONFIG,
+  getCopilotInternalToken,
+  pollGitHubDeviceToken,
+  requestGitHubDeviceCode,
+} from "../services/copilot";
+import {
+  getApiKeyForUpstream,
+  getBaseUrl,
+  parseUpstreamKeyEntries,
+  parseUpstreamKeys,
+  parseUpstreamModels,
+  type UpstreamKeyEntry,
+} from "../services/router";
 
 const adjectives = [
-  "hyper", "quantum", "stellar", "apex", "swift", "cyber", "turbo",
-  "neon", "vivid", "sonic", "ultra", "prime", "shadow", "cosmic", "emerald"
+  "hyper",
+  "quantum",
+  "stellar",
+  "apex",
+  "swift",
+  "cyber",
+  "turbo",
+  "neon",
+  "vivid",
+  "sonic",
+  "ultra",
+  "prime",
+  "shadow",
+  "cosmic",
+  "emerald",
 ];
 
 const nouns = [
-  "falcon", "lynx", "neko", "panther", "router", "gateway", "pulse",
-  "engine", "spark", "node", "core", "vertex", "nexus", "orbit"
+  "falcon",
+  "lynx",
+  "neko",
+  "panther",
+  "router",
+  "gateway",
+  "pulse",
+  "engine",
+  "spark",
+  "node",
+  "core",
+  "vertex",
+  "nexus",
+  "orbit",
 ];
 
 function generateRandomAlias(): string {
@@ -66,7 +91,7 @@ function maskKey(key: string): string {
 export function parseRawKeysInput(
   rawKeys: string,
   defaultPrefix = "API Key",
-  startIndex = 1
+  startIndex = 1,
 ): Array<{ name: string; key: string }> {
   if (!rawKeys || !rawKeys.trim()) return [];
 
@@ -80,7 +105,10 @@ export function parseRawKeysInput(
 
     // Check if comma-separated on a single line (unless the line has label: key format)
     if (trimmedLine.includes(",") && !trimmedLine.includes(":")) {
-      const parts = trimmedLine.split(",").map((p) => p.trim()).filter(Boolean);
+      const parts = trimmedLine
+        .split(",")
+        .map((p) => p.trim())
+        .filter(Boolean);
       for (const part of parts) {
         const cleanKey = part.replace(/^["']|["']$/g, "").trim();
         if (cleanKey.length > 0) {
@@ -123,7 +151,7 @@ export function parseRawKeysInput(
 async function testSingleKey(
   provider: "openai" | "anthropic",
   baseUrl: string | null,
-  key: string
+  key: string,
 ): Promise<{ success: boolean; latencyMs: number; error?: string; message?: string }> {
   const startTime = performance.now();
   const effectiveBaseUrl =
@@ -134,7 +162,10 @@ async function testSingleKey(
         : "https://api.anthropic.com";
 
   // Check if token is a GitHub Copilot token (starts with ghu_ or gho_)
-  const isCopilot = key.startsWith("ghu_") || key.startsWith("gho_") || effectiveBaseUrl.includes("githubcopilot.com");
+  const isCopilot =
+    key.startsWith("ghu_") ||
+    key.startsWith("gho_") ||
+    effectiveBaseUrl.includes("githubcopilot.com");
   if (isCopilot) {
     if (key.startsWith("ghu_") || key.startsWith("gho_")) {
       try {
@@ -152,7 +183,9 @@ async function testSingleKey(
         const latencyMs = Math.round(performance.now() - startTime);
         if (res.ok) {
           const data = (await res.json()) as any;
-          const expDate = data?.expires_at ? new Date(data.expires_at * 1000).toLocaleTimeString() : "";
+          const expDate = data?.expires_at
+            ? new Date(data.expires_at * 1000).toLocaleTimeString()
+            : "";
           return {
             success: true,
             latencyMs,
@@ -206,7 +239,11 @@ async function testSingleKey(
       }
     } catch (e: any) {
       const latencyMs = Math.round(performance.now() - startTime);
-      return { success: false, latencyMs, error: e?.message || "Connection to Google OAuth timed out" };
+      return {
+        success: false,
+        latencyMs,
+        error: e?.message || "Connection to Google OAuth timed out",
+      };
     }
   }
 
@@ -301,28 +338,34 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
       body: t.Object({
         deviceCode: t.String(),
       }),
-    }
+    },
   )
   .post(
     "/antigravity/auth-url",
     async ({ body, set }) => {
       try {
-        const redirectUri = body?.redirectUri || ANTIGRAVITY_CONFIG.REDIRECT_URI || "http://localhost:51121/oauth-callback";
+        const redirectUri =
+          body?.redirectUri ||
+          ANTIGRAVITY_CONFIG.REDIRECT_URI ||
+          "http://localhost:51121/oauth-callback";
         const state = `ag_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         const authUrl = buildAntigravityAuthUrl(redirectUri, state);
         return { success: true, authUrl, state, redirectUri };
       } catch (err: any) {
         set.status = 500;
-        return { success: false, error: err?.message || "Failed to generate Antigravity authorization URL" };
+        return {
+          success: false,
+          error: err?.message || "Failed to generate Antigravity authorization URL",
+        };
       }
     },
     {
       body: t.Optional(
         t.Object({
           redirectUri: t.Optional(t.String()),
-        })
+        }),
       ),
-    }
+    },
   )
   .post(
     "/antigravity/exchange",
@@ -333,11 +376,17 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
           set.status = 400;
           return { success: false, error: "Authorization code is required" };
         }
-        const data = await exchangeAntigravityCode(code.trim(), redirectUri || ANTIGRAVITY_CONFIG.REDIRECT_URI || "http://localhost:51121/oauth-callback");
+        const data = await exchangeAntigravityCode(
+          code.trim(),
+          redirectUri || ANTIGRAVITY_CONFIG.REDIRECT_URI || "http://localhost:51121/oauth-callback",
+        );
         return { success: true, ...data };
       } catch (err: any) {
         set.status = 500;
-        return { success: false, error: err?.message || "Failed to exchange Antigravity authorization code" };
+        return {
+          success: false,
+          error: err?.message || "Failed to exchange Antigravity authorization code",
+        };
       }
     },
     {
@@ -345,39 +394,39 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         code: t.String(),
         redirectUri: t.Optional(t.String()),
       }),
-    }
+    },
   )
-  .post(
-    "/codex/auth-url",
-    async ({ set }) => {
-      try {
-        const { codeVerifier, codeChallenge } = generatePkce();
-        const state = `cx_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        const authUrl = buildCodexAuthUrl(state, codeChallenge);
+  .post("/codex/auth-url", async ({ set }) => {
+    try {
+      const { codeVerifier, codeChallenge } = generatePkce();
+      const state = `cx_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const authUrl = buildCodexAuthUrl(state, codeChallenge);
 
-        // Start local callback listener on port 1455
-        const serverResult = startCodexCallbackServer({
-          state,
-          codeVerifier,
-          redirectUri: CODEX_CONFIG.REDIRECT_URI,
-          status: "pending",
-          createdAt: Date.now(),
-        });
+      // Start local callback listener on port 1455
+      const serverResult = startCodexCallbackServer({
+        state,
+        codeVerifier,
+        redirectUri: CODEX_CONFIG.REDIRECT_URI,
+        status: "pending",
+        createdAt: Date.now(),
+      });
 
-        return {
-          success: true,
-          authUrl,
-          state,
-          codeVerifier,
-          localPort: serverResult.port,
-          serverRunning: serverResult.success,
-        };
-      } catch (err: any) {
-        set.status = 500;
-        return { success: false, error: err?.message || "Failed to generate OpenAI Codex authorization URL" };
-      }
+      return {
+        success: true,
+        authUrl,
+        state,
+        codeVerifier,
+        localPort: serverResult.port,
+        serverRunning: serverResult.success,
+      };
+    } catch (err: any) {
+      set.status = 500;
+      return {
+        success: false,
+        error: err?.message || "Failed to generate OpenAI Codex authorization URL",
+      };
     }
-  )
+  })
   .get(
     "/codex/status",
     ({ query: { state }, set }) => {
@@ -403,7 +452,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
       query: t.Object({
         state: t.String(),
       }),
-    }
+    },
   )
   .post(
     "/codex/exchange",
@@ -430,12 +479,15 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         const data = await exchangeCodexCode(
           cleanCode,
           codeVerifier.trim(),
-          redirectUri || CODEX_CONFIG.REDIRECT_URI
+          redirectUri || CODEX_CONFIG.REDIRECT_URI,
         );
         return { success: true, ...data };
       } catch (err: any) {
         set.status = 500;
-        return { success: false, error: err?.message || "Failed to exchange OpenAI Codex authorization code" };
+        return {
+          success: false,
+          error: err?.message || "Failed to exchange OpenAI Codex authorization code",
+        };
       }
     },
     {
@@ -444,7 +496,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         codeVerifier: t.String(),
         redirectUri: t.Optional(t.String()),
       }),
-    }
+    },
   )
   .post(
     "/codex/import-token",
@@ -475,14 +527,10 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
       body: t.Object({
         accessToken: t.String(),
       }),
-    }
+    },
   )
   .get("/", async () => {
-    const list = db
-      .select()
-      .from(upstreamKeys)
-      .orderBy(desc(upstreamKeys.createdAt))
-      .all();
+    const list = db.select().from(upstreamKeys).orderBy(desc(upstreamKeys.createdAt)).all();
 
     const upstreams = await Promise.all(
       list.map(async (item) => {
@@ -492,11 +540,21 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         let models = parseUpstreamModels(item.models);
 
         // Fetch live models dynamically from BandelBanget upstream if empty
-        if (models.length === 0 && (item.baseUrl?.includes("bandelbanget.xyz") || item.name.toLowerCase().includes("bandelbanget") || item.id === "up_bandelbanget_input" || isFollow)) {
+        if (
+          models.length === 0 &&
+          (item.baseUrl?.includes("bandelbanget.xyz") ||
+            item.name.toLowerCase().includes("bandelbanget") ||
+            item.id === "up_bandelbanget_input" ||
+            isFollow)
+        ) {
           try {
             const live = await fetchBandelBangetLiveModels();
             if (live.length > 0) {
-              models = live.map((m) => ({ id: m.id, name: m.name || m.id, enabled: Boolean(m.enabled) }));
+              models = live.map((m) => ({
+                id: m.id,
+                name: m.name || m.id,
+                enabled: Boolean(m.enabled),
+              }));
               try {
                 db.update(upstreamKeys)
                   .set({ models: JSON.stringify(models) })
@@ -520,7 +578,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
           weight: item.weight,
           createdAt: item.createdAt,
           updatedAt: item.updatedAt,
-          apiKey: isFollow ? "" : (activeEntries[0]?.key || entries[0]?.key || item.apiKey || ""),
+          apiKey: isFollow ? "" : activeEntries[0]?.key || entries[0]?.key || item.apiKey || "",
           apiKeys: entries.map((e) => e.key),
           keyEntries: entries.map((e) => ({
             id: e.id,
@@ -531,24 +589,22 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
           })),
           totalKeysCount: entries.length,
           activeKeysCount: activeEntries.length,
-          maskedKey: isFollow ? "" : maskKey(activeEntries[0]?.key || entries[0]?.key || item.apiKey || ""),
+          maskedKey: isFollow
+            ? ""
+            : maskKey(activeEntries[0]?.key || entries[0]?.key || item.apiKey || ""),
           maskedKeys: entries.map((e) => maskKey(e.key)),
           models,
           totalModelsCount: models.length,
           enabledModelsCount: enabledCount,
           followUpstream: isFollow,
         };
-      })
+      }),
     );
 
     return { upstreams };
   })
   .get("/:id", ({ params: { id }, set }) => {
-    const item = db
-      .select()
-      .from(upstreamKeys)
-      .where(eq(upstreamKeys.id, id))
-      .get();
+    const item = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
     if (!item) {
       set.status = 404;
@@ -573,7 +629,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         followUpstream: isFollow,
         createdAt: item.createdAt,
         updatedAt: item.updatedAt,
-        apiKey: isFollow ? "" : (activeEntries[0]?.key || entries[0]?.key || item.apiKey || ""),
+        apiKey: isFollow ? "" : activeEntries[0]?.key || entries[0]?.key || item.apiKey || "",
         apiKeys: entries.map((e) => e.key),
         keyEntries: entries,
         totalKeysCount: entries.length,
@@ -585,7 +641,19 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
   .post(
     "/",
     async ({ body, set }) => {
-      const { provider, name, prefix, apiKey, apiKeys, keyEntries, rawKeys, baseUrl, weight, roundRobin, models } = body;
+      const {
+        provider,
+        name,
+        prefix,
+        apiKey,
+        apiKeys,
+        keyEntries,
+        rawKeys,
+        baseUrl,
+        weight,
+        roundRobin,
+        models,
+      } = body;
 
       // Extract and normalize keys list
       let normalizedEntries: UpstreamKeyEntry[] = [];
@@ -646,15 +714,24 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
       }
 
       const id =
-        (body as any).id && typeof (body as any).id === "string" && (body as any).id.trim().length > 0
+        (body as any).id &&
+        typeof (body as any).id === "string" &&
+        (body as any).id.trim().length > 0
           ? (body as any).id.trim()
           : "up_" + crypto.randomUUID().replace(/-/g, "");
       const now = Date.now();
       const firstActive = normalizedEntries.find((k) => k.isActive);
 
       let initialModels = models;
-      if ((!initialModels || !Array.isArray(initialModels) || initialModels.length === 0) && !isFollowUp) {
-        if (baseUrl?.includes("bandelbanget.xyz") || name?.toLowerCase().includes("bandelbanget") || id === "up_bandelbanget_input") {
+      if (
+        (!initialModels || !Array.isArray(initialModels) || initialModels.length === 0) &&
+        !isFollowUp
+      ) {
+        if (
+          baseUrl?.includes("bandelbanget.xyz") ||
+          name?.toLowerCase().includes("bandelbanget") ||
+          id === "up_bandelbanget_input"
+        ) {
           try {
             initialModels = await fetchBandelBangetLiveModels();
           } catch (e) {
@@ -669,12 +746,12 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
           provider,
           name: name?.trim() || generateRandomAlias(),
           prefix: prefix ? prefix.trim() : null,
-          apiKey: isFollowUp ? "" : (firstActive ? firstActive.key : (normalizedEntries[0]?.key || "")),
+          apiKey: isFollowUp ? "" : firstActive ? firstActive.key : normalizedEntries[0]?.key || "",
           apiKeys: JSON.stringify(normalizedEntries),
           models: initialModels ? JSON.stringify(initialModels) : JSON.stringify([]),
           baseUrl: baseUrl?.trim() || null,
           isActive: 1,
-          roundRobin: isFollowUp ? 0 : (roundRobin !== false ? 1 : 0),
+          roundRobin: isFollowUp ? 0 : roundRobin !== false ? 1 : 0,
           weight: weight ?? 1,
           followUpstream: isFollowUp ? 1 : 0,
           createdAt: now,
@@ -689,12 +766,12 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
           provider,
           name: name?.trim() || generateRandomAlias(),
           prefix: prefix ? prefix.trim() : null,
-          apiKey: isFollowUp ? "" : (firstActive ? firstActive.key : (normalizedEntries[0]?.key || "")),
+          apiKey: isFollowUp ? "" : firstActive ? firstActive.key : normalizedEntries[0]?.key || "",
           apiKeys: normalizedEntries.map((e) => e.key),
           keyEntries: normalizedEntries,
           baseUrl: baseUrl?.trim() || null,
           isActive: 1,
-          roundRobin: isFollowUp ? false : (roundRobin !== false),
+          roundRobin: isFollowUp ? false : roundRobin !== false,
           weight: weight ?? 1,
           followUpstream: Boolean(isFollowUp),
         },
@@ -715,8 +792,8 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
               name: t.Optional(t.String()),
               key: t.String(),
               isActive: t.Optional(t.Boolean()),
-            })
-          )
+            }),
+          ),
         ),
         baseUrl: t.Optional(t.String()),
         weight: t.Optional(t.Number()),
@@ -728,20 +805,16 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
               id: t.String(),
               name: t.Optional(t.String()),
               enabled: t.Boolean(),
-            })
-          )
+            }),
+          ),
         ),
       }),
-    }
+    },
   )
   .patch(
     "/:id",
     ({ params: { id }, body, set }) => {
-      const existing = db
-        .select()
-        .from(upstreamKeys)
-        .where(eq(upstreamKeys.id, id))
-        .get();
+      const existing = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
       if (!existing) {
         set.status = 404;
@@ -759,7 +832,8 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
       if (body.isActive !== undefined) updateData.isActive = body.isActive ? 1 : 0;
       if (body.roundRobin !== undefined) updateData.roundRobin = body.roundRobin ? 1 : 0;
       if (body.weight !== undefined) updateData.weight = Math.max(1, body.weight);
-      if (body.followUpstream !== undefined) updateData.followUpstream = body.followUpstream ? 1 : 0;
+      if (body.followUpstream !== undefined)
+        updateData.followUpstream = body.followUpstream ? 1 : 0;
 
       // Multiple keys update - gracefully merge if key is omitted
       if (body.keyEntries !== undefined) {
@@ -782,7 +856,12 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
             id: item.id || `key_${Date.now()}_${idx}`,
             name: item.name?.trim() || existingEntry?.name || `API Key #${idx + 1}`,
             key: actualKey,
-            isActive: item.isActive !== undefined ? item.isActive : (existingEntry ? existingEntry.isActive : true),
+            isActive:
+              item.isActive !== undefined
+                ? item.isActive
+                : existingEntry
+                  ? existingEntry.isActive
+                  : true,
             createdAt: (item as any).createdAt || existingEntry?.createdAt || Date.now(),
             refreshToken: (item as any).refreshToken || existingEntry?.refreshToken || undefined,
             expiresAt: (item as any).expiresAt || existingEntry?.expiresAt || undefined,
@@ -807,9 +886,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
           updateData.apiKey = normalized[0]!.key;
         }
       } else if (body.apiKeys !== undefined) {
-        const cleaned = body.apiKeys
-          .map((k: any) => String(k).trim())
-          .filter((k) => k.length > 0);
+        const cleaned = body.apiKeys.map((k: any) => String(k).trim()).filter((k) => k.length > 0);
         if (cleaned.length > 0) {
           const normalized = cleaned.map((k, idx) => ({
             id: `key_${Date.now()}_${idx}`,
@@ -844,10 +921,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         updateData.models = JSON.stringify(body.models);
       }
 
-      db.update(upstreamKeys)
-        .set(updateData)
-        .where(eq(upstreamKeys.id, id))
-        .run();
+      db.update(upstreamKeys).set(updateData).where(eq(upstreamKeys.id, id)).run();
 
       return { success: true };
     },
@@ -866,8 +940,8 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
               name: t.Optional(t.String()),
               key: t.Optional(t.String()),
               isActive: t.Optional(t.Boolean()),
-            })
-          )
+            }),
+          ),
         ),
         baseUrl: t.Optional(t.Nullable(t.String())),
         isActive: t.Optional(t.Boolean()),
@@ -880,18 +954,14 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
               id: t.String(),
               name: t.Optional(t.String()),
               enabled: t.Boolean(),
-            })
-          )
+            }),
+          ),
         ),
       }),
-    }
+    },
   )
   .delete("/:id", ({ params: { id }, set }) => {
-    const existing = db
-      .select()
-      .from(upstreamKeys)
-      .where(eq(upstreamKeys.id, id))
-      .get();
+    const existing = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
     if (!existing) {
       set.status = 404;
@@ -902,11 +972,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
     return { success: true };
   })
   .post("/:id/fetch-models", async ({ params: { id }, set }) => {
-    const upstream = db
-      .select()
-      .from(upstreamKeys)
-      .where(eq(upstreamKeys.id, id))
-      .get();
+    const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
     if (!upstream) {
       set.status = 404;
@@ -932,8 +998,13 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
     try {
       if (isFollow) {
         try {
-          const targetBase = (upstream.baseUrl || "https://bandelbanget.xyz/v1").replace(/\/+$/, "");
-          const targetUrl = targetBase.endsWith("/v1") ? `${targetBase}/models` : `${targetBase}/v1/models`;
+          const targetBase = (upstream.baseUrl || "https://bandelbanget.xyz/v1").replace(
+            /\/+$/,
+            "",
+          );
+          const targetUrl = targetBase.endsWith("/v1")
+            ? `${targetBase}/models`
+            : `${targetBase}/v1/models`;
           const res = await fetch(targetUrl, {
             headers: key ? { Authorization: `Bearer ${key}` } : { Accept: "application/json" },
             signal: AbortSignal.timeout(15000),
@@ -995,7 +1066,10 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
           }
         } else if (isCodex) {
           fetchedModelIds = [...CODEX_DEFAULT_MODELS];
-        } else if (upstream.baseUrl?.includes("bandelbanget.xyz") || upstream.name.toLowerCase().includes("bandelbanget")) {
+        } else if (
+          upstream.baseUrl?.includes("bandelbanget.xyz") ||
+          upstream.name.toLowerCase().includes("bandelbanget")
+        ) {
           try {
             const liveModels = await fetchBandelBangetLiveModels();
             if (liveModels.length > 0) {
@@ -1040,7 +1114,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
               fetchedModelIds = data.data.map((m: any) => m.id).filter(Boolean);
             }
           }
-        } catch (e) { }
+        } catch (e) {}
 
         // Fallback standard Claude catalog if provider endpoint did not return
         if (fetchedModelIds.length === 0) {
@@ -1097,11 +1171,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
   .post(
     "/:id/models/toggle",
     ({ params: { id }, body, set }) => {
-      const upstream = db
-        .select()
-        .from(upstreamKeys)
-        .where(eq(upstreamKeys.id, id))
-        .get();
+      const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
       if (!upstream) {
         set.status = 404;
@@ -1118,11 +1188,10 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         models = models.map((m) =>
           m.id === body.modelId
             ? {
-              ...m,
-              enabled:
-                body.enabled !== undefined ? body.enabled : !m.enabled,
-            }
-            : m
+                ...m,
+                enabled: body.enabled !== undefined ? body.enabled : !m.enabled,
+              }
+            : m,
         );
       }
 
@@ -1147,14 +1216,10 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         enableAll: t.Optional(t.Boolean()),
         disableAll: t.Optional(t.Boolean()),
       }),
-    }
+    },
   )
   .post("/:id/test", async ({ params: { id }, set }) => {
-    const upstream = db
-      .select()
-      .from(upstreamKeys)
-      .where(eq(upstreamKeys.id, id))
-      .get();
+    const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
     if (!upstream) {
       set.status = 404;
@@ -1170,27 +1235,26 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
     const result = await testSingleKey(
       upstream.provider as "openai" | "anthropic",
       upstream.baseUrl,
-      key
+      key,
     );
     return result;
   })
   .post(
     "/:id/keys",
     ({ params: { id }, body, set }) => {
-      const upstream = db
-        .select()
-        .from(upstreamKeys)
-        .where(eq(upstreamKeys.id, id))
-        .get();
+      const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
       if (!upstream) {
         set.status = 404;
         return { success: false, error: "Upstream not found" };
       }
 
-      if (Boolean((upstream as any).followUpstream)) {
+      if ((upstream as any).followUpstream) {
         set.status = 400;
-        return { success: false, error: "Follow Upstream is a zero-key pass-through provider and cannot accept API keys." };
+        return {
+          success: false,
+          error: "Follow Upstream is a zero-key pass-through provider and cannot accept API keys.",
+        };
       }
 
       const existingEntries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
@@ -1215,7 +1279,9 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
           if (trimmed.length > 0) {
             newEntries.push({
               id: `key_${now}_${idx}_${Math.floor(Math.random() * 1000)}`,
-              name: body.name ? `${body.name.trim()} #${idx + 1}` : `API Key #${existingEntries.length + newEntries.length + 1}`,
+              name: body.name
+                ? `${body.name.trim()} #${idx + 1}`
+                : `API Key #${existingEntries.length + newEntries.length + 1}`,
               key: trimmed,
               isActive: body.isActive !== false,
               createdAt: now,
@@ -1226,7 +1292,11 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
 
       // Support raw text keys
       if (body.rawKeys && body.rawKeys.trim().length > 0) {
-        const parsed = parseRawKeysInput(body.rawKeys, body.name?.trim() || "API Key", existingEntries.length + 1);
+        const parsed = parseRawKeysInput(
+          body.rawKeys,
+          body.name?.trim() || "API Key",
+          existingEntries.length + 1,
+        );
         parsed.forEach((p, idx) => {
           newEntries.push({
             id: `key_${now}_${idx}_${Math.floor(Math.random() * 1000)}`,
@@ -1244,7 +1314,8 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
           if (entry && typeof entry.key === "string" && entry.key.trim().length > 0) {
             newEntries.push({
               id: entry.id || `key_${now}_${idx}_${Math.floor(Math.random() * 1000)}`,
-              name: entry.name?.trim() || `API Key #${existingEntries.length + newEntries.length + 1}`,
+              name:
+                entry.name?.trim() || `API Key #${existingEntries.length + newEntries.length + 1}`,
               key: entry.key.trim(),
               isActive: entry.isActive !== false,
               createdAt: now,
@@ -1298,29 +1369,28 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
               name: t.Optional(t.String()),
               key: t.String(),
               isActive: t.Optional(t.Boolean()),
-            })
-          )
+            }),
+          ),
         ),
       }),
-    }
+    },
   )
   .post(
     "/:id/keys/import",
     ({ params: { id }, body, set }) => {
-      const upstream = db
-        .select()
-        .from(upstreamKeys)
-        .where(eq(upstreamKeys.id, id))
-        .get();
+      const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
       if (!upstream) {
         set.status = 404;
         return { success: false, error: "Upstream not found" };
       }
 
-      if (Boolean((upstream as any).followUpstream)) {
+      if ((upstream as any).followUpstream) {
         set.status = 400;
-        return { success: false, error: "Follow Upstream is a zero-key pass-through provider and cannot accept API keys." };
+        return {
+          success: false,
+          error: "Follow Upstream is a zero-key pass-through provider and cannot accept API keys.",
+        };
       }
 
       const existingEntries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
@@ -1359,7 +1429,9 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         body.keyEntries.forEach((item: any) => {
           if (item && typeof item.key === "string" && item.key.trim().length > 0) {
             candidateEntries.push({
-              name: item.name?.trim() || `${namePrefix} #${existingEntries.length + candidateEntries.length + 1}`,
+              name:
+                item.name?.trim() ||
+                `${namePrefix} #${existingEntries.length + candidateEntries.length + 1}`,
               key: item.key.trim(),
               isActive: item.isActive !== undefined ? item.isActive : defaultActive,
             });
@@ -1450,71 +1522,60 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
               name: t.Optional(t.String()),
               key: t.String(),
               isActive: t.Optional(t.Boolean()),
-            })
-          )
+            }),
+          ),
         ),
         namePrefix: t.Optional(t.String()),
         defaultActive: t.Optional(t.Boolean()),
         skipDuplicates: t.Optional(t.Boolean()),
       }),
-    }
+    },
   )
-  .delete(
-    "/:id/keys/:keyId",
-    ({ params: { id, keyId }, set }) => {
-      const upstream = db
-        .select()
-        .from(upstreamKeys)
-        .where(eq(upstreamKeys.id, id))
-        .get();
+  .delete("/:id/keys/:keyId", ({ params: { id, keyId }, set }) => {
+    const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
-      if (!upstream) {
-        set.status = 404;
-        return { success: false, error: "Upstream not found" };
-      }
-
-      const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
-      const targetIndex = entries.findIndex((e) => e.id === keyId);
-      if (targetIndex === -1) {
-        set.status = 404;
-        return { success: false, error: "Key not found in pool" };
-      }
-
-      const remaining = entries.filter((e) => e.id !== keyId);
-      const firstActive = remaining.find((e) => e.isActive);
-
-      db.update(upstreamKeys)
-        .set({
-          apiKey: firstActive ? firstActive.key : (remaining[0]?.key || ""),
-          apiKeys: JSON.stringify(remaining),
-          updatedAt: Date.now(),
-        })
-        .where(eq(upstreamKeys.id, id))
-        .run();
-
-      return {
-        success: true,
-        message: "Key deleted successfully",
-        totalKeysCount: remaining.length,
-        activeKeysCount: remaining.filter((e) => e.isActive).length,
-        keyEntries: remaining.map((e) => ({
-          id: e.id,
-          name: e.name,
-          maskedKey: maskKey(e.key),
-          isActive: e.isActive,
-          createdAt: e.createdAt,
-        })),
-      };
+    if (!upstream) {
+      set.status = 404;
+      return { success: false, error: "Upstream not found" };
     }
-  )
+
+    const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
+    const targetIndex = entries.findIndex((e) => e.id === keyId);
+    if (targetIndex === -1) {
+      set.status = 404;
+      return { success: false, error: "Key not found in pool" };
+    }
+
+    const remaining = entries.filter((e) => e.id !== keyId);
+    const firstActive = remaining.find((e) => e.isActive);
+
+    db.update(upstreamKeys)
+      .set({
+        apiKey: firstActive ? firstActive.key : remaining[0]?.key || "",
+        apiKeys: JSON.stringify(remaining),
+        updatedAt: Date.now(),
+      })
+      .where(eq(upstreamKeys.id, id))
+      .run();
+
+    return {
+      success: true,
+      message: "Key deleted successfully",
+      totalKeysCount: remaining.length,
+      activeKeysCount: remaining.filter((e) => e.isActive).length,
+      keyEntries: remaining.map((e) => ({
+        id: e.id,
+        name: e.name,
+        maskedKey: maskKey(e.key),
+        isActive: e.isActive,
+        createdAt: e.createdAt,
+      })),
+    };
+  })
   .post(
     "/:id/keys/delete-batch",
     ({ params: { id }, body, set }) => {
-      const upstream = db
-        .select()
-        .from(upstreamKeys)
-        .where(eq(upstreamKeys.id, id))
-        .get();
+      const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
       if (!upstream) {
         set.status = 404;
@@ -1534,7 +1595,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
 
       db.update(upstreamKeys)
         .set({
-          apiKey: firstActive ? firstActive.key : (remaining[0]?.key || ""),
+          apiKey: firstActive ? firstActive.key : remaining[0]?.key || "",
           apiKeys: JSON.stringify(remaining),
           updatedAt: Date.now(),
         })
@@ -1560,16 +1621,12 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
       body: t.Object({
         keyIds: t.Array(t.String()),
       }),
-    }
+    },
   )
   .post(
     "/:id/keys/toggle-all",
     ({ params: { id }, body, set }) => {
-      const upstream = db
-        .select()
-        .from(upstreamKeys)
-        .where(eq(upstreamKeys.id, id))
-        .get();
+      const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
       if (!upstream) {
         set.status = 404;
@@ -1612,16 +1669,12 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         enableAll: t.Optional(t.Boolean()),
         disableAll: t.Optional(t.Boolean()),
       }),
-    }
+    },
   )
   .post(
     "/:id/keys/toggle",
     ({ params: { id }, body, set }) => {
-      const upstream = db
-        .select()
-        .from(upstreamKeys)
-        .where(eq(upstreamKeys.id, id))
-        .get();
+      const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
       if (!upstream) {
         set.status = 404;
@@ -1669,80 +1722,66 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         keyId: t.String(),
         isActive: t.Optional(t.Boolean()),
       }),
-    }
+    },
   )
-  .post(
-    "/:id/keys/:keyId/test",
-    async ({ params: { id, keyId }, set }) => {
-      const upstream = db
-        .select()
-        .from(upstreamKeys)
-        .where(eq(upstreamKeys.id, id))
-        .get();
+  .post("/:id/keys/:keyId/test", async ({ params: { id, keyId }, set }) => {
+    const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
 
-      if (!upstream) {
-        set.status = 404;
-        return { success: false, error: "Upstream not found" };
-      }
+    if (!upstream) {
+      set.status = 404;
+      return { success: false, error: "Upstream not found" };
+    }
 
-      const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
-      const target = entries.find((e) => e.id === keyId);
-      if (!target) {
-        set.status = 404;
-        return { success: false, error: "Key not found in pool" };
-      }
+    const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
+    const target = entries.find((e) => e.id === keyId);
+    if (!target) {
+      set.status = 404;
+      return { success: false, error: "Key not found in pool" };
+    }
 
+    const res = await testSingleKey(
+      upstream.provider as "openai" | "anthropic",
+      upstream.baseUrl,
+      target.key,
+    );
+
+    return {
+      keyId,
+      keyName: target.name,
+      ...res,
+    };
+  })
+  .post("/:id/test-all", async ({ params: { id }, set }) => {
+    const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
+
+    if (!upstream) {
+      set.status = 404;
+      return { success: false, error: "Upstream not found" };
+    }
+
+    const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
+    const results = [];
+
+    for (const entry of entries) {
       const res = await testSingleKey(
         upstream.provider as "openai" | "anthropic",
         upstream.baseUrl,
-        target.key
+        entry.key,
       );
-
-      return {
-        keyId,
-        keyName: target.name,
+      results.push({
+        id: entry.id,
+        name: entry.name,
+        maskedKey: maskKey(entry.key),
+        isActive: entry.isActive,
         ...res,
-      };
+      });
     }
-  )
-  .post(
-    "/:id/test-all",
-    async ({ params: { id }, set }) => {
-      const upstream = db
-        .select()
-        .from(upstreamKeys)
-        .where(eq(upstreamKeys.id, id))
-        .get();
 
-      if (!upstream) {
-        set.status = 404;
-        return { success: false, error: "Upstream not found" };
-      }
-
-      const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
-      const results = [];
-
-      for (const entry of entries) {
-        const res = await testSingleKey(
-          upstream.provider as "openai" | "anthropic",
-          upstream.baseUrl,
-          entry.key
-        );
-        results.push({
-          id: entry.id,
-          name: entry.name,
-          maskedKey: maskKey(entry.key),
-          isActive: entry.isActive,
-          ...res,
-        });
-      }
-
-      return {
-        success: results.some((r) => r.success),
-        results,
-      };
-    }
-  )
+    return {
+      success: results.some((r) => r.success),
+      results,
+    };
+  })
   .post(
     "/test-key",
     async ({ body }) => {
@@ -1756,5 +1795,5 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         baseUrl: t.Optional(t.Nullable(t.String())),
         apiKey: t.String(),
       }),
-    }
+    },
   );

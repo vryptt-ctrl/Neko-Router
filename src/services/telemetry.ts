@@ -1,12 +1,6 @@
-import { db, sqlite } from "../db";
-import {
- telemetryLogs,
- usageStats,
- toolLogs,
- type TelemetryLog,
- type ToolLog,
-} from "../db/schema";
 import { and, desc, eq, sql } from "drizzle-orm";
+import { db, sqlite } from "../db";
+import { type TelemetryLog, type ToolLog, telemetryLogs, toolLogs, usageStats } from "../db/schema";
 
 export interface LogTelemetryParams {
   clientKeyId?: string | null;
@@ -26,144 +20,140 @@ export interface LogTelemetryParams {
 }
 
 function usageStatId(
- clientKeyId: string | null | undefined,
- provider: string,
- model: string
+  clientKeyId: string | null | undefined,
+  provider: string,
+  model: string,
 ): string {
- return `${clientKeyId ?? "__none__"}|${provider}|${model}`;
+  return `${clientKeyId ?? "__none__"}|${provider}|${model}`;
 }
 
 export function recordTelemetry(params: LogTelemetryParams): void {
- try {
- const id = "log_" + crypto.randomUUID().replace(/-/g, "");
- const now = Date.now();
- const promptTokens = params.promptTokens || 0;
- const completionTokens = params.completionTokens || 0;
- const cachedTokens = params.cachedTokens || 0;
- const totalTokens = params.totalTokens || promptTokens + completionTokens;
- const durationMs = params.durationMs || 0;
- const isSuccess = params.statusCode >= 200 && params.statusCode < 300 ? 1 : 0;
+  try {
+    const id = "log_" + crypto.randomUUID().replace(/-/g, "");
+    const now = Date.now();
+    const promptTokens = params.promptTokens || 0;
+    const completionTokens = params.completionTokens || 0;
+    const cachedTokens = params.cachedTokens || 0;
+    const totalTokens = params.totalTokens || promptTokens + completionTokens;
+    const durationMs = params.durationMs || 0;
+    const isSuccess = params.statusCode >= 200 && params.statusCode < 300 ? 1 : 0;
 
- db.insert(telemetryLogs)
- .values({
- id,
- clientKeyId: params.clientKeyId ?? null,
- clientKeyName: params.clientKeyName ?? null,
- upstreamKeyId: params.upstreamKeyId ?? null,
- provider: params.provider,
- endpoint: params.endpoint,
- model: params.model,
- promptTokens,
- completionTokens,
- cachedTokens,
- totalTokens,
- statusCode: params.statusCode,
- durationMs,
- isStreaming: params.isStreaming ? 1 : 0,
- errorMessage: params.errorMessage ?? null,
- createdAt: now,
- })
- .run();
+    db.insert(telemetryLogs)
+      .values({
+        id,
+        clientKeyId: params.clientKeyId ?? null,
+        clientKeyName: params.clientKeyName ?? null,
+        upstreamKeyId: params.upstreamKeyId ?? null,
+        provider: params.provider,
+        endpoint: params.endpoint,
+        model: params.model,
+        promptTokens,
+        completionTokens,
+        cachedTokens,
+        totalTokens,
+        statusCode: params.statusCode,
+        durationMs,
+        isStreaming: params.isStreaming ? 1 : 0,
+        errorMessage: params.errorMessage ?? null,
+        createdAt: now,
+      })
+      .run();
 
- // Lifetime aggregate, independent of telemetry log retention.
- db.insert(usageStats)
- .values({
- id: usageStatId(params.clientKeyId, params.provider, params.model),
- clientKeyId: params.clientKeyId ?? null,
- clientKeyName: params.clientKeyName ?? null,
- provider: params.provider,
- model: params.model,
- requests: 1,
- successRequests: isSuccess,
- promptTokens,
- completionTokens,
- cachedTokens,
- totalTokens,
- totalDurationMs: durationMs,
- firstAt: now,
- lastAt: now,
- })
- .onConflictDoUpdate({
- target: usageStats.id,
- set: {
- clientKeyName: params.clientKeyName ?? null,
- requests: sql`${usageStats.requests} + 1`,
- successRequests: sql`${usageStats.successRequests} + ${isSuccess}`,
- promptTokens: sql`${usageStats.promptTokens} + ${promptTokens}`,
- completionTokens: sql`${usageStats.completionTokens} + ${completionTokens}`,
- cachedTokens: sql`${usageStats.cachedTokens} + ${cachedTokens}`,
- totalTokens: sql`${usageStats.totalTokens} + ${totalTokens}`,
- totalDurationMs: sql`${usageStats.totalDurationMs} + ${durationMs}`,
- lastAt: now,
- },
- })
- .run();
- } catch (e) {
- console.error("Failed to record telemetry log:", e);
- }
+    // Lifetime aggregate, independent of telemetry log retention.
+    db.insert(usageStats)
+      .values({
+        id: usageStatId(params.clientKeyId, params.provider, params.model),
+        clientKeyId: params.clientKeyId ?? null,
+        clientKeyName: params.clientKeyName ?? null,
+        provider: params.provider,
+        model: params.model,
+        requests: 1,
+        successRequests: isSuccess,
+        promptTokens,
+        completionTokens,
+        cachedTokens,
+        totalTokens,
+        totalDurationMs: durationMs,
+        firstAt: now,
+        lastAt: now,
+      })
+      .onConflictDoUpdate({
+        target: usageStats.id,
+        set: {
+          clientKeyName: params.clientKeyName ?? null,
+          requests: sql`${usageStats.requests} + 1`,
+          successRequests: sql`${usageStats.successRequests} + ${isSuccess}`,
+          promptTokens: sql`${usageStats.promptTokens} + ${promptTokens}`,
+          completionTokens: sql`${usageStats.completionTokens} + ${completionTokens}`,
+          cachedTokens: sql`${usageStats.cachedTokens} + ${cachedTokens}`,
+          totalTokens: sql`${usageStats.totalTokens} + ${totalTokens}`,
+          totalDurationMs: sql`${usageStats.totalDurationMs} + ${durationMs}`,
+          lastAt: now,
+        },
+      })
+      .run();
+  } catch (e) {
+    console.error("Failed to record telemetry log:", e);
+  }
 }
 
 export interface LogToolTelemetryParams {
- clientKeyId?: string | null;
- clientKeyName?: string | null;
- toolType: "search" | "fetch";
- provider?: string | null;
- query?: string | null;
- url?: string | null;
- statusCode: number;
- durationMs: number;
- resultCount?: number;
- contentLength?: number;
- errorMessage?: string | null;
+  clientKeyId?: string | null;
+  clientKeyName?: string | null;
+  toolType: "search" | "fetch";
+  provider?: string | null;
+  query?: string | null;
+  url?: string | null;
+  statusCode: number;
+  durationMs: number;
+  resultCount?: number;
+  contentLength?: number;
+  errorMessage?: string | null;
 }
 
 export function recordToolTelemetry(params: LogToolTelemetryParams): void {
- try {
- const id = "tool_" + crypto.randomUUID().replace(/-/g, "");
- db.insert(toolLogs)
- .values({
- id,
- clientKeyId: params.clientKeyId ?? null,
- clientKeyName: params.clientKeyName ?? null,
- toolType: params.toolType,
- provider: params.provider ?? null,
- query: params.query ?? null,
- url: params.url ?? null,
- statusCode: params.statusCode,
- durationMs: params.durationMs || 0,
- resultCount: params.resultCount || 0,
- contentLength: params.contentLength || 0,
- errorMessage: params.errorMessage ?? null,
- createdAt: Date.now(),
- })
- .run();
- } catch (e) {
- console.error("Failed to record tool telemetry log:", e);
- }
+  try {
+    const id = "tool_" + crypto.randomUUID().replace(/-/g, "");
+    db.insert(toolLogs)
+      .values({
+        id,
+        clientKeyId: params.clientKeyId ?? null,
+        clientKeyName: params.clientKeyName ?? null,
+        toolType: params.toolType,
+        provider: params.provider ?? null,
+        query: params.query ?? null,
+        url: params.url ?? null,
+        statusCode: params.statusCode,
+        durationMs: params.durationMs || 0,
+        resultCount: params.resultCount || 0,
+        contentLength: params.contentLength || 0,
+        errorMessage: params.errorMessage ?? null,
+        createdAt: Date.now(),
+      })
+      .run();
+  } catch (e) {
+    console.error("Failed to record tool telemetry log:", e);
+  }
 }
 
 export interface ToolLogQuery {
- toolType?: "search" | "fetch" | null;
+  toolType?: "search" | "fetch" | null;
 }
 
-export function getRecentToolLogs(
- limit = 50,
- offset = 0,
- query: ToolLogQuery = {}
-): ToolLog[] {
- const conditions = [];
- if (query.toolType) {
- conditions.push(eq(toolLogs.toolType, query.toolType));
- }
+export function getRecentToolLogs(limit = 50, offset = 0, query: ToolLogQuery = {}): ToolLog[] {
+  const conditions = [];
+  if (query.toolType) {
+    conditions.push(eq(toolLogs.toolType, query.toolType));
+  }
 
- return db
- .select()
- .from(toolLogs)
- .where(conditions.length > 0 ? and(...conditions) : undefined)
- .orderBy(desc(toolLogs.createdAt))
- .limit(limit)
- .offset(offset)
- .all();
+  return db
+    .select()
+    .from(toolLogs)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(toolLogs.createdAt))
+    .limit(limit)
+    .offset(offset)
+    .all();
 }
 
 export interface ActiveRequest {
@@ -184,9 +174,11 @@ const MAX_INACTIVITY_MS = 20 * 1000;
 // Absolute maximum request lifetime: 180s (3 minutes)
 const MAX_TOTAL_LIFETIME_MS = 180 * 1000;
 
-export function registerActiveRequest(
-  req: ActiveRequest
-): (() => void) & { touch: () => void; finish: () => void; setUpstream: (upstreamKeyId?: string | null) => void } {
+export function registerActiveRequest(req: ActiveRequest): (() => void) & {
+  touch: () => void;
+  finish: () => void;
+  setUpstream: (upstreamKeyId?: string | null) => void;
+} {
   const item: ActiveRequest = {
     ...req,
     lastActivityAt: Date.now(),
@@ -269,7 +261,7 @@ export function calculateTokenCost(
   model: string,
   promptTokens: number,
   completionTokens: number,
-  cachedTokens = 0
+  cachedTokens = 0,
 ): number {
   const m = (model || "").toLowerCase();
   let promptRate = 0.5; // per 1M tokens USD
@@ -352,7 +344,12 @@ export function calculateTokenCost(
     promptRate = 1.6;
     completionRate = 6.4;
     cachedRate = 0.8;
-  } else if (m.includes("flash") || m.includes("mini") || m.includes("small") || m.includes("haiku")) {
+  } else if (
+    m.includes("flash") ||
+    m.includes("mini") ||
+    m.includes("small") ||
+    m.includes("haiku")
+  ) {
     promptRate = 0.15;
     completionRate = 0.6;
     cachedRate = 0.075;
@@ -377,9 +374,7 @@ export interface TelemetryStatsOptions {
   all?: boolean;
 }
 
-export function getTelemetryStats(
-  params: number | TelemetryStatsOptions = 24 * 60 * 60 * 1000
-) {
+export function getTelemetryStats(params: number | TelemetryStatsOptions = 24 * 60 * 60 * 1000) {
   let isAll = false;
   let since = 0;
 
@@ -405,107 +400,104 @@ export function getTelemetryStats(
     since = Date.now() - 24 * 60 * 60 * 1000;
   }
 
-// "All Time" reads from the persistent usage_stats aggregate so totals
-// survive telemetry log pruning. Time-range filters still use raw logs.
-let totalReq:
- | {
- count: number;
- promptTokens: number;
- completionTokens: number;
- cachedTokens: number;
- totalTokens: number;
- avgDuration: number;
- }
- | undefined;
-let successCount = 0;
-let rawModelStats: {
- model: string;
- provider: string;
- requests: number;
- promptTokens: number;
- completionTokens: number;
- cachedTokens: number;
- tokens: number;
-}[] = [];
+  // "All Time" reads from the persistent usage_stats aggregate so totals
+  // survive telemetry log pruning. Time-range filters still use raw logs.
+  let totalReq:
+    | {
+        count: number;
+        promptTokens: number;
+        completionTokens: number;
+        cachedTokens: number;
+        totalTokens: number;
+        avgDuration: number;
+      }
+    | undefined;
+  let successCount = 0;
+  let rawModelStats: {
+    model: string;
+    provider: string;
+    requests: number;
+    promptTokens: number;
+    completionTokens: number;
+    cachedTokens: number;
+    tokens: number;
+  }[] = [];
 
-if (isAll) {
- const totals = db
- .select({
- count: sql<number>`coalesce(sum(${usageStats.requests}), 0)`,
- successRequests: sql<number>`coalesce(sum(${usageStats.successRequests}), 0)`,
- promptTokens: sql<number>`coalesce(sum(${usageStats.promptTokens}), 0)`,
- completionTokens: sql<number>`coalesce(sum(${usageStats.completionTokens}), 0)`,
- cachedTokens: sql<number>`coalesce(sum(${usageStats.cachedTokens}), 0)`,
- totalTokens: sql<number>`coalesce(sum(${usageStats.totalTokens}), 0)`,
- totalDurationMs: sql<number>`coalesce(sum(${usageStats.totalDurationMs}), 0)`,
- })
- .from(usageStats)
- .get();
+  if (isAll) {
+    const totals = db
+      .select({
+        count: sql<number>`coalesce(sum(${usageStats.requests}), 0)`,
+        successRequests: sql<number>`coalesce(sum(${usageStats.successRequests}), 0)`,
+        promptTokens: sql<number>`coalesce(sum(${usageStats.promptTokens}), 0)`,
+        completionTokens: sql<number>`coalesce(sum(${usageStats.completionTokens}), 0)`,
+        cachedTokens: sql<number>`coalesce(sum(${usageStats.cachedTokens}), 0)`,
+        totalTokens: sql<number>`coalesce(sum(${usageStats.totalTokens}), 0)`,
+        totalDurationMs: sql<number>`coalesce(sum(${usageStats.totalDurationMs}), 0)`,
+      })
+      .from(usageStats)
+      .get();
 
- const count = Number(totals?.count || 0);
- const totalDurationMs = Number(totals?.totalDurationMs || 0);
- totalReq = {
- count,
- promptTokens: Number(totals?.promptTokens || 0),
- completionTokens: Number(totals?.completionTokens || 0),
- cachedTokens: Number(totals?.cachedTokens || 0),
- totalTokens: Number(totals?.totalTokens || 0),
- avgDuration: count > 0 ? totalDurationMs / count : 0,
- };
- successCount = Number(totals?.successRequests || 0);
+    const count = Number(totals?.count || 0);
+    const totalDurationMs = Number(totals?.totalDurationMs || 0);
+    totalReq = {
+      count,
+      promptTokens: Number(totals?.promptTokens || 0),
+      completionTokens: Number(totals?.completionTokens || 0),
+      cachedTokens: Number(totals?.cachedTokens || 0),
+      totalTokens: Number(totals?.totalTokens || 0),
+      avgDuration: count > 0 ? totalDurationMs / count : 0,
+    };
+    successCount = Number(totals?.successRequests || 0);
 
- rawModelStats = db
- .select({
- model: usageStats.model,
- provider: usageStats.provider,
- requests: sql<number>`coalesce(sum(${usageStats.requests}), 0)`,
- promptTokens: sql<number>`coalesce(sum(${usageStats.promptTokens}), 0)`,
- completionTokens: sql<number>`coalesce(sum(${usageStats.completionTokens}), 0)`,
- cachedTokens: sql<number>`coalesce(sum(${usageStats.cachedTokens}), 0)`,
- tokens: sql<number>`coalesce(sum(${usageStats.totalTokens}), 0)`,
- })
- .from(usageStats)
- .groupBy(usageStats.model, usageStats.provider)
- .all();
-} else {
- const totalWhere = sql`${telemetryLogs.createdAt} >= ${since}`;
- const successWhere = sql`${telemetryLogs.createdAt} >= ${since} AND ${telemetryLogs.statusCode} >= 200 AND ${telemetryLogs.statusCode} < 300`;
+    rawModelStats = db
+      .select({
+        model: usageStats.model,
+        provider: usageStats.provider,
+        requests: sql<number>`coalesce(sum(${usageStats.requests}), 0)`,
+        promptTokens: sql<number>`coalesce(sum(${usageStats.promptTokens}), 0)`,
+        completionTokens: sql<number>`coalesce(sum(${usageStats.completionTokens}), 0)`,
+        cachedTokens: sql<number>`coalesce(sum(${usageStats.cachedTokens}), 0)`,
+        tokens: sql<number>`coalesce(sum(${usageStats.totalTokens}), 0)`,
+      })
+      .from(usageStats)
+      .groupBy(usageStats.model, usageStats.provider)
+      .all();
+  } else {
+    const totalWhere = sql`${telemetryLogs.createdAt} >= ${since}`;
+    const successWhere = sql`${telemetryLogs.createdAt} >= ${since} AND ${telemetryLogs.statusCode} >= 200 AND ${telemetryLogs.statusCode} < 300`;
 
- totalReq = db
- .select({
- count: sql<number>`count(*)`,
- promptTokens: sql<number>`coalesce(sum(${telemetryLogs.promptTokens}), 0)`,
- completionTokens: sql<number>`coalesce(sum(${telemetryLogs.completionTokens}), 0)`,
- cachedTokens: sql<number>`coalesce(sum(${telemetryLogs.cachedTokens}), 0)`,
- totalTokens: sql<number>`coalesce(sum(${telemetryLogs.totalTokens}), 0)`,
- avgDuration: sql<number>`coalesce(avg(${telemetryLogs.durationMs}), 0)`,
- })
- .from(telemetryLogs)
- .where(totalWhere)
- .get();
+    totalReq = db
+      .select({
+        count: sql<number>`count(*)`,
+        promptTokens: sql<number>`coalesce(sum(${telemetryLogs.promptTokens}), 0)`,
+        completionTokens: sql<number>`coalesce(sum(${telemetryLogs.completionTokens}), 0)`,
+        cachedTokens: sql<number>`coalesce(sum(${telemetryLogs.cachedTokens}), 0)`,
+        totalTokens: sql<number>`coalesce(sum(${telemetryLogs.totalTokens}), 0)`,
+        avgDuration: sql<number>`coalesce(avg(${telemetryLogs.durationMs}), 0)`,
+      })
+      .from(telemetryLogs)
+      .where(totalWhere)
+      .get();
 
- successCount =
- db
- .select({ count: sql<number>`count(*)` })
- .from(telemetryLogs)
- .where(successWhere)
- .get()?.count || 0;
+    successCount =
+      db.select({ count: sql<number>`count(*)` }).from(telemetryLogs).where(successWhere).get()
+        ?.count || 0;
 
- rawModelStats = db
- .select({
- model: telemetryLogs.model,
- provider: telemetryLogs.provider,
- requests: sql<number>`count(*)`,
- promptTokens: sql<number>`coalesce(sum(${telemetryLogs.promptTokens}), 0)`,
- completionTokens: sql<number>`coalesce(sum(${telemetryLogs.completionTokens}), 0)`,
- cachedTokens: sql<number>`coalesce(sum(${telemetryLogs.cachedTokens}), 0)`,
- tokens: sql<number>`coalesce(sum(${telemetryLogs.totalTokens}), 0)`,
- })
- .from(telemetryLogs)
- .where(totalWhere)
- .groupBy(telemetryLogs.model, telemetryLogs.provider)
- .all();
-}
+    rawModelStats = db
+      .select({
+        model: telemetryLogs.model,
+        provider: telemetryLogs.provider,
+        requests: sql<number>`count(*)`,
+        promptTokens: sql<number>`coalesce(sum(${telemetryLogs.promptTokens}), 0)`,
+        completionTokens: sql<number>`coalesce(sum(${telemetryLogs.completionTokens}), 0)`,
+        cachedTokens: sql<number>`coalesce(sum(${telemetryLogs.cachedTokens}), 0)`,
+        tokens: sql<number>`coalesce(sum(${telemetryLogs.totalTokens}), 0)`,
+      })
+      .from(telemetryLogs)
+      .where(totalWhere)
+      .groupBy(telemetryLogs.model, telemetryLogs.provider)
+      .all();
+  }
 
   let totalCost = 0;
   const modelStats = rawModelStats.map((ms) => {
@@ -527,12 +519,15 @@ if (isAll) {
     };
   });
 
-  if (totalCost === 0 && ((totalReq?.promptTokens || 0) > 0 || (totalReq?.completionTokens || 0) > 0)) {
+  if (
+    totalCost === 0 &&
+    ((totalReq?.promptTokens || 0) > 0 || (totalReq?.completionTokens || 0) > 0)
+  ) {
     totalCost = calculateTokenCost(
       "default",
       totalReq?.promptTokens || 0,
       totalReq?.completionTokens || 0,
-      totalReq?.cachedTokens || 0
+      totalReq?.cachedTokens || 0,
     );
   }
 
@@ -583,7 +578,7 @@ export interface ModelStatusStats {
 
 export function getModelMetrics24h(
   sinceMs: number = 24 * 60 * 60 * 1000,
-  clientKeyId?: string | null
+  clientKeyId?: string | null,
 ): Map<string, ModelStatusStats> {
   const since = Date.now() - sinceMs;
   // Optional scoping: when a client key is supplied, only that key's traffic
@@ -620,14 +615,22 @@ export function getModelMetrics24h(
     const totalRequests = Number(r.total_requests || 0);
     const successRequests = Number(r.success_requests || 0);
     const errorRequests = Number(r.error_requests || 0);
-    const successRate = totalRequests > 0 ? Number(((successRequests / totalRequests) * 100).toFixed(2)) : 100.0;
+    const successRate =
+      totalRequests > 0 ? Number(((successRequests / totalRequests) * 100).toFixed(2)) : 100.0;
     const avgLatencyMs = Math.round(Number(r.avg_duration_ms || 0));
     const minLatencyMs = Math.round(Number(r.min_duration_ms || 0));
     const maxLatencyMs = Math.round(Number(r.max_duration_ms || 0));
 
     let avgTps = Number((Number(r.avg_tps) || 0).toFixed(1));
-    if (avgTps === 0 && Number(r.total_completion_tokens || 0) > 0 && avgLatencyMs > 0 && totalRequests > 0) {
-      avgTps = Number(((Number(r.total_completion_tokens) / ((avgLatencyMs * totalRequests) / 1000))).toFixed(1));
+    if (
+      avgTps === 0 &&
+      Number(r.total_completion_tokens || 0) > 0 &&
+      avgLatencyMs > 0 &&
+      totalRequests > 0
+    ) {
+      avgTps = Number(
+        (Number(r.total_completion_tokens) / ((avgLatencyMs * totalRequests) / 1000)).toFixed(1),
+      );
     }
 
     let status: "operational" | "degraded" | "offline" | "idle" = "idle";
@@ -651,8 +654,8 @@ export function getModelMetrics24h(
       minLatencyMs,
       maxLatencyMs,
       avgTps,
-    maxTps: Number((Number(r.max_tps) || 0).toFixed(1)),
-    minTps: Number((Number(r.min_tps) || 0).toFixed(1)),
+      maxTps: Number((Number(r.max_tps) || 0).toFixed(1)),
+      minTps: Number((Number(r.min_tps) || 0).toFixed(1)),
       promptTokens: Number(r.total_prompt_tokens || 0),
       completionTokens: Number(r.total_completion_tokens || 0),
       cachedTokens: Number(r.total_cached_tokens || 0),
@@ -683,14 +686,14 @@ export function deleteErrorTelemetryLogs(): number {
 const USAGE_BACKFILL_KEY = "usage_stats_backfill_v1";
 
 export function markUsageStatsBackfilled(): void {
- try {
- sqlite.run(
- "INSERT INTO usage_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
- [USAGE_BACKFILL_KEY, String(Date.now())]
- );
- } catch (e) {
- console.error("Failed to mark usage stats backfill:", e);
- }
+  try {
+    sqlite.run(
+      "INSERT INTO usage_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      [USAGE_BACKFILL_KEY, String(Date.now())],
+    );
+  } catch (e) {
+    console.error("Failed to mark usage stats backfill:", e);
+  }
 }
 
 /**
@@ -699,16 +702,16 @@ export function markUsageStatsBackfilled(): void {
  * before telemetry retention prunes the raw rows.
  */
 export function backfillUsageStats(force = false): number {
- try {
- if (!force) {
- const done = sqlite
- .query("SELECT value FROM usage_meta WHERE key = ?")
- .get(USAGE_BACKFILL_KEY);
- if (done) return 0;
- }
+  try {
+    if (!force) {
+      const done = sqlite
+        .query("SELECT value FROM usage_meta WHERE key = ?")
+        .get(USAGE_BACKFILL_KEY);
+      if (done) return 0;
+    }
 
- const rows = sqlite
- .query(`
+    const rows = sqlite
+      .query(`
  SELECT
  client_key_id AS clientKeyId,
  max(client_key_name) AS clientKeyName,
@@ -726,23 +729,23 @@ export function backfillUsageStats(force = false): number {
  FROM telemetry_logs
  GROUP BY client_key_id, provider, model
  `)
- .all() as {
- clientKeyId: string | null;
- clientKeyName: string | null;
- provider: string;
- model: string;
- requests: number;
- successRequests: number;
- promptTokens: number;
- completionTokens: number;
- cachedTokens: number;
- totalTokens: number;
- totalDurationMs: number;
- firstAt: number;
- lastAt: number;
- }[];
+      .all() as {
+      clientKeyId: string | null;
+      clientKeyName: string | null;
+      provider: string;
+      model: string;
+      requests: number;
+      successRequests: number;
+      promptTokens: number;
+      completionTokens: number;
+      cachedTokens: number;
+      totalTokens: number;
+      totalDurationMs: number;
+      firstAt: number;
+      lastAt: number;
+    }[];
 
- const insert = sqlite.prepare(`
+    const insert = sqlite.prepare(`
  INSERT INTO usage_stats (
  id, client_key_id, client_key_name, provider, model,
  requests, success_requests, prompt_tokens, completion_tokens,
@@ -750,40 +753,40 @@ export function backfillUsageStats(force = false): number {
  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
  `);
 
- const tx = sqlite.transaction(() => {
- sqlite.run("DELETE FROM usage_stats");
- for (const r of rows) {
- insert.run(
- usageStatId(r.clientKeyId, r.provider, r.model),
- r.clientKeyId ?? null,
- r.clientKeyName ?? null,
- r.provider,
- r.model,
- Number(r.requests) || 0,
- Number(r.successRequests) || 0,
- Number(r.promptTokens) || 0,
- Number(r.completionTokens) || 0,
- Number(r.cachedTokens) || 0,
- Number(r.totalTokens) || 0,
- Number(r.totalDurationMs) || 0,
- Number(r.firstAt) || 0,
- Number(r.lastAt) || 0
- );
- }
- markUsageStatsBackfilled();
- });
- tx();
+    const tx = sqlite.transaction(() => {
+      sqlite.run("DELETE FROM usage_stats");
+      for (const r of rows) {
+        insert.run(
+          usageStatId(r.clientKeyId, r.provider, r.model),
+          r.clientKeyId ?? null,
+          r.clientKeyName ?? null,
+          r.provider,
+          r.model,
+          Number(r.requests) || 0,
+          Number(r.successRequests) || 0,
+          Number(r.promptTokens) || 0,
+          Number(r.completionTokens) || 0,
+          Number(r.cachedTokens) || 0,
+          Number(r.totalTokens) || 0,
+          Number(r.totalDurationMs) || 0,
+          Number(r.firstAt) || 0,
+          Number(r.lastAt) || 0,
+        );
+      }
+      markUsageStatsBackfilled();
+    });
+    tx();
 
- if (rows.length > 0) {
- console.log(
- `[Telemetry] Backfilled lifetime usage stats for ${rows.length} model/key combinations.`
- );
- }
- return rows.length;
- } catch (e) {
- console.error("Failed to backfill usage stats:", e);
- return 0;
- }
+    if (rows.length > 0) {
+      console.log(
+        `[Telemetry] Backfilled lifetime usage stats for ${rows.length} model/key combinations.`,
+      );
+    }
+    return rows.length;
+  } catch (e) {
+    console.error("Failed to backfill usage stats:", e);
+    return 0;
+  }
 }
 
 /**
@@ -791,25 +794,27 @@ export function backfillUsageStats(force = false): number {
  * Default 24h; 0 explicitly disables pruning (keep full log history).
  */
 export function getTelemetryRetentionHours(): number {
- const raw = process.env.TELEMETRY_RETENTION_HOURS;
- if (raw === undefined || raw.trim() === "") return 24;
- const hours = Number(raw);
- if (!Number.isFinite(hours)) return 24;
- return hours > 0 ? hours : 0;
+  const raw = process.env.TELEMETRY_RETENTION_HOURS;
+  if (raw === undefined || raw.trim() === "") return 24;
+  const hours = Number(raw);
+  if (!Number.isFinite(hours)) return 24;
+  return hours > 0 ? hours : 0;
 }
 
 export function pruneTelemetryLogs(retentionHours = getTelemetryRetentionHours()): number {
- // Retention disabled: never delete historical telemetry logs.
- if (!retentionHours || retentionHours <= 0) return 0;
- try {
- const cutoff = Date.now() - retentionHours * 60 * 60 * 1000;
- const info = sqlite.run("DELETE FROM telemetry_logs WHERE created_at < ?", [cutoff]);
- if (info.changes > 0) {
- console.log(`[Telemetry] Auto-pruned ${info.changes} old telemetry records (retention: ${retentionHours}h).`);
- }
- return info.changes;
- } catch (e) {
- console.error("Failed to prune old telemetry logs:", e);
- return 0;
- }
+  // Retention disabled: never delete historical telemetry logs.
+  if (!retentionHours || retentionHours <= 0) return 0;
+  try {
+    const cutoff = Date.now() - retentionHours * 60 * 60 * 1000;
+    const info = sqlite.run("DELETE FROM telemetry_logs WHERE created_at < ?", [cutoff]);
+    if (info.changes > 0) {
+      console.log(
+        `[Telemetry] Auto-pruned ${info.changes} old telemetry records (retention: ${retentionHours}h).`,
+      );
+    }
+    return info.changes;
+  } catch (e) {
+    console.error("Failed to prune old telemetry logs:", e);
+    return 0;
+  }
 }

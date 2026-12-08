@@ -1,16 +1,17 @@
-import React, { useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
+  Cpu,
   FlaskConical,
+  KeyRound,
+  Loader2,
+  RefreshCw,
   Send,
+  Sparkles,
   Square,
   Trash2,
-  RefreshCw,
-  Loader2,
-  AlertTriangle,
-  KeyRound,
-  Cpu,
-  Sparkles,
 } from "lucide-react";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   apiRequest,
   calculateTokenCost,
@@ -67,7 +68,7 @@ function parseEventBlock(raw: string): { event: string; data: string } {
 
 async function readSSE(
   res: Response,
-  onEvent: (event: string, data: string) => void
+  onEvent: (event: string, data: string) => void,
 ): Promise<void> {
   if (!res.body) throw new Error("Streaming response has no body");
   const reader = res.body.getReader();
@@ -96,12 +97,7 @@ async function readSSE(
 }
 
 function extractErrorMessage(payload: any, fallback: string): string {
-  return (
-    payload?.error?.message ||
-    payload?.message ||
-    payload?.error?.error?.message ||
-    fallback
-  );
+  return payload?.error?.message || payload?.message || payload?.error?.error?.message || fallback;
 }
 
 function renderContent(content: string): React.ReactNode {
@@ -118,7 +114,7 @@ function renderContent(content: string): React.ReactNode {
       <span key={index} className="whitespace-pre-wrap break-words">
         {part}
       </span>
-    )
+    ),
   );
 }
 
@@ -147,9 +143,7 @@ export const PlaygroundTab: React.FC = () => {
   useEffect(() => {
     (async () => {
       try {
-        const res = await apiRequest<{ keys: PlaygroundKeyInfo[] }>(
-          "/api/playground/bootstrap"
-        );
+        const res = await apiRequest<{ keys: PlaygroundKeyInfo[] }>("/api/playground/bootstrap");
         setKeys(res.keys || []);
         const firstActive = (res.keys || []).find((k) => k.isActive);
         if (firstActive) setKeyId(firstActive.id);
@@ -170,16 +164,12 @@ export const PlaygroundTab: React.FC = () => {
 
     let cancelled = false;
     setLoadingModels(true);
-    apiRequest<RouterModelsResponse>(
-      `/api/models?keyId=${encodeURIComponent(keyId)}`
-    )
+    apiRequest<RouterModelsResponse>(`/api/models?keyId=${encodeURIComponent(keyId)}`)
       .then((res) => {
         if (cancelled) return;
         const list = res.models || [];
         setModels(list);
-        setModelId((prev) =>
-          prev && list.some((m) => m.id === prev) ? prev : list[0]?.id || ""
-        );
+        setModelId((prev) => (prev && list.some((m) => m.id === prev) ? prev : list[0]?.id || ""));
       })
       .catch((e: any) => {
         if (!cancelled) setError(e.message || "Failed to load models");
@@ -203,19 +193,13 @@ export const PlaygroundTab: React.FC = () => {
 
   const updateAssistant = (id: string, patch: Partial<ChatMessage>) => {
     setMessages((prev) =>
-      prev.map((m) =>
-        m.id === id
-          ? { ...m, ...patch, meta: { ...m.meta, ...patch.meta } }
-          : m
-      )
+      prev.map((m) => (m.id === id ? { ...m, ...patch, meta: { ...m.meta, ...patch.meta } } : m)),
     );
   };
 
   const appendAssistant = (id: string, chunk: string) => {
     setMessages((prev) =>
-      prev.map((m) =>
-        m.id === id ? { ...m, content: m.content + chunk } : m
-      )
+      prev.map((m) => (m.id === id ? { ...m, content: m.content + chunk } : m)),
     );
   };
 
@@ -228,18 +212,14 @@ export const PlaygroundTab: React.FC = () => {
     abortRef.current = controller;
 
     const assistantId = uid();
-    setMessages([
-      ...history,
-      { id: assistantId, role: "assistant", content: "", pending: true },
-    ]);
+    setMessages([...history, { id: assistantId, role: "assistant", content: "", pending: true }]);
 
     const apiMessages = history.map((m) => ({
       role: m.role,
       content: m.content,
     }));
 
-    const endpoint =
-      protocol === "openai" ? "/api/playground/chat" : "/api/playground/messages";
+    const endpoint = protocol === "openai" ? "/api/playground/chat" : "/api/playground/messages";
     const payload =
       protocol === "openai"
         ? {
@@ -276,19 +256,14 @@ export const PlaygroundTab: React.FC = () => {
       finished = true;
       const endedAt = performance.now();
       const latencyMs = Math.round(endedAt - startedAt);
-      const ttftMs =
-        firstTokenAt !== null ? Math.round(firstTokenAt - startedAt) : undefined;
+      const ttftMs = firstTokenAt !== null ? Math.round(firstTokenAt - startedAt) : undefined;
       const tps =
         completionTokens && firstTokenAt !== null
           ? completionTokens / Math.max(0.001, (endedAt - firstTokenAt) / 1000)
           : undefined;
       const cost =
         completionTokens !== undefined
-          ? calculateTokenCost(
-              modelId,
-              promptTokens || 0,
-              completionTokens || 0
-            )
+          ? calculateTokenCost(modelId, promptTokens || 0, completionTokens || 0)
           : undefined;
 
       updateAssistant(assistantId, {
@@ -319,9 +294,7 @@ export const PlaygroundTab: React.FC = () => {
         try {
           payloadErr = JSON.parse(text);
         } catch (e) {}
-        throw new Error(
-          extractErrorMessage(payloadErr, text || `HTTP ${res.status}`)
-        );
+        throw new Error(extractErrorMessage(payloadErr, text || `HTTP ${res.status}`));
       }
 
       const contentType = res.headers.get("content-type") || "";
@@ -337,9 +310,7 @@ export const PlaygroundTab: React.FC = () => {
 
           if (protocol === "openai") {
             if (json.error) {
-              throw new Error(
-                extractErrorMessage(json, "Upstream streaming error")
-              );
+              throw new Error(extractErrorMessage(json, "Upstream streaming error"));
             }
             const delta = json.choices?.[0]?.delta?.content;
             if (typeof delta === "string" && delta) {
@@ -348,20 +319,15 @@ export const PlaygroundTab: React.FC = () => {
             }
             if (json.usage) {
               promptTokens = json.usage.prompt_tokens ?? promptTokens;
-              completionTokens =
-                json.usage.completion_tokens ?? completionTokens;
+              completionTokens = json.usage.completion_tokens ?? completionTokens;
             }
           } else {
             if (json.type === "error") {
-              throw new Error(
-                json.error?.message || "Anthropic streaming error"
-              );
+              throw new Error(json.error?.message || "Anthropic streaming error");
             }
             if (json.type === "message_start") {
-              promptTokens =
-                json.message?.usage?.input_tokens ?? promptTokens;
-              completionTokens =
-                json.message?.usage?.output_tokens ?? completionTokens;
+              promptTokens = json.message?.usage?.input_tokens ?? promptTokens;
+              completionTokens = json.message?.usage?.output_tokens ?? completionTokens;
             }
             if (json.type === "content_block_delta") {
               const text = json.delta?.text;
@@ -371,8 +337,7 @@ export const PlaygroundTab: React.FC = () => {
               }
             }
             if (json.type === "message_delta") {
-              completionTokens =
-                json.usage?.output_tokens ?? completionTokens;
+              completionTokens = json.usage?.output_tokens ?? completionTokens;
             }
           }
         });
@@ -423,8 +388,8 @@ export const PlaygroundTab: React.FC = () => {
           prev.map((m) =>
             m.id === assistantId
               ? { ...m, pending: false, content: m.content + "\n\n[stopped]" }
-              : m
-          )
+              : m,
+          ),
         );
       } else {
         const message = e?.message || "Request failed";
@@ -465,9 +430,7 @@ export const PlaygroundTab: React.FC = () => {
 
   const handleRegenerate = () => {
     if (busy) return;
-    const lastAssistant = [...messages]
-      .reverse()
-      .find((m) => m.role === "assistant");
+    const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
     if (!lastAssistant) return;
     const history = messages.filter((m) => m.id !== lastAssistant.id);
     if (!history.some((m) => m.role === "user")) return;
@@ -534,9 +497,7 @@ export const PlaygroundTab: React.FC = () => {
       {keys.length === 0 ? (
         <div className="skeuo-card p-8 text-center space-y-3">
           <KeyRound className="w-8 h-8 mx-auto text-fg-subtle" />
-          <h3 className="text-sm font-semibold text-fg">
-            No client key available
-          </h3>
+          <h3 className="text-sm font-semibold text-fg">No client key available</h3>
           <p className="text-xs text-fg-subtle">
             Create a client key in Endpoint & Keys first, then come back here.
           </p>
@@ -555,13 +516,13 @@ export const PlaygroundTab: React.FC = () => {
               <div className="flex rounded-md overflow-hidden border border-line">
                 <button
                   onClick={() => handleProtocolChange("openai")}
-                  className={`px-3 py-1.5 text-xs font-medium transition-colors ${ protocol === "openai" ? "bg-surface-3 text-fg" : "text-fg-muted hover:bg-surface-3" }`}
+                  className={`px-3 py-1.5 text-xs font-medium transition-colors ${protocol === "openai" ? "bg-surface-3 text-fg" : "text-fg-muted hover:bg-surface-3"}`}
                 >
                   OpenAI Chat
                 </button>
                 <button
                   onClick={() => handleProtocolChange("anthropic")}
-                  className={`px-3 py-1.5 text-xs font-medium transition-colors ${ protocol === "anthropic" ? "bg-surface-3 text-fg" : "text-fg-muted hover:bg-surface-3" }`}
+                  className={`px-3 py-1.5 text-xs font-medium transition-colors ${protocol === "anthropic" ? "bg-surface-3 text-fg" : "text-fg-muted hover:bg-surface-3"}`}
                 >
                   Anthropic Messages
                 </button>
@@ -633,9 +594,7 @@ export const PlaygroundTab: React.FC = () => {
                     min={1}
                     max={200000}
                     value={maxTokens}
-                    onChange={(e) =>
-                      setMaxTokens(Math.max(1, Number(e.target.value) || 1))
-                    }
+                    onChange={(e) => setMaxTokens(Math.max(1, Number(e.target.value) || 1))}
                     className="w-full px-3 py-2 rounded-md skeuo-inset text-xs text-fg"
                   />
                 </div>
@@ -685,10 +644,7 @@ export const PlaygroundTab: React.FC = () => {
 
           {/* Chat */}
           <div className="skeuo-card flex flex-col h-[52vh] min-h-[320px]">
-            <div
-              ref={scrollRef}
-              className="flex-1 overflow-y-auto p-4 space-y-3"
-            >
+            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
               {messages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center gap-2 text-fg-muted">
                   <Sparkles className="w-7 h-7" />
@@ -703,7 +659,7 @@ export const PlaygroundTab: React.FC = () => {
                     className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
                   >
                     <div
-                      className={`max-w-[85%] rounded-lg px-3 py-2 text-xs leading-relaxed ${ m.role === "user" ? "bg-surface-3 text-fg" : "skeuo-inset text-fg" }`}
+                      className={`max-w-[85%] rounded-lg px-3 py-2 text-xs leading-relaxed ${m.role === "user" ? "bg-surface-3 text-fg" : "skeuo-inset text-fg"}`}
                     >
                       <div className="text-[9px] uppercase tracking-wider opacity-50 mb-1">
                         {m.role}
@@ -712,25 +668,16 @@ export const PlaygroundTab: React.FC = () => {
                       <div>{renderContent(m.content || (m.pending ? "…" : ""))}</div>
                       {m.meta && (
                         <div className="mt-2 pt-2 border-t border-line flex flex-wrap gap-x-3 gap-y-1 text-[9px] opacity-60 font-mono">
-                          {m.meta.latencyMs !== undefined && (
-                            <span>{m.meta.latencyMs} ms</span>
-                          )}
-                          {m.meta.ttftMs !== undefined && (
-                            <span>ttft {m.meta.ttftMs} ms</span>
-                          )}
+                          {m.meta.latencyMs !== undefined && <span>{m.meta.latencyMs} ms</span>}
+                          {m.meta.ttftMs !== undefined && <span>ttft {m.meta.ttftMs} ms</span>}
                           {(m.meta.promptTokens !== undefined ||
                             m.meta.completionTokens !== undefined) && (
                             <span>
-                              {m.meta.promptTokens ?? "?"}p /{" "}
-                              {m.meta.completionTokens ?? "?"}c
+                              {m.meta.promptTokens ?? "?"}p / {m.meta.completionTokens ?? "?"}c
                             </span>
                           )}
-                          {m.meta.tps !== undefined && (
-                            <span>{m.meta.tps.toFixed(1)} tok/s</span>
-                          )}
-                          {m.meta.cost !== undefined && (
-                            <span>{formatCost(m.meta.cost)}</span>
-                          )}
+                          {m.meta.tps !== undefined && <span>{m.meta.tps.toFixed(1)} tok/s</span>}
+                          {m.meta.cost !== undefined && <span>{formatCost(m.meta.cost)}</span>}
                         </div>
                       )}
                     </div>

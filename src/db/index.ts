@@ -1,8 +1,8 @@
 import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
-import * as schema from "./schema";
-import { dirname } from "path";
 import { mkdirSync } from "fs";
+import { dirname } from "path";
+import * as schema from "./schema";
 
 export const DB_PATH = process.env.DB_PATH || "data/router.db";
 
@@ -31,33 +31,32 @@ function generateJwtSecret(): string {
 
 function ensureJwtSecret(): void {
   try {
-    const row = sqlite
-      .query("SELECT value FROM settings WHERE key = 'jwt_secret'")
-      .get() as { value: string } | null;
+    const row = sqlite.query("SELECT value FROM settings WHERE key = 'jwt_secret'").get() as {
+      value: string;
+    } | null;
 
     const envSecret = (process.env.JWT_SECRET || "").trim();
 
     if (!row) {
-      const secret = isStrongJwtSecret(envSecret)
-        ? envSecret
-        : generateJwtSecret();
-      sqlite.run(
-        "INSERT INTO settings (key, value, updated_at) VALUES ('jwt_secret', ?, ?)",
-        [secret, Date.now()]
-      );
+      const secret = isStrongJwtSecret(envSecret) ? envSecret : generateJwtSecret();
+      sqlite.run("INSERT INTO settings (key, value, updated_at) VALUES ('jwt_secret', ?, ?)", [
+        secret,
+        Date.now(),
+      ]);
     } else if (!isStrongJwtSecret(row.value)) {
       // Replace weak/known placeholder secrets (e.g. copied .env.example).
-      sqlite.run(
-        "UPDATE settings SET value = ?, updated_at = ? WHERE key = 'jwt_secret'",
-        [generateJwtSecret(), Date.now()]
-      );
+      sqlite.run("UPDATE settings SET value = ?, updated_at = ? WHERE key = 'jwt_secret'", [
+        generateJwtSecret(),
+        Date.now(),
+      ]);
     }
   } catch (e) {
     // Settings table may not exist yet during very early boot.
   }
 }
 
-export function initTablesSync(): void {  // Ensure tables exist
+export function initTablesSync(): void {
+  // Ensure tables exist
   sqlite.run(`
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
@@ -229,7 +228,9 @@ export function initTablesSync(): void {  // Ensure tables exist
     sqlite.run("ALTER TABLE client_keys ADD COLUMN allowed_providers TEXT NOT NULL DEFAULT '[]';");
   } catch (e) {}
   try {
-    sqlite.run("ALTER TABLE client_keys ADD COLUMN round_robin_providers INTEGER NOT NULL DEFAULT 1;");
+    sqlite.run(
+      "ALTER TABLE client_keys ADD COLUMN round_robin_providers INTEGER NOT NULL DEFAULT 1;",
+    );
   } catch (e) {}
   try {
     sqlite.run("ALTER TABLE client_keys ADD COLUMN is_follow_upstream INTEGER NOT NULL DEFAULT 0;");
@@ -273,7 +274,7 @@ export async function initDatabase(): Promise<void> {
   // Legacy single-PIN auth is removed. Purge any leftover auth settings so
   // old installations start clean and are routed to the owner setup screen.
   sqlite.run(
-    "DELETE FROM settings WHERE key IN ('auth_pin_hash', 'is_default_pin', 'auth_password_hash')"
+    "DELETE FROM settings WHERE key IN ('auth_pin_hash', 'is_default_pin', 'auth_password_hash')",
   );
 }
 

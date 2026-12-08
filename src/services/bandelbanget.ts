@@ -1,7 +1,7 @@
+import { and, eq } from "drizzle-orm";
 import { db, sqlite } from "../db";
-import { upstreamKeys, type UpstreamKey } from "../db/schema";
-import { eq, and } from "drizzle-orm";
-import { parseUpstreamModels, parseUpstreamKeyEntries } from "./router";
+import { type UpstreamKey, upstreamKeys } from "../db/schema";
+import { parseUpstreamKeyEntries, parseUpstreamModels } from "./router";
 
 export const BANDELBANGET_CONFIG = {
   BASE_URL: "https://bandelbanget.xyz/v1",
@@ -86,7 +86,7 @@ export async function fetchBandelBangetLiveModels(): Promise<BandelBangetModelIt
  * Test latency and connectivity to BandelBanget endpoint
  */
 export async function testBandelBangetConnection(
-  key?: string
+  key?: string,
 ): Promise<{ success: boolean; latencyMs: number; error?: string; message?: string }> {
   const startTime = performance.now();
   try {
@@ -154,8 +154,8 @@ export async function ensureBandelBangetProviders(): Promise<{
     .where(
       and(
         eq(upstreamKeys.baseUrl, BANDELBANGET_CONFIG.BASE_URL),
-        eq(upstreamKeys.followUpstream, 1)
-      )
+        eq(upstreamKeys.followUpstream, 1),
+      ),
     )
     .get();
 
@@ -241,11 +241,7 @@ export async function ensureBandelBangetProviders(): Promise<{
   let input = db
     .select()
     .from(upstreamKeys)
-    .where(
-      and(
-        eq(upstreamKeys.id, BANDELBANGET_CONFIG.PROVIDER_ID_INPUT)
-      )
-    )
+    .where(and(eq(upstreamKeys.id, BANDELBANGET_CONFIG.PROVIDER_ID_INPUT)))
     .get();
 
   if (!input) {
@@ -290,7 +286,12 @@ export async function ensureBandelBangetProviders(): Promise<{
       .get()!;
   } else {
     // If input key has placeholder or dummy key, clean it up
-    if (input.apiKey === "sk-bb-placeholder" || input.apiKey === "bb-default" || input.apiKeys === `[{"id":"key_bb_upstream_default","name":"BB Pass-through","key":"bb-default","isActive":true,"createdAt":${now}}]`) {
+    if (
+      input.apiKey === "sk-bb-placeholder" ||
+      input.apiKey === "bb-default" ||
+      input.apiKeys ===
+        `[{"id":"key_bb_upstream_default","name":"BB Pass-through","key":"bb-default","isActive":true,"createdAt":${now}}]`
+    ) {
       db.update(upstreamKeys)
         .set({
           name: BANDELBANGET_CONFIG.NAME_INPUT,
@@ -348,8 +349,8 @@ export async function syncBandelBangetFollowUpstreamModels(): Promise<{
     .where(
       and(
         eq(upstreamKeys.baseUrl, BANDELBANGET_CONFIG.BASE_URL),
-        eq(upstreamKeys.followUpstream, 1)
-      )
+        eq(upstreamKeys.followUpstream, 1),
+      ),
     )
     .get();
 
