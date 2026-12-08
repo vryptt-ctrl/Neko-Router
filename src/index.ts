@@ -5,6 +5,7 @@ import { swagger } from "@elysiajs/swagger";
 import { Elysia } from "elysia";
 import { env } from "./config/env";
 import { initDatabase } from "./db";
+import { securityHeaders } from "./middleware/security";
 import { adminRoutes } from "./routes/admin";
 import { routerApiKeysRoutes } from "./routes/api-keys";
 import { apiProvidersRoutes } from "./routes/api-providers";
@@ -25,7 +26,7 @@ import {
 } from "./services/telemetry";
 import { bundleFrontend, htmlTemplate, webHandler } from "./web/handler";
 
-// Initialize database schema and default PIN
+// Initialize database schema and run legacy cleanups
 await initDatabase();
 
 // Capture lifetime usage aggregates from existing telemetry BEFORE retention
@@ -58,10 +59,10 @@ bundleFrontend().catch((err) => console.error("[Frontend] Bundle preheat error:"
 // Watch .env for changes in both development and production
 const envPath = join(process.cwd(), ".env");
 if (existsSync(envPath)) {
-  let debounceTimer: any = null;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   watch(envPath, (eventType) => {
     if (eventType === "change" || eventType === "rename") {
-      clearTimeout(debounceTimer);
+      if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
         console.log(
           "\x1b[33m%s\x1b[0m",
@@ -129,26 +130,7 @@ const app = new Elysia()
       },
     }),
   )
-  .onAfterHandle(({ request, set }) => {
-    const path = new URL(request.url).pathname;
-    set.headers["X-Content-Type-Options"] = "nosniff";
-    set.headers["Referrer-Policy"] = "no-referrer";
-    set.headers["X-Frame-Options"] = "DENY";
-    set.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-
-    // Swagger UI relies on inline scripts/styles, so keep CSP off that page.
-    if (path !== "/swagger" && !path.startsWith("/swagger/")) {
-      set.headers["Content-Security-Policy"] =
-        "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
-    }
-
-    const proto = request.headers.get("x-forwarded-proto");
-    const isHttps =
-      proto?.split(",")[0]?.trim() === "https" || new URL(request.url).protocol === "https:";
-    if (isHttps) {
-      set.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
-    }
-  })
+  .use(securityHeaders)
   // Health & Info Endpoint
   .get("/health", () => ({ status: "ok", timestamp: Date.now() }))
   // Register Route Modules
