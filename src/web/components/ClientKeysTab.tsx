@@ -194,7 +194,7 @@ export const ClientKeysTab: React.FC = () => {
     setNewRoundRobinProviders(true);
     setSecretError("");
     // Default to the first router API key if available
-    setSelectedApiKeyId(routerApiKeys.length > 0 ? routerApiKeys[0].id : "");
+    setSelectedApiKeyId(routerApiKeys[0]?.id ?? "");
     setIsSecretModalOpen(true);
   };
 
@@ -291,7 +291,7 @@ export const ClientKeysTab: React.FC = () => {
   const openEditSecretModal = (k: ClientKeyItem) => {
     setEditingSecretKey(k);
     setEditSecretName(k.name);
-    setEditSecretApiKeyId(k.apiKeyId || (routerApiKeys.length > 0 ? routerApiKeys[0].id : ""));
+    setEditSecretApiKeyId(k.apiKeyId || routerApiKeys[0]?.id || "");
     const hasRate = k.rateLimit !== null && k.rateLimit !== undefined && k.rateLimit > 0;
     setEditSecretRateLimitType(hasRate ? "custom" : "unlimited");
     setEditSecretRateLimit(hasRate ? k.rateLimit! : 60);

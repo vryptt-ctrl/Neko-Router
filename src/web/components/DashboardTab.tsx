@@ -47,7 +47,7 @@ function getProviderTag(name: string): string {
   if (clean.includes("OLLAMA")) return "OL";
   const parts = clean.split(/[\s-_]+/);
   if (parts.length >= 2) {
-    return (parts[0][0] + parts[1][0]).toUpperCase();
+    return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
   }
   return clean.slice(0, 2);
 }
@@ -320,6 +320,7 @@ export const DashboardTab: React.FC = () => {
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 1) {
       const touch = e.touches[0];
+      if (!touch) return;
       setIsDragging(true);
       dragStartRef.current = {
         x: touch.clientX - panRef.current.x,
@@ -330,6 +331,7 @@ export const DashboardTab: React.FC = () => {
       setIsDragging(false);
       const t1 = e.touches[0];
       const t2 = e.touches[1];
+      if (!t1 || !t2) return;
       pinchStartDistRef.current = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
       pinchStartZoomRef.current = zoomRef.current;
     }
@@ -338,6 +340,7 @@ export const DashboardTab: React.FC = () => {
   const handleTouchMove = (e: React.TouchEvent) => {
     if (e.touches.length === 1 && isDragging) {
       const touch = e.touches[0];
+      if (!touch) return;
       setPan({
         x: touch.clientX - dragStartRef.current.x,
         y: touch.clientY - dragStartRef.current.y,
@@ -345,6 +348,7 @@ export const DashboardTab: React.FC = () => {
     } else if (e.touches.length === 2 && pinchStartDistRef.current) {
       const t1 = e.touches[0];
       const t2 = e.touches[1];
+      if (!t1 || !t2) return;
       const currentDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
       if (pinchStartDistRef.current > 0) {
         const factor = currentDist / pinchStartDistRef.current;
@@ -360,6 +364,7 @@ export const DashboardTab: React.FC = () => {
       pinchStartDistRef.current = null;
     } else if (e.touches.length === 1) {
       const touch = e.touches[0];
+      if (!touch) return;
       dragStartRef.current = {
         x: touch.clientX - panRef.current.x,
         y: touch.clientY - panRef.current.y,
@@ -383,6 +388,7 @@ export const DashboardTab: React.FC = () => {
     const onWindowTouchMove = (e: TouchEvent) => {
       if (e.touches.length === 1) {
         const touch = e.touches[0];
+        if (!touch) return;
         setPan({
           x: touch.clientX - dragStartRef.current.x,
           y: touch.clientY - dragStartRef.current.y,
@@ -424,19 +430,19 @@ export const DashboardTab: React.FC = () => {
 
     const count = activeUpstreams.length;
     if (count === 1) {
-      return [{ ...activeUpstreams[0], tag: getProviderTag(activeUpstreams[0].name), x: 0, y: -130, connected: true }];
+      return [{ ...activeUpstreams[0]!, tag: getProviderTag(activeUpstreams[0]!.name), x: 0, y: -130, connected: true }];
     }
     if (count === 2) {
       return [
-        { ...activeUpstreams[0], tag: getProviderTag(activeUpstreams[0].name), x: -175, y: -60, connected: true },
-        { ...activeUpstreams[1], tag: getProviderTag(activeUpstreams[1].name), x: 175, y: -60, connected: true },
+        { ...activeUpstreams[0]!, tag: getProviderTag(activeUpstreams[0]!.name), x: -175, y: -60, connected: true },
+        { ...activeUpstreams[1]!, tag: getProviderTag(activeUpstreams[1]!.name), x: 175, y: -60, connected: true },
       ];
     }
     if (count === 3) {
       return [
-        { ...activeUpstreams[0], tag: getProviderTag(activeUpstreams[0].name), x: 0, y: -130, connected: true },
-        { ...activeUpstreams[1], tag: getProviderTag(activeUpstreams[1].name), x: -190, y: 55, connected: true },
-        { ...activeUpstreams[2], tag: getProviderTag(activeUpstreams[2].name), x: 190, y: 65, connected: true },
+        { ...activeUpstreams[0]!, tag: getProviderTag(activeUpstreams[0]!.name), x: 0, y: -130, connected: true },
+        { ...activeUpstreams[1]!, tag: getProviderTag(activeUpstreams[1]!.name), x: -190, y: 55, connected: true },
+        { ...activeUpstreams[2]!, tag: getProviderTag(activeUpstreams[2]!.name), x: 190, y: 65, connected: true },
       ];
     }
 
