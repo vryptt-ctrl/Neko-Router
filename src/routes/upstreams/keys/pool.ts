@@ -1,45 +1,13 @@
 import { eq } from "drizzle-orm";
-import { Elysia, t } from "elysia";
-import { db } from "../../db";
-import { upstreamKeys } from "../../db/schema";
-import { authMiddleware } from "../../middleware/auth";
-import {
-  getApiKeyForUpstream,
-  parseUpstreamKeyEntries,
-  type UpstreamKeyEntry,
-} from "../../services/router";
-import { maskKey, parseRawKeysInput, testSingleKey } from "../../services/upstream-utils";
+import { t } from "elysia";
+import { db } from "../../../db";
+import { upstreamKeys } from "../../../db/schema";
+import { parseUpstreamKeyEntries, type UpstreamKeyEntry } from "../../../services/router";
+import { maskKey, parseRawKeysInput } from "../../../services/upstream-utils";
+import { upstreamKeysBase } from "./base";
 
-// Upstream key-pool management and connection testing.
-export const upstreamKeyRoutes = new Elysia({ prefix: "/api/upstreams" })
-  .use(authMiddleware)
-  .onBeforeHandle(({ isAdmin, apiKey, set }) => {
-    if (!isAdmin && !apiKey) {
-      set.status = 401;
-      return { error: "Unauthorized access to upstream keys" };
-    }
-  })
-  .post("/:id/test", async ({ params: { id }, set }) => {
-    const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
-
-    if (!upstream) {
-      set.status = 404;
-      return { success: false, error: "Upstream not found" };
-    }
-
-    const key = getApiKeyForUpstream(upstream);
-    if (!key) {
-      set.status = 400;
-      return { success: false, error: "No API key configured or active for this upstream" };
-    }
-
-    const result = await testSingleKey(
-      upstream.provider as "openai" | "anthropic",
-      upstream.baseUrl,
-      key,
-    );
-    return result;
-  })
+// Key-pool mutations: add, import, delete, toggle.
+export const upstreamKeyPoolRoutes = upstreamKeysBase
   .post(
     "/:id/keys",
     ({ params: { id }, body, set }) => {
@@ -522,79 +490,6 @@ export const upstreamKeyRoutes = new Elysia({ prefix: "/api/upstreams" })
       body: t.Object({
         keyId: t.String(),
         isActive: t.Optional(t.Boolean()),
-      }),
-    },
-  )
-  .post("/:id/keys/:keyId/test", async ({ params: { id, keyId }, set }) => {
-    const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
-
-    if (!upstream) {
-      set.status = 404;
-      return { success: false, error: "Upstream not found" };
-    }
-
-    const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
-    const target = entries.find((e) => e.id === keyId);
-    if (!target) {
-      set.status = 404;
-      return { success: false, error: "Key not found in pool" };
-    }
-
-    const res = await testSingleKey(
-      upstream.provider as "openai" | "anthropic",
-      upstream.baseUrl,
-      target.key,
-    );
-
-    return {
-      keyId,
-      keyName: target.name,
-      ...res,
-    };
-  })
-  .post("/:id/test-all", async ({ params: { id }, set }) => {
-    const upstream = db.select().from(upstreamKeys).where(eq(upstreamKeys.id, id)).get();
-
-    if (!upstream) {
-      set.status = 404;
-      return { success: false, error: "Upstream not found" };
-    }
-
-    const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
-    const results = [];
-
-    for (const entry of entries) {
-      const res = await testSingleKey(
-        upstream.provider as "openai" | "anthropic",
-        upstream.baseUrl,
-        entry.key,
-      );
-      results.push({
-        id: entry.id,
-        name: entry.name,
-        maskedKey: maskKey(entry.key),
-        isActive: entry.isActive,
-        ...res,
-      });
-    }
-
-    return {
-      success: results.some((r) => r.success),
-      results,
-    };
-  })
-  .post(
-    "/test-key",
-    async ({ body }) => {
-      const { provider, baseUrl, apiKey } = body;
-      const res = await testSingleKey(provider, baseUrl || null, apiKey);
-      return res;
-    },
-    {
-      body: t.Object({
-        provider: t.Union([t.Literal("openai"), t.Literal("anthropic")]),
-        baseUrl: t.Optional(t.Nullable(t.String())),
-        apiKey: t.String(),
       }),
     },
   );
