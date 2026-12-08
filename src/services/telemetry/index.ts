@@ -1,11 +1,12 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { env } from "../config/env";
-import { calculateTokenCost } from "../shared/token-pricing";
+import { calculateTokenCost } from "../../shared/token-pricing";
 
 export { calculateTokenCost };
 
-import { db, sqlite } from "../db";
-import { type ToolLog, telemetryLogs, toolLogs, usageStats } from "../db/schema";
+import { db, sqlite } from "../../db";
+import { type ToolLog, telemetryLogs, toolLogs, usageStats } from "../../db/schema";
+import { activeRequestsMap, getActiveUpstreamIds } from "./active-requests";
+import { usageStatId } from "./ids";
 
 export interface LogTelemetryParams {
   clientKeyId?: string | null;
@@ -22,14 +23,6 @@ export interface LogTelemetryParams {
   durationMs: number;
   isStreaming: boolean;
   errorMessage?: string | null;
-}
-
-function usageStatId(
-  clientKeyId: string | null | undefined,
-  provider: string,
-  model: string,
-): string {
-  return `${clientKeyId ?? "__none__"}|${provider}|${model}`;
 }
 
 export function recordTelemetry(params: LogTelemetryParams): void {
@@ -159,107 +152,6 @@ export function getRecentToolLogs(limit = 50, offset = 0, query: ToolLogQuery = 
     .limit(limit)
     .offset(offset)
     .all();
-}
-
-export interface ActiveRequest {
-  id: string;
-  clientKeyId?: string | null;
-  upstreamKeyId?: string | null;
-  provider: string;
-  model: string;
-  startedAt: number;
-  lastActivityAt?: number;
-}
-
-const activeRequestsMap = new Map<string, ActiveRequest>();
-const recentActivityMap = new Map<string, number>();
-
-// Inactivity threshold: if no activity received for 20s, evict stale request
-const MAX_INACTIVITY_MS = 20 * 1000;
-// Absolute maximum request lifetime: 180s (3 minutes)
-const MAX_TOTAL_LIFETIME_MS = 180 * 1000;
-
-export function registerActiveRequest(req: ActiveRequest): (() => void) & {
-  touch: () => void;
-  finish: () => void;
-  setUpstream: (upstreamKeyId?: string | null) => void;
-} {
-  const item: ActiveRequest = {
-    ...req,
-    lastActivityAt: Date.now(),
-  };
-  activeRequestsMap.set(req.id, item);
-  if (item.upstreamKeyId) {
-    recentActivityMap.set(item.upstreamKeyId, Date.now());
-  }
-
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    activeRequestsMap.delete(req.id);
-    if (item.upstreamKeyId) {
-      recentActivityMap.set(item.upstreamKeyId, Date.now());
-    }
-  };
-
-  const touch = () => {
-    if (finished) return;
-    item.lastActivityAt = Date.now();
-    if (item.upstreamKeyId) {
-      recentActivityMap.set(item.upstreamKeyId, Date.now());
-    }
-  };
-
-  // Re-point the in-flight request to the provider actually being used. This keeps
-  // failover accurate: only the real upstream lights up, the abandoned one is cleared.
-  const setUpstream = (upstreamKeyId?: string | null) => {
-    if (finished) return;
-    const next = upstreamKeyId ?? null;
-    if (item.upstreamKeyId && item.upstreamKeyId !== next) {
-      recentActivityMap.delete(item.upstreamKeyId);
-    }
-    item.upstreamKeyId = next;
-    if (next) {
-      recentActivityMap.set(next, Date.now());
-    }
-  };
-
-  const fn = finish as any;
-  fn.finish = finish;
-  fn.touch = touch;
-  fn.setUpstream = setUpstream;
-  return fn;
-}
-
-export function getActiveUpstreamIds(): string[] {
-  const now = Date.now();
-  const activeIds = new Set<string>();
-
-  // In-flight active requests with auto-pruning of stale/abandoned requests
-  for (const [id, req] of activeRequestsMap.entries()) {
-    const lastActive = req.lastActivityAt || req.startedAt;
-    const isInactive = now - lastActive > MAX_INACTIVITY_MS;
-    const isExceededMaxTime = now - req.startedAt > MAX_TOTAL_LIFETIME_MS;
-
-    if (isInactive || isExceededMaxTime) {
-      // Auto-evict orphaned or dead in-flight request
-      activeRequestsMap.delete(id);
-    } else if (req.upstreamKeyId) {
-      activeIds.add(req.upstreamKeyId);
-    }
-  }
-
-  // Requests active in the last 1500ms (for fluid visual persistence on short requests)
-  for (const [upId, time] of recentActivityMap.entries()) {
-    if (now - time < 1500) {
-      activeIds.add(upId);
-    } else {
-      recentActivityMap.delete(upId);
-    }
-  }
-
-  return Array.from(activeIds);
 }
 
 export interface TelemetryStatsOptions {
@@ -577,134 +469,5 @@ export function deleteErrorTelemetryLogs(): number {
   }
 }
 
-const USAGE_BACKFILL_KEY = "usage_stats_backfill_v1";
-
-export function markUsageStatsBackfilled(): void {
-  try {
-    sqlite.run(
-      "INSERT INTO usage_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-      [USAGE_BACKFILL_KEY, String(Date.now())],
-    );
-  } catch (e) {
-    console.error("Failed to mark usage stats backfill:", e);
-  }
-}
-
-/**
- * Seed the persistent usage_stats aggregate from telemetry_logs.
- * Runs once (guarded by usage_meta), so old/imported history is captured
- * before telemetry retention prunes the raw rows.
- */
-export function backfillUsageStats(force = false): number {
-  try {
-    if (!force) {
-      const done = sqlite
-        .query("SELECT value FROM usage_meta WHERE key = ?")
-        .get(USAGE_BACKFILL_KEY);
-      if (done) return 0;
-    }
-
-    const rows = sqlite
-      .query(`
- SELECT
- client_key_id AS clientKeyId,
- max(client_key_name) AS clientKeyName,
- provider,
- model,
- count(*) AS requests,
- sum(CASE WHEN status_code >= 200 AND status_code < 300 THEN 1 ELSE 0 END) AS successRequests,
- coalesce(sum(prompt_tokens), 0) AS promptTokens,
- coalesce(sum(completion_tokens), 0) AS completionTokens,
- coalesce(sum(cached_tokens), 0) AS cachedTokens,
- coalesce(sum(total_tokens), 0) AS totalTokens,
- coalesce(sum(duration_ms), 0) AS totalDurationMs,
- min(created_at) AS firstAt,
- max(created_at) AS lastAt
- FROM telemetry_logs
- GROUP BY client_key_id, provider, model
- `)
-      .all() as {
-      clientKeyId: string | null;
-      clientKeyName: string | null;
-      provider: string;
-      model: string;
-      requests: number;
-      successRequests: number;
-      promptTokens: number;
-      completionTokens: number;
-      cachedTokens: number;
-      totalTokens: number;
-      totalDurationMs: number;
-      firstAt: number;
-      lastAt: number;
-    }[];
-
-    const insert = sqlite.prepare(`
- INSERT INTO usage_stats (
- id, client_key_id, client_key_name, provider, model,
- requests, success_requests, prompt_tokens, completion_tokens,
- cached_tokens, total_tokens, total_duration_ms, first_at, last_at
- ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
- `);
-
-    const tx = sqlite.transaction(() => {
-      sqlite.run("DELETE FROM usage_stats");
-      for (const r of rows) {
-        insert.run(
-          usageStatId(r.clientKeyId, r.provider, r.model),
-          r.clientKeyId ?? null,
-          r.clientKeyName ?? null,
-          r.provider,
-          r.model,
-          Number(r.requests) || 0,
-          Number(r.successRequests) || 0,
-          Number(r.promptTokens) || 0,
-          Number(r.completionTokens) || 0,
-          Number(r.cachedTokens) || 0,
-          Number(r.totalTokens) || 0,
-          Number(r.totalDurationMs) || 0,
-          Number(r.firstAt) || 0,
-          Number(r.lastAt) || 0,
-        );
-      }
-      markUsageStatsBackfilled();
-    });
-    tx();
-
-    if (rows.length > 0) {
-      console.log(
-        `[Telemetry] Backfilled lifetime usage stats for ${rows.length} model/key combinations.`,
-      );
-    }
-    return rows.length;
-  } catch (e) {
-    console.error("Failed to backfill usage stats:", e);
-    return 0;
-  }
-}
-
-/**
- * Resolve telemetry retention from the TELEMETRY_RETENTION_HOURS env var.
- * Default 24h; 0 explicitly disables pruning (keep full log history).
- */
-export function getTelemetryRetentionHours(): number {
-  return env.telemetryRetentionHours;
-}
-
-export function pruneTelemetryLogs(retentionHours = getTelemetryRetentionHours()): number {
-  // Retention disabled: never delete historical telemetry logs.
-  if (!retentionHours || retentionHours <= 0) return 0;
-  try {
-    const cutoff = Date.now() - retentionHours * 60 * 60 * 1000;
-    const info = sqlite.run("DELETE FROM telemetry_logs WHERE created_at < ?", [cutoff]);
-    if (info.changes > 0) {
-      console.log(
-        `[Telemetry] Auto-pruned ${info.changes} old telemetry records (retention: ${retentionHours}h).`,
-      );
-    }
-    return info.changes;
-  } catch (e) {
-    console.error("Failed to prune old telemetry logs:", e);
-    return 0;
-  }
-}
+export * from "./active-requests";
+export * from "./retention";
