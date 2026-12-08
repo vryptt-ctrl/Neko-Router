@@ -1,122 +1,17 @@
-import {
-  AlertTriangle,
-  Cpu,
-  FlaskConical,
-  KeyRound,
-  Loader2,
-  RefreshCw,
-  Send,
-  Sparkles,
-  Square,
-  Trash2,
-} from "lucide-react";
+import { AlertTriangle, FlaskConical, KeyRound, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import {
   apiRequest,
   calculateTokenCost,
-  formatCost,
   type PlaygroundKeyInfo,
   type RouterModelItem,
   type RouterModelsResponse,
 } from "../lib/api";
-
-type Protocol = "openai" | "anthropic";
-
-interface ChatMeta {
-  latencyMs?: number;
-  ttftMs?: number;
-  promptTokens?: number;
-  completionTokens?: number;
-  tps?: number;
-  cost?: number;
-}
-
-interface ChatMessage {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  pending?: boolean;
-  meta?: ChatMeta;
-}
-
-let messageSeq = 0;
-function uid(): string {
-  try {
-    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-      return crypto.randomUUID();
-    }
-  } catch (_e) {
-    // randomUUID is only available in secure contexts; fall through.
-  }
-  messageSeq += 1;
-  return `msg_${Date.now().toString(36)}_${messageSeq.toString(36)}_${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
-}
-
-function parseEventBlock(raw: string): { event: string; data: string } {
-  let event = "";
-  let data = "";
-  for (const line of raw.split("\n")) {
-    const clean = line.replace(/\r$/, "");
-    if (clean.startsWith("event:")) event = clean.slice(6).trim();
-    else if (clean.startsWith("data:")) data += clean.slice(5).trim();
-  }
-  return { event, data };
-}
-
-async function readSSE(
-  res: Response,
-  onEvent: (event: string, data: string) => void,
-): Promise<void> {
-  if (!res.body) throw new Error("Streaming response has no body");
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-
-    let match = buffer.match(/\r?\n\r?\n/);
-    while (match && match.index !== undefined) {
-      const raw = buffer.slice(0, match.index);
-      buffer = buffer.slice(match.index + match[0].length);
-      const { event, data } = parseEventBlock(raw);
-      if (data) onEvent(event, data);
-      match = buffer.match(/\r?\n\r?\n/);
-    }
-  }
-
-  if (buffer.trim()) {
-    const { event, data } = parseEventBlock(buffer);
-    if (data) onEvent(event, data);
-  }
-}
-
-function extractErrorMessage(payload: any, fallback: string): string {
-  return payload?.error?.message || payload?.message || payload?.error?.error?.message || fallback;
-}
-
-function renderContent(content: string): React.ReactNode {
-  const parts = content.split("```");
-  return parts.map((part, index) =>
-    index % 2 === 1 ? (
-      <pre
-        key={index}
-        className="mt-2 mb-2 p-3 rounded-md bg-surface-2 text-fg text-[11px] overflow-x-auto font-mono whitespace-pre"
-      >
-        {part.replace(/^\w+\n/, "")}
-      </pre>
-    ) : (
-      <span key={index} className="whitespace-pre-wrap break-words">
-        {part}
-      </span>
-    ),
-  );
-}
+import { ChatPanel } from "./playground/ChatPanel";
+import { ConfigPanel } from "./playground/ConfigPanel";
+import { extractErrorMessage, readSSE, uid } from "./playground/stream";
+import type { ChatMessage, Protocol } from "./playground/types";
 
 export const PlaygroundTab: React.FC = () => {
   const [keys, setKeys] = useState<PlaygroundKeyInfo[]>([]);
@@ -511,215 +406,39 @@ export const PlaygroundTab: React.FC = () => {
       ) : (
         <>
           {/* Configuration */}
-          <div className="skeuo-card p-4 space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-md overflow-hidden border border-line">
-                <button
-                  onClick={() => handleProtocolChange("openai")}
-                  className={`px-3 py-1.5 text-xs font-medium transition-colors ${protocol === "openai" ? "bg-surface-3 text-fg" : "text-fg-muted hover:bg-surface-3"}`}
-                >
-                  OpenAI Chat
-                </button>
-                <button
-                  onClick={() => handleProtocolChange("anthropic")}
-                  className={`px-3 py-1.5 text-xs font-medium transition-colors ${protocol === "anthropic" ? "bg-surface-3 text-fg" : "text-fg-muted hover:bg-surface-3"}`}
-                >
-                  Anthropic Messages
-                </button>
-              </div>
+          <ConfigPanel
+            protocol={protocol}
+            onProtocolChange={handleProtocolChange}
+            keys={keys}
+            keyId={keyId}
+            onKeyChange={setKeyId}
+            selectedKey={selectedKey}
+            models={models}
+            modelId={modelId}
+            onModelChange={setModelId}
+            loadingModels={loadingModels}
+            selectedModel={selectedModel}
+            system={system}
+            onSystemChange={setSystem}
+            temperature={temperature}
+            onTemperatureChange={setTemperature}
+            maxTokens={maxTokens}
+            onMaxTokensChange={setMaxTokens}
+            stream={stream}
+            onStreamChange={setStream}
+          />
 
-              <select
-                value={keyId}
-                onChange={(e) => setKeyId(e.target.value)}
-                className="px-3 py-1.5 rounded-md skeuo-inset text-xs text-fg max-w-[220px]"
-              >
-                {keys.map((k) => (
-                  <option key={k.id} value={k.id} disabled={!k.isActive}>
-                    {k.name} {k.isActive ? "" : "(inactive)"}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={modelId}
-                onChange={(e) => setModelId(e.target.value)}
-                className="px-3 py-1.5 rounded-md skeuo-inset text-xs text-fg max-w-[320px] flex-1 min-w-[200px]"
-              >
-                {loadingModels && <option value="">Loading models...</option>}
-                {!loadingModels && models.length === 0 && (
-                  <option value="">No models available for this key</option>
-                )}
-                {models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.id} · {m.provider} · {m.status}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-              <div className="lg:col-span-2">
-                <label className="block text-[11px] font-medium text-fg-subtle mb-1">
-                  System prompt
-                </label>
-                <textarea
-                  value={system}
-                  onChange={(e) => setSystem(e.target.value)}
-                  rows={2}
-                  placeholder="You are a helpful assistant..."
-                  className="w-full px-3 py-2 rounded-md skeuo-inset text-xs text-fg resize-y"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-medium text-fg-subtle mb-1">
-                    Temperature ({temperature})
-                  </label>
-                  <input
-                    type="range"
-                    min={0}
-                    max={2}
-                    step={0.1}
-                    value={temperature}
-                    onChange={(e) => setTemperature(Number(e.target.value))}
-                    className="w-full"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-fg-subtle mb-1">
-                    Max tokens
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={200000}
-                    value={maxTokens}
-                    onChange={(e) => setMaxTokens(Math.max(1, Number(e.target.value) || 1))}
-                    className="w-full px-3 py-2 rounded-md skeuo-inset text-xs text-fg"
-                  />
-                </div>
-                <label className="col-span-2 flex items-center gap-2 text-[11px] text-fg-subtle cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={stream}
-                    onChange={(e) => setStream(e.target.checked)}
-                  />
-                  Stream response
-                </label>
-              </div>
-            </div>
-
-            {selectedModel && (
-              <div className="flex flex-wrap items-center gap-2 text-[10px] text-fg-subtle">
-                <span className="inline-flex items-center gap-1">
-                  <Cpu className="w-3 h-3" />
-                  {selectedModel.provider}
-                </span>
-                <span>·</span>
-                <span>{selectedModel.status}</span>
-                {selectedModel.capabilities?.tools && (
-                  <>
-                    <span>·</span>
-                    <span>tools</span>
-                  </>
-                )}
-                {selectedModel.capabilities?.vision && (
-                  <>
-                    <span>·</span>
-                    <span>vision</span>
-                  </>
-                )}
-                {selectedKey?.tokenLimit ? (
-                  <>
-                    <span>·</span>
-                    <span>
-                      quota {selectedKey.usedTokens.toLocaleString()}/
-                      {selectedKey.tokenLimit.toLocaleString()}
-                    </span>
-                  </>
-                ) : null}
-              </div>
-            )}
-          </div>
-
-          {/* Chat */}
-          <div className="skeuo-card flex flex-col h-[52vh] min-h-[320px]">
-            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
-              {messages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center gap-2 text-fg-muted">
-                  <Sparkles className="w-7 h-7" />
-                  <p className="text-xs">
-                    Send a message to start testing {selectedModel?.id || "a model"}.
-                  </p>
-                </div>
-              ) : (
-                messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
-                  >
-                    <div
-                      className={`max-w-[85%] rounded-lg px-3 py-2 text-xs leading-relaxed ${m.role === "user" ? "bg-surface-3 text-fg" : "skeuo-inset text-fg"}`}
-                    >
-                      <div className="text-[9px] uppercase tracking-wider opacity-50 mb-1">
-                        {m.role}
-                        {m.pending ? " · generating..." : ""}
-                      </div>
-                      <div>{renderContent(m.content || (m.pending ? "…" : ""))}</div>
-                      {m.meta && (
-                        <div className="mt-2 pt-2 border-t border-line flex flex-wrap gap-x-3 gap-y-1 text-[9px] opacity-60 font-mono">
-                          {m.meta.latencyMs !== undefined && <span>{m.meta.latencyMs} ms</span>}
-                          {m.meta.ttftMs !== undefined && <span>ttft {m.meta.ttftMs} ms</span>}
-                          {(m.meta.promptTokens !== undefined ||
-                            m.meta.completionTokens !== undefined) && (
-                            <span>
-                              {m.meta.promptTokens ?? "?"}p / {m.meta.completionTokens ?? "?"}c
-                            </span>
-                          )}
-                          {m.meta.tps !== undefined && <span>{m.meta.tps.toFixed(1)} tok/s</span>}
-                          {m.meta.cost !== undefined && <span>{formatCost(m.meta.cost)}</span>}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="p-3 border-t border-line flex items-end gap-2">
-              <textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-                rows={2}
-                placeholder="Type a message... (Enter to send, Shift+Enter for newline)"
-                className="flex-1 px-3 py-2 rounded-md skeuo-inset text-xs text-fg resize-none"
-              />
-              {busy ? (
-                <button
-                  onClick={handleStop}
-                  className="px-4 py-2 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Square className="w-3.5 h-3.5" />
-                  Stop
-                </button>
-              ) : (
-                <button
-                  onClick={handleSend}
-                  disabled={!canSend}
-                  className="px-4 py-2 rounded-md skeuo-btn-primary text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  Send
-                </button>
-              )}
-            </div>
-          </div>
+          <ChatPanel
+            messages={messages}
+            scrollRef={scrollRef}
+            selectedModel={selectedModel}
+            input={input}
+            onInputChange={setInput}
+            onSend={handleSend}
+            onStop={handleStop}
+            busy={busy}
+            canSend={canSend}
+          />
         </>
       )}
     </div>
