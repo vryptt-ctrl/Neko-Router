@@ -29,6 +29,7 @@ import {
   optimizeRequestBody,
   setCachedResponse,
 } from "./optimizer";
+import { serveAnthropicCachedResponse, serveOpenAICachedResponse } from "./proxy/cached-responses";
 import { normalizeDeveloperRole } from "./proxy/request-normalize";
 import {
   adaptAnthropicResponseToOpenAI,
@@ -320,61 +321,13 @@ async function proxyOpenAIChatCompletionsDirect(
       );
       const cached = getCachedResponse(cacheKey);
       if (cached) {
-        finishActive();
-        const durationMs = Math.max(1, Math.round(performance.now() - startTime));
-        recordTelemetry({
-          clientKeyId: clientKey?.id,
-          clientKeyName: clientKey?.name,
-          upstreamKeyId: upstream.id,
-          provider: "openai",
-          endpoint: "/v1/chat/completions",
+        return serveOpenAICachedResponse(cached, {
           model,
-          promptTokens: cached.promptTokens,
-          completionTokens: cached.completionTokens,
-          cachedTokens: cached.promptTokens, // Full prompt served from cache
-          totalTokens: cached.totalTokens,
-          statusCode: 200,
-          durationMs,
-          isStreaming: isStream,
-        });
-
-        if (clientKey && cached.completionTokens > 0) {
-          incrementClientKeyTokens(clientKey.id, cached.completionTokens);
-        }
-
-        if (isStream) {
-          const content = cached.responseJson?.choices?.[0]?.message?.content || "";
-          const ssePayload = `data: ${JSON.stringify({
-            id: `chatcmpl-cache-${Date.now()}`,
-            object: "chat.completion.chunk",
-            created: Math.floor(Date.now() / 1000),
-            model,
-            choices: [{ index: 0, delta: { content }, finish_reason: "stop" }],
-            usage: {
-              prompt_tokens: cached.promptTokens,
-              completion_tokens: cached.completionTokens,
-              total_tokens: cached.totalTokens,
-              prompt_tokens_details: { cached_tokens: cached.promptTokens },
-            },
-          })}\n\ndata: [DONE]\n\n`;
-
-          return new Response(ssePayload, {
-            status: 200,
-            headers: {
-              "Content-Type": "text/event-stream",
-              "Cache-Control": "no-cache",
-              Connection: "keep-alive",
-              "X-Cache-Status": "HIT",
-            },
-          });
-        }
-
-        return new Response(JSON.stringify(cached.responseJson), {
-          status: 200,
-          headers: {
-            "Content-Type": "application/json",
-            "X-Cache-Status": "HIT",
-          },
+          upstreamKeyId: upstream.id,
+          clientKey,
+          isStream,
+          startTime,
+          finishActive,
         });
       }
     } catch (_e) {
@@ -1055,84 +1008,13 @@ async function proxyAnthropicMessagesDirect(
       );
       const cached = getCachedResponse(cacheKey);
       if (cached) {
-        finishActive();
-        const durationMs = Math.max(1, Math.round(performance.now() - startTime));
-        recordTelemetry({
-          clientKeyId: clientKey?.id,
-          clientKeyName: clientKey?.name,
-          upstreamKeyId: upstream.id,
-          provider: "anthropic",
-          endpoint: "/v1/messages",
+        return serveAnthropicCachedResponse(cached, {
           model,
-          promptTokens: cached.promptTokens,
-          completionTokens: cached.completionTokens,
-          cachedTokens: cached.promptTokens, // Full prompt served from cache
-          totalTokens: cached.totalTokens,
-          statusCode: 200,
-          durationMs,
-          isStreaming: isStream,
-        });
-
-        if (clientKey && cached.completionTokens > 0) {
-          incrementClientKeyTokens(clientKey.id, cached.completionTokens);
-        }
-
-        if (isStream) {
-          const textContent =
-            cached.responseJson?.content?.[0]?.text ||
-            (typeof cached.responseJson?.content === "string" ? cached.responseJson.content : "");
-
-          const sseChunks = [
-            `event: message_start\ndata: ${JSON.stringify({
-              type: "message_start",
-              message: {
-                id: `msg_cache_${Date.now()}`,
-                type: "message",
-                role: "assistant",
-                model,
-                usage: {
-                  input_tokens: cached.promptTokens,
-                  output_tokens: cached.completionTokens,
-                  cache_read_input_tokens: cached.promptTokens,
-                },
-              },
-            })}\n\n`,
-            `event: content_block_start\ndata: ${JSON.stringify({
-              type: "content_block_start",
-              index: 0,
-              content_block: { type: "text", text: "" },
-            })}\n\n`,
-            `event: content_block_delta\ndata: ${JSON.stringify({
-              type: "content_block_delta",
-              index: 0,
-              delta: { type: "text_delta", text: textContent },
-            })}\n\n`,
-            `event: content_block_stop\ndata: {"type":"content_block_stop","index":0}\n\n`,
-            `event: message_delta\ndata: ${JSON.stringify({
-              type: "message_delta",
-              delta: { stop_reason: "end_turn", stop_sequence: null },
-              usage: { output_tokens: cached.completionTokens },
-            })}\n\n`,
-            `event: message_stop\ndata: {"type":"message_stop"}\n\n`,
-          ].join("");
-
-          return new Response(sseChunks, {
-            status: 200,
-            headers: {
-              "Content-Type": "text/event-stream",
-              "Cache-Control": "no-cache",
-              Connection: "keep-alive",
-              "X-Cache-Status": "HIT",
-            },
-          });
-        }
-
-        return new Response(JSON.stringify(cached.responseJson), {
-          status: 200,
-          headers: {
-            "Content-Type": "application/json",
-            "X-Cache-Status": "HIT",
-          },
+          upstreamKeyId: upstream.id,
+          clientKey,
+          isStream,
+          startTime,
+          finishActive,
         });
       }
     } catch (_e) {
