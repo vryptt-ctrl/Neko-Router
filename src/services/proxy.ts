@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../db";
 import { type ClientKey, type UpstreamKey, upstreamKeys } from "../db/schema";
+import { createSseLineReader } from "../lib/sse";
 import {
   anthropicMessageToOpenAISSE,
   anthropicMessageToSSE,
@@ -886,9 +887,8 @@ async function proxyOpenAIChatCompletionsDirect(
   }
 
   // Handle Streaming Passthrough with Zero Latency & SSE Usage Parser
-  const decoder = new TextDecoder("utf-8");
+  const sse = createSseLineReader();
   const encoder = new TextEncoder();
-  let lineBuffer = "";
   let promptTokens = 0;
   let completionTokens = 0;
   let cachedTokens = 0;
@@ -905,11 +905,7 @@ async function proxyOpenAIChatCompletionsDirect(
 
       // Parse SSE chunk
       try {
-        lineBuffer += decoder.decode(chunk, { stream: true });
-        const lines = lineBuffer.split("\n");
-        lineBuffer = lines.pop() || "";
-
-        for (const line of lines) {
+        for (const line of sse.push(chunk)) {
           const trimmed = line.trim();
           if (isCodex) {
             if (trimmed.startsWith("data:")) {
@@ -1686,8 +1682,7 @@ async function proxyAnthropicMessagesDirect(
   }
 
   // Handle Streaming Passthrough for Anthropic SSE
-  const decoder = new TextDecoder("utf-8");
-  let lineBuffer = "";
+  const sse = createSseLineReader();
   let promptTokens = 0;
   let completionTokens = 0;
   let cachedTokens = 0;
@@ -1701,11 +1696,7 @@ async function proxyAnthropicMessagesDirect(
 
       // 2. Parse Anthropic SSE events
       try {
-        lineBuffer += decoder.decode(chunk, { stream: true });
-        const lines = lineBuffer.split("\n");
-        lineBuffer = lines.pop() || "";
-
-        for (const line of lines) {
+        for (const line of sse.push(chunk)) {
           const trimmed = line.trim();
           if (trimmed.startsWith("event:")) {
             currentEvent = trimmed.slice(6).trim();
