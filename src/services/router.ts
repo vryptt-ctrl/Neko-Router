@@ -279,7 +279,7 @@ function collectSelfHosts(reqHeaders?: Headers): Set<string> {
 // request there causes an infinite self-loop, which the telemetry parser records as
 // duplicated traffic until the request times out.
 export function isSelfReferencingUpstream(baseUrl?: string | null, reqHeaders?: Headers): boolean {
-  if (!baseUrl || !baseUrl.trim()) return false;
+  if (!baseUrl?.trim()) return false;
 
   let host: string;
   try {

@@ -159,15 +159,15 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
       {(() => {
         const isCopilotProvider =
           upstream.name.toLowerCase().includes("copilot") ||
-          Boolean(upstream.baseUrl && upstream.baseUrl.includes("githubcopilot.com"));
+          Boolean(upstream.baseUrl?.includes("githubcopilot.com"));
 
         const isAntigravityProvider =
           upstream.name.toLowerCase().includes("antigravity") ||
-          Boolean(upstream.baseUrl && upstream.baseUrl.includes("cloudcode-pa.googleapis.com"));
+          Boolean(upstream.baseUrl?.includes("cloudcode-pa.googleapis.com"));
 
         const isCodexProvider =
           upstream.name.toLowerCase().includes("codex") ||
-          Boolean(upstream.baseUrl && upstream.baseUrl.includes("chatgpt.com/backend-api/codex"));
+          Boolean(upstream.baseUrl?.includes("chatgpt.com/backend-api/codex"));
 
         const isAccountProvider = isCopilotProvider || isAntigravityProvider || isCodexProvider;
 
@@ -399,7 +399,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
               }}
               placeholder={
                 upstream.name.toLowerCase().includes("copilot") ||
-                (upstream.baseUrl && upstream.baseUrl.includes("githubcopilot.com"))
+                upstream.baseUrl?.includes("githubcopilot.com")
                   ? "@user1:ghu_...\n@user2:ghu_...\natau paste token ghu_... langsung per baris..."
                   : "Paste hundreds of keys here (one key per line, or comma-separated, or Label: Key)\nsk-proj-abc123456789...\nsk-proj-def987654321...\nBackup Key 3: sk-proj-111..."
               }
@@ -627,15 +627,13 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
             const testInfo = keyTestStatus[conn.id];
             const isCop =
               upstream.name.toLowerCase().includes("copilot") ||
-              Boolean(upstream.baseUrl && upstream.baseUrl.includes("githubcopilot.com"));
+              Boolean(upstream.baseUrl?.includes("githubcopilot.com"));
             const isAnti =
               upstream.name.toLowerCase().includes("antigravity") ||
-              Boolean(upstream.baseUrl && upstream.baseUrl.includes("cloudcode-pa.googleapis.com"));
+              Boolean(upstream.baseUrl?.includes("cloudcode-pa.googleapis.com"));
             const isCdx =
               upstream.name.toLowerCase().includes("codex") ||
-              Boolean(
-                upstream.baseUrl && upstream.baseUrl.includes("chatgpt.com/backend-api/codex"),
-              );
+              Boolean(upstream.baseUrl?.includes("chatgpt.com/backend-api/codex"));
             const isAcc = isCop || isAnti || isCdx;
 
             return (

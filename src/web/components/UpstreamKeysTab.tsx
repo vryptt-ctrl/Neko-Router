@@ -1738,7 +1738,7 @@ export const UpstreamKeysTab: React.FC = () => {
   };
 
   const detectedKeysCount = useMemo(() => {
-    if (!massImportText || !massImportText.trim()) return 0;
+    if (!massImportText?.trim()) return 0;
     const lines = massImportText.split(/\r?\n/);
     let count = 0;
     for (const line of lines) {
@@ -1980,17 +1980,17 @@ export const UpstreamKeysTab: React.FC = () => {
   const isCurrentCopilotPreset =
     activePreset?.id === "github-copilot" ||
     alias.toLowerCase().includes("copilot") ||
-    Boolean(baseUrl && baseUrl.includes("githubcopilot.com"));
+    Boolean(baseUrl?.includes("githubcopilot.com"));
 
   const isCurrentAntigravityPreset =
     activePreset?.id === "antigravity" ||
     alias.toLowerCase().includes("antigravity") ||
-    Boolean(baseUrl && baseUrl.includes("cloudcode-pa.googleapis.com"));
+    Boolean(baseUrl?.includes("cloudcode-pa.googleapis.com"));
 
   const isCurrentCodexPreset =
     activePreset?.id === "openai-codex" ||
     alias.toLowerCase().includes("codex") ||
-    Boolean(baseUrl && baseUrl.includes("chatgpt.com/backend-api/codex"));
+    Boolean(baseUrl?.includes("chatgpt.com/backend-api/codex"));
 
   // Matched Custom Upstreams (excluding BandelBanget and OAuth providers so they appear exclusively in Section 2 & 3)
   const filteredCustomUpstreams = useMemo(() => {
@@ -2000,7 +2000,7 @@ export const UpstreamKeysTab: React.FC = () => {
       return (
         u.name.toLowerCase().includes(query) ||
         u.provider.toLowerCase().includes(query) ||
-        (u.baseUrl && u.baseUrl.toLowerCase().includes(query))
+        u.baseUrl?.toLowerCase().includes(query)
       );
     });
   }, [upstreams, query]);
@@ -2012,7 +2012,7 @@ export const UpstreamKeysTab: React.FC = () => {
       (u) =>
         u.name.toLowerCase().includes(query) ||
         u.provider.toLowerCase().includes(query) ||
-        (u.baseUrl && u.baseUrl.toLowerCase().includes(query)),
+        u.baseUrl?.toLowerCase().includes(query),
     );
   }, [upstreams, query]);
 
@@ -2030,7 +2030,7 @@ export const UpstreamKeysTab: React.FC = () => {
             u.name.toLowerCase() === "bandelbanget (input key)")
         );
       }
-      if (preset.domainMatch && u.baseUrl && u.baseUrl.toLowerCase().includes(preset.domainMatch)) {
+      if (preset.domainMatch && u.baseUrl?.toLowerCase().includes(preset.domainMatch)) {
         return true;
       }
       return u.name.toLowerCase().includes(preset.id);

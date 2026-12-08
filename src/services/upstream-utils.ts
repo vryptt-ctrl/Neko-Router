@@ -55,7 +55,7 @@ export function parseRawKeysInput(
   defaultPrefix = "API Key",
   startIndex = 1,
 ): Array<{ name: string; key: string }> {
-  if (!rawKeys || !rawKeys.trim()) return [];
+  if (!rawKeys?.trim()) return [];
 
   const lines = rawKeys.split(/\r?\n/);
   const results: Array<{ name: string; key: string }> = [];

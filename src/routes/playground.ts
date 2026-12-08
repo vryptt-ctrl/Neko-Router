@@ -57,7 +57,7 @@ export const playgroundRoutes = new Elysia({ prefix: "/api/playground" })
     "/chat",
     async ({ request, body, set }) => {
       const clientKey = loadClientKey(body.clientKeyId);
-      if (!clientKey || !clientKey.isActive) {
+      if (!clientKey?.isActive) {
         set.status = 400;
         return { error: "Selected client key is missing or inactive" };
       }
@@ -93,7 +93,7 @@ export const playgroundRoutes = new Elysia({ prefix: "/api/playground" })
     "/messages",
     async ({ request, body, set }) => {
       const clientKey = loadClientKey(body.clientKeyId);
-      if (!clientKey || !clientKey.isActive) {
+      if (!clientKey?.isActive) {
         set.status = 400;
         return { error: "Selected client key is missing or inactive" };
       }

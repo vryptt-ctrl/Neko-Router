@@ -234,7 +234,7 @@ export function openAIToAnthropicRequest(body: any): any {
   if (Array.isArray(source.tools) && source.tools.length > 0) {
     const tools = source.tools
       .map((tool: any) => {
-        if (!tool || tool.type !== "function" || !tool.function?.name) return null;
+        if (tool?.type !== "function" || !tool.function?.name) return null;
         return {
           name: tool.function.name,
           description: tool.function.description || "",

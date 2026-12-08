@@ -21,7 +21,7 @@ export async function apiRequest<T = any>(path: string, options: RequestInit = {
   });
 
   const contentType = res.headers.get("content-type");
-  if (contentType && contentType.includes("application/json")) {
+  if (contentType?.includes("application/json")) {
     const data = await res.json();
     if (!res.ok) {
       throw new Error(data.message || data.error || `HTTP ${res.status}`);

@@ -252,7 +252,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
       }
 
       const user = findUserByUsername(username);
-      const valid = user && user.isActive ? await verifyUserPassword(user, password) : false;
+      const valid = user?.isActive ? await verifyUserPassword(user, password) : false;
 
       if (!user || !valid) {
         recordLoginFailure(rateKey);

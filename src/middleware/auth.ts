@@ -22,7 +22,7 @@ export const authMiddleware = new Elysia({ name: "auth-guard" })
           | false;
         if (!payload || !payload.sub) return null;
         const user = findUserById(payload.sub);
-        if (user && user.isActive && Number(payload.tv) === Number(user.tokenVersion)) {
+        if (user?.isActive && Number(payload.tv) === Number(user.tokenVersion)) {
           return user;
         }
       } catch (_e) {

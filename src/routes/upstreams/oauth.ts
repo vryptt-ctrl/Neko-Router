@@ -188,7 +188,7 @@ export const upstreamOAuthRoutes = new Elysia({ prefix: "/api/upstreams" })
             cleanCode = parsed.searchParams.get("code") || cleanCode;
           } catch {
             const match = cleanCode.match(/[?&]code=([^&]+)/);
-            if (match && match[1]) cleanCode = decodeURIComponent(match[1]);
+            if (match?.[1]) cleanCode = decodeURIComponent(match[1]);
           }
         }
 
@@ -219,7 +219,7 @@ export const upstreamOAuthRoutes = new Elysia({ prefix: "/api/upstreams" })
     async ({ body, set }) => {
       try {
         const { accessToken } = body;
-        if (!accessToken || !accessToken.trim()) {
+        if (!accessToken?.trim()) {
           set.status = 400;
           return { success: false, error: "Access token is required" };
         }

@@ -99,7 +99,7 @@ export async function exchangeAntigravityCode(
     } catch (_e) {
       // Fallback regex match
       const m = code.match(/[?&]code=([^&]+)/);
-      if (m && m[1]) code = decodeURIComponent(m[1]);
+      if (m?.[1]) code = decodeURIComponent(m[1]);
     }
   }
 

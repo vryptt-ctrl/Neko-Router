@@ -92,7 +92,7 @@ export async function testBandelBangetConnection(
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     };
-    if (key && key.trim() && key !== "bb-default") {
+    if (key?.trim() && key !== "bb-default") {
       headers.Authorization = `Bearer ${key.trim()}`;
     } else {
       headers.Authorization = "Bearer bb-default";

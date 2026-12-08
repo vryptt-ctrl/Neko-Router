@@ -68,7 +68,7 @@ async function runSearch(
 ) {
   const startedAt = Date.now();
 
-  if (!query || !query.trim()) {
+  if (!query?.trim()) {
     recordToolTelemetry({
       clientKeyId: clientKey?.id,
       clientKeyName: clientKey?.name,
@@ -117,7 +117,7 @@ async function runFetch(
 ) {
   const startedAt = Date.now();
 
-  if (!url || !url.trim()) {
+  if (!url?.trim()) {
     recordToolTelemetry({
       clientKeyId: clientKey?.id,
       clientKeyName: clientKey?.name,

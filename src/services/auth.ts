@@ -354,7 +354,7 @@ export async function verifyTurnstileToken(
     return { success: true };
   }
 
-  if (!token || !token.trim()) {
+  if (!token?.trim()) {
     return {
       success: false,
       error: "Cloudflare Turnstile verification is required",
@@ -404,7 +404,7 @@ export async function validateApiKey(providedKey: string): Promise<ApiKey | null
   if (!providedKey) return null;
   const keyRecord = db.select().from(apiKeys).where(eq(apiKeys.key, providedKey)).get();
 
-  if (!keyRecord || !keyRecord.isActive) {
+  if (!keyRecord?.isActive) {
     return null;
   }
 
@@ -419,7 +419,7 @@ export async function validateClientKey(providedKey: string): Promise<ClientKey 
   if (!providedKey) return null;
   const keyRecord = db.select().from(clientKeys).where(eq(clientKeys.key, providedKey)).get();
 
-  if (keyRecord && keyRecord.isActive) {
+  if (keyRecord?.isActive) {
     // Update lastUsedAt asynchronously
     try {
       db.update(clientKeys)

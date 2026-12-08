@@ -9,7 +9,7 @@ interface ModelBreakdownProps {
 }
 
 export const ModelBreakdown: React.FC<ModelBreakdownProps> = ({ stats, timeFilter }) => {
-  if (!stats || !stats.modelStats || stats.modelStats.length === 0) return null;
+  if (!stats?.modelStats || stats.modelStats.length === 0) return null;
 
   return (
     <div className="skeuo-card p-5">
