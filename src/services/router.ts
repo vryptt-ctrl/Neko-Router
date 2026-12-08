@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { env } from "../config/env";
 import { db } from "../db";
 import { type UpstreamKey, upstreamKeys } from "../db/schema";
 
@@ -266,7 +267,7 @@ function collectSelfHosts(reqHeaders?: Headers): Set<string> {
   }
 
   // The router's own loopback listener (e.g. an upstream set to http://localhost:3000/v1).
-  const port = process.env.PORT || "3000";
+  const port = String(env.port);
   for (const loopback of [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`]) {
     addHost(loopback);
   }

@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import * as cheerio from "cheerio";
 import { search as duckDuckScrapeSearch, SafeSearchType } from "duck-duck-scrape";
+import { env } from "../config/env";
 
 const DEFAULT_TIMEOUT = 20000;
 const DEFAULT_MAX_CONTENT_LENGTH = 12000;
@@ -679,7 +680,7 @@ function isPrivateIp(address: string): boolean {
 }
 
 async function assertPublicUrl(urlString: string): Promise<void> {
-  if (process.env.TOOLS_ALLOW_PRIVATE_HOSTS === "1") return;
+  if (env.toolsAllowPrivateHosts) return;
 
   const url = new URL(urlString);
   if (url.protocol !== "http:" && url.protocol !== "https:") {

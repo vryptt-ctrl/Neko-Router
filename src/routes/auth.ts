@@ -1,5 +1,6 @@
 import { jwt } from "@elysiajs/jwt";
 import { Elysia, t } from "elysia";
+import { env } from "../config/env";
 import type { User } from "../db/schema";
 import {
   bumpTokenVersion,
@@ -94,7 +95,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
 
     return {
       setupRequired: !hasAnyUser(),
-      setupTokenRequired: Boolean((process.env.SETUP_TOKEN || "").trim()),
+      setupTokenRequired: Boolean(env.setupToken),
       authenticated: Boolean(user),
       user: user ? toPublicUser(user) : null,
       turnstileEnabled: enabled,
@@ -115,7 +116,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         return { success: false, message: "Too many setup attempts" };
       }
 
-      const requiredSetupToken = (process.env.SETUP_TOKEN || "").trim();
+      const requiredSetupToken = env.setupToken;
       if (requiredSetupToken && body.setupToken !== requiredSetupToken) {
         recordLoginFailure(setupRateKey);
         set.status = 403;

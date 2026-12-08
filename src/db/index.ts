@@ -1,10 +1,11 @@
 import { Database } from "bun:sqlite";
-import { drizzle } from "drizzle-orm/bun-sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { drizzle } from "drizzle-orm/bun-sqlite";
+import { env } from "../config/env";
 import * as schema from "./schema";
 
-export const DB_PATH = process.env.DB_PATH || "data/router.db";
+export const DB_PATH = env.dbPath;
 
 // Ensure data directory exists
 mkdirSync(dirname(DB_PATH), { recursive: true });
@@ -35,7 +36,7 @@ function ensureJwtSecret(): void {
       value: string;
     } | null;
 
-    const envSecret = (process.env.JWT_SECRET || "").trim();
+    const envSecret = env.jwtSecret;
 
     if (!row) {
       const secret = isStrongJwtSecret(envSecret) ? envSecret : generateJwtSecret();

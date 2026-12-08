@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
+import { env } from "../config/env";
 import { db, sqlite } from "../db";
 import { type ToolLog, telemetryLogs, toolLogs, usageStats } from "../db/schema";
 
@@ -794,11 +795,7 @@ export function backfillUsageStats(force = false): number {
  * Default 24h; 0 explicitly disables pruning (keep full log history).
  */
 export function getTelemetryRetentionHours(): number {
-  const raw = process.env.TELEMETRY_RETENTION_HOURS;
-  if (raw === undefined || raw.trim() === "") return 24;
-  const hours = Number(raw);
-  if (!Number.isFinite(hours)) return 24;
-  return Math.max(hours, 0);
+  return env.telemetryRetentionHours;
 }
 
 export function pruneTelemetryLogs(retentionHours = getTelemetryRetentionHours()): number {

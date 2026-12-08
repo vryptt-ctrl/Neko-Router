@@ -1,8 +1,9 @@
+import { existsSync, watch } from "node:fs";
+import { join } from "node:path";
 import { cors } from "@elysiajs/cors";
 import { swagger } from "@elysiajs/swagger";
 import { Elysia } from "elysia";
-import { existsSync, watch } from "node:fs";
-import { join } from "node:path";
+import { env } from "./config/env";
 import { initDatabase } from "./db";
 import { adminRoutes } from "./routes/admin";
 import { routerApiKeysRoutes } from "./routes/api-keys";
@@ -72,16 +73,13 @@ if (existsSync(envPath)) {
   });
 }
 
-const port = parseInt(process.env.PORT || "3000", 10);
-const host = process.env.HOST || "0.0.0.0";
+const port = env.port;
+const host = env.host;
 
 // Same-origin by default. Set CORS_ORIGINS (comma-separated) only when the
 // dashboard is served from a different origin. Wildcards are intentionally
 // ignored because credentials are enabled.
-const corsOrigins = (process.env.CORS_ORIGINS || "")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter((origin) => origin && origin !== "*");
+const corsOrigins = env.corsOrigins;
 
 const app = new Elysia()
   .use(

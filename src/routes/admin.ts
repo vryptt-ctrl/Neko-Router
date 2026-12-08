@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
-import { Elysia, t } from "elysia";
 import { copyFileSync, existsSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { Elysia, t } from "elysia";
 import { checkpointWal, DB_PATH, initTablesSync, sqlite } from "../db";
 import { authMiddleware } from "../middleware/auth";
 import {

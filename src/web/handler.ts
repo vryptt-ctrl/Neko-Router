@@ -1,6 +1,7 @@
-import { Elysia } from "elysia";
 import { existsSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
+import { Elysia } from "elysia";
+import { env } from "../config/env";
 
 // Static assets (favicon, icons, manifest) live in src/web/public
 const PUBLIC_DIR = join(import.meta.dir, "public");
@@ -16,7 +17,7 @@ let cachedCss: Uint8Array | null = null;
 let lastBuildTime = 0;
 
 async function bundleFrontend(force = false) {
-  const isDev = process.env.NODE_ENV !== "production";
+  const isDev = !env.isProduction;
   const now = Date.now();
 
   // In dev mode, re-bundle if older than 1 second; in production cache forever
@@ -87,13 +88,11 @@ export const webHandler = new Elysia()
       return "Bundle error";
     }
     set.headers["Content-Type"] = "application/javascript; charset=utf-8";
-    set.headers["Cache-Control"] =
-      process.env.NODE_ENV === "production" ? "public, max-age=86400" : "no-cache";
+    set.headers["Cache-Control"] = env.isProduction ? "public, max-age=86400" : "no-cache";
     return new Response(js as unknown as BodyInit, {
       headers: {
         "Content-Type": "application/javascript; charset=utf-8",
-        "Cache-Control":
-          process.env.NODE_ENV === "production" ? "public, max-age=86400" : "no-cache",
+        "Cache-Control": env.isProduction ? "public, max-age=86400" : "no-cache",
       },
     });
   })
@@ -107,8 +106,7 @@ export const webHandler = new Elysia()
     return new Response(css as unknown as BodyInit, {
       headers: {
         "Content-Type": "text/css; charset=utf-8",
-        "Cache-Control":
-          process.env.NODE_ENV === "production" ? "public, max-age=86400" : "no-cache",
+        "Cache-Control": env.isProduction ? "public, max-age=86400" : "no-cache",
       },
     });
   })

@@ -1,17 +1,18 @@
 import { eq } from "drizzle-orm";
+import { env } from "../config/env";
 import { db } from "../db";
 import { upstreamKeys } from "../db/schema";
 import { parseUpstreamKeyEntries, type UpstreamKeyEntry } from "./router";
 
 export const ANTIGRAVITY_CONFIG = {
   CLIENT_ID:
-    process.env.ANTIGRAVITY_CLIENT_ID ||
+    env.antigravityClientId ||
     "moc.tnetnocresuelgoog.sppa.pe304g4hjolotv532ercl12h2nisshmt-1950606001701"
       .split("")
       .reverse()
       .join(""),
   CLIENT_SECRET:
-    process.env.ANTIGRAVITY_CLIENT_SECRET ||
+    env.antigravityClientSecret ||
     "fADq6z4CXs8BLm1JLdL684RWF85K-XPSCOG".split("").reverse().join(""),
   AUTHORIZE_URL: "https://accounts.google.com/o/oauth2/v2/auth",
   TOKEN_URL: "https://oauth2.googleapis.com/token",

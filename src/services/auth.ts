@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
+import { env } from "../config/env";
 import { db, sqlite } from "../db";
 import {
   type ApiKey,
@@ -24,7 +25,7 @@ export function getJwtSecret(): string {
     // Fall through to env/random below.
   }
 
-  const envSecret = (process.env.JWT_SECRET || "").trim();
+  const envSecret = env.jwtSecret;
   if (envSecret.length >= 32 && !envSecret.toLowerCase().includes("change-me")) {
     return envSecret;
   }
@@ -323,8 +324,8 @@ export function getTurnstileConfig(): {
   secretKey: string;
   enabled: boolean;
 } {
-  let siteKey = process.env.TURNSTILE_SITE_KEY || "";
-  let secretKey = process.env.TURNSTILE_SECRET_KEY || "";
+  let siteKey = env.turnstileSiteKey;
+  let secretKey = env.turnstileSecretKey;
 
   try {
     const siteRow = sqlite
