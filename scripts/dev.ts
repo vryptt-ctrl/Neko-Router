@@ -20,7 +20,7 @@ const startServer = () => {
     env: { ...process.env, NODE_ENV: "development" },
   });
 
-  server.on("exit", (code: number | null) => {
+  server.on("exit", (_code: number | null) => {
     if (!isShuttingDown) {
       console.log("\x1b[32m%s\x1b[0m", `[Server] Restarting server process...`);
       setTimeout(startServer, 500);

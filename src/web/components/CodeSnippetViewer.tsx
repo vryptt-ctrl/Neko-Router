@@ -18,9 +18,9 @@ export const CodeSnippetViewer: React.FC<CodeSnippetViewerProps> = ({ code, lang
       ? /(#[^\n]*)|("[^"\\]*(?:\\.[^"\\]*)*"|'[^'\\]*(?:\\.[^'\\]*)*')|(\bcurl\b)|(-[a-zA-Z]+)|(https?:\/\/[^\s\\]+)/g
       : /(\/\/[^\n]*)|("[^"\\]*(?:\\.[^"\\]*)*"|'[^'\\]*(?:\\.[^'\\]*)*')|(\b(?:import|from|const|let|var|new|await|async|for|of|in|if|return)\b)|(\b(?:true|false|null|undefined|\d+)\b)|(\b[a-zA-Z_$][a-zA-Z0-9_$]*(?=\s*:))|(\b(?:OpenAI|Anthropic)\b)|(\b[a-zA-Z_$][a-zA-Z0-9_$]*(?=\s*\())/g;
 
-    let match: RegExpExecArray | null;
+    let match: RegExpExecArray | null = regex.exec(line);
 
-    while ((match = regex.exec(line)) !== null) {
+    while (match !== null) {
       if (match.index > lastIndex) {
         parts.push(
           <span key={`text-${lastIndex}`} className="text-fg-muted">
@@ -123,6 +123,7 @@ export const CodeSnippetViewer: React.FC<CodeSnippetViewerProps> = ({ code, lang
       }
 
       lastIndex = regex.lastIndex;
+      match = regex.exec(line);
     }
 
     if (lastIndex < line.length) {

@@ -76,7 +76,7 @@ export const invitesRoutes = new Elysia({ prefix: "/api/invites" })
       }),
     },
   )
-  .delete("/:id", ({ params, set }) => {
+  .delete("/:id", ({ params }) => {
     revokeInvite(params.id);
     return { success: true };
   });

@@ -59,10 +59,12 @@ async function getSessionUser(cookie: any, jwt: any): Promise<User | null> {
     const payload = (await jwt.verify(session.value as string)) as
       | { sub?: string; tv?: number }
       | false;
-    if (!payload || !payload.sub) return null;
+    if (!payload) return null;
+    if (!payload.sub) return null;
 
     const user = findUserById(payload.sub);
-    if (!user || !user.isActive) return null;
+    if (!user) return null;
+    if (!user.isActive) return null;
     if (Number(payload.tv) !== Number(user.tokenVersion)) return null;
 
     return user;

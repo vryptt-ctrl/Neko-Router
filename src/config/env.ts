@@ -49,7 +49,7 @@ function resolveTelemetryRetentionHours(): number {
   if (telemetryRetentionRaw === "") return 24;
   const hours = Number(telemetryRetentionRaw);
   if (!Number.isFinite(hours)) return 24;
-  return hours > 0 ? hours : 0;
+  return Math.max(hours, 0);
 }
 
 export const env = {

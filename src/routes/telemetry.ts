@@ -26,7 +26,7 @@ export const telemetryRoutes = new Elysia({ prefix: "/api/telemetry" })
       if (query.all === "true" || query.hours === "all" || query.hours === "0") {
         return getTelemetryStats({ all: true });
       }
-      if (query.since && !isNaN(Number(query.since)) && Number(query.since) > 0) {
+      if (query.since && !Number.isNaN(Number(query.since)) && Number(query.since) > 0) {
         return getTelemetryStats({ since: Number(query.since) });
       }
       const rangeHours = Number(query.hours) || 24;

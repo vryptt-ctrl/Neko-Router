@@ -20,7 +20,8 @@ export const authMiddleware = new Elysia({ name: "auth-guard" })
         const payload = (await jwt.verify(token)) as
           | { sub?: string; role?: string; tv?: number }
           | false;
-        if (!payload || !payload.sub) return null;
+        if (!payload) return null;
+        if (!payload.sub) return null;
         const user = findUserById(payload.sub);
         if (user?.isActive && Number(payload.tv) === Number(user.tokenVersion)) {
           return user;

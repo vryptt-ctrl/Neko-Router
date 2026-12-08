@@ -140,7 +140,7 @@ export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
   // 6. Quick create a Follow Upstream key directly for Endpoint & Keys
   .post(
     "/bandelbanget/quick-key",
-    async ({ body, set }) => {
+    async ({ body }) => {
       const { name } = body;
       const keyLabel = name?.trim() || "BandelBanget Follow Upstream";
 

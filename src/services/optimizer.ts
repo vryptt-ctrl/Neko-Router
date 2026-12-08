@@ -28,7 +28,7 @@ export function getOptimizationSettings(): OptimizationSettings {
       minifyPrompt: map.get("opt_minify_prompt") === "1",
       cacheTtlSeconds: parseInt(map.get("opt_cache_ttl") || "3600", 10),
       httpsOnly: map.get("opt_https_only") === "1",
-      requestTimeoutSeconds: isNaN(timeoutVal) || timeoutVal < 0 ? 0 : timeoutVal,
+      requestTimeoutSeconds: Number.isNaN(timeoutVal) || timeoutVal < 0 ? 0 : timeoutVal,
       modelPrefixEnabled: map.get("opt_model_prefix_enabled") !== "0", // Default enabled (1)
     };
   } catch (_e) {
