@@ -7,7 +7,7 @@ import {
   type TelemetryLogItem,
   type UpstreamKeyItem,
 } from "../../lib/api";
-import { GithubIcon, GoogleIcon, OpenAIIcon } from "../UpstreamKeysTab";
+import { GithubIcon, GoogleIcon, OpenAIIcon } from "../upstreams/icons";
 import { formatTimeAgo, getProviderTag } from "./utils";
 
 function renderNodeIcon(node: any) {
