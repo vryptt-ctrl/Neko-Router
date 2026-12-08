@@ -143,6 +143,7 @@ export const CodeSnippetViewer: React.FC<CodeSnippetViewerProps> = ({ code, lang
     <pre className="text-xs font-mono overflow-x-auto leading-relaxed text-fg selection:bg-surface-4">
       <code>
         {lines.map((line, idx) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: lines are static per render
           <div key={idx} className="table-row">
             <span className="table-cell pr-4 select-none text-fg-muted text-right text-[11px] w-7 font-mono">
               {idx + 1}

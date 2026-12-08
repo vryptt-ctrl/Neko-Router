@@ -9,12 +9,14 @@ function renderContent(content: string): React.ReactNode {
   return parts.map((part, index) =>
     index % 2 === 1 ? (
       <pre
+        // biome-ignore lint/suspicious/noArrayIndexKey: alternating text/code segments, never reordered
         key={index}
         className="mt-2 mb-2 p-3 rounded-md bg-surface-2 text-fg text-[11px] overflow-x-auto font-mono whitespace-pre"
       >
         {part.replace(/^\w+\n/, "")}
       </pre>
     ) : (
+      // biome-ignore lint/suspicious/noArrayIndexKey: alternating text/code segments, never reordered
       <span key={index} className="whitespace-pre-wrap break-words">
         {part}
       </span>

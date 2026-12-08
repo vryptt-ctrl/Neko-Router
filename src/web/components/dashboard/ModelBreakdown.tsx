@@ -20,7 +20,7 @@ export const ModelBreakdown: React.FC<ModelBreakdownProps> = ({ stats, timeFilte
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {stats.modelStats.map((m, idx) => (
-          <div key={idx} className="skeuo-card-subtle p-3.5">
+          <div key={`${m.provider}-${m.model}`} className="skeuo-card-subtle p-3.5">
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs font-semibold text-fg truncate">{m.model}</span>
               <span className="text-[10px] px-1.5 py-0.5 rounded uppercase font-semibold bg-surface-3 text-fg-muted border border-line">
