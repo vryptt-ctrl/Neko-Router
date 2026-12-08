@@ -27,6 +27,8 @@ High-performance, ultra-low overhead headless AI Gateway & Router designed for O
 - **Interactive API Documentation**: Built-in Swagger/OpenAPI UI available at `/swagger` and complete integration docs in `API_Docs.md`.
 - **Pure Zero-Build Docker Deployment**: Instant deployment using lightweight `oven/bun:alpine` with volume bind mounts.
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the module layout, request lifecycle, and engineering conventions.
+
 ---
 
 ## Project Structure
