@@ -1,0 +1,634 @@
+import type { ClientKey, UpstreamKey } from "../../db/schema";
+import { ensureAntigravityAccessToken, forceRefreshAntigravityToken } from "../antigravity";
+import { checkClientRateLimit, incrementClientKeyTokens } from "../auth";
+import {
+  CODEX_CONFIG,
+  ensureCodexAccessToken,
+  refreshCodexToken,
+  transformChatToCodexResponses,
+} from "../codex";
+import {
+  getCopilotHeaders,
+  getCopilotInternalToken,
+  transformCopilotRequestBody,
+} from "../copilot";
+import { buildFailoverKeyCandidates, FAILOVER_MAX_PROVIDERS, isRetryableStatus } from "../failover";
+import {
+  computeCacheKey,
+  getCachedResponse,
+  getOptimizationSettings,
+  optimizeRequestBody,
+  setCachedResponse,
+} from "../optimizer";
+import {
+  filterSelfReferencingUpstreams,
+  getActiveUpstreamKeyEntries,
+  getApiKeyForUpstream,
+  getBaseUrl,
+  parseUpstreamKeyEntries,
+  resolveUpstreamModelId,
+  selectUpstreamCandidates,
+} from "../router";
+import { recordTelemetry, registerActiveRequest } from "../telemetry";
+import { serveOpenAICachedResponse } from "./cached-responses";
+import { normalizeDeveloperRole } from "./request-normalize";
+import { createOpenAIStreamTelemetry } from "./stream-telemetry";
+
+export async function proxyOpenAIChatCompletionsDirect(
+  reqHeaders: Headers,
+  body: any,
+  clientKey: ClientKey | null,
+  clientSignal?: AbortSignal,
+  options?: { skipCache?: boolean },
+): Promise<Response> {
+  const startTime = performance.now();
+  const requestedModel = (body && typeof body === "object" ? body.model : "") || "unknown";
+  const selection = selectUpstreamCandidates(
+    "openai",
+    requestedModel,
+    clientKey,
+    FAILOVER_MAX_PROVIDERS,
+  );
+  const { upstreams: upstreamCandidates, blocked: selfLoopUpstreams } =
+    filterSelfReferencingUpstreams(selection.upstreams, reqHeaders);
+
+  if (upstreamCandidates.length === 0) {
+    if (selfLoopUpstreams.length > 0) {
+      return new Response(
+        JSON.stringify({
+          error: {
+            message:
+              "Upstream provider points back to Neko-Router's own endpoint (routing loop detected). Change its Base URL to a real upstream provider.",
+            type: "router_error",
+            code: "upstream_self_loop",
+          },
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    const isForbidden = selection.error === "no_allowed_providers";
+    const isModelDisabled = selection.error === "model_not_enabled";
+    return new Response(
+      JSON.stringify({
+        error: {
+          message:
+            selection.message ||
+            (isModelDisabled
+              ? `Model '${requestedModel}' is not enabled on any active OpenAI upstream provider. Enable it in Upstream Settings.`
+              : "No active OpenAI upstream provider configured in Neko-Router"),
+          type: isForbidden
+            ? "permission_error"
+            : isModelDisabled
+              ? "invalid_request_error"
+              : "router_error",
+          code: isForbidden
+            ? "provider_access_denied"
+            : isModelDisabled
+              ? "model_not_enabled"
+              : "no_upstream_key",
+        },
+      }),
+      {
+        status: isForbidden ? 403 : isModelDisabled ? 400 : 503,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+  }
+
+  let upstream: UpstreamKey = upstreamCandidates[0]!;
+
+  if (clientKey) {
+    if (
+      clientKey.tokenLimit !== null &&
+      clientKey.tokenLimit !== undefined &&
+      clientKey.tokenLimit > 0
+    ) {
+      if ((clientKey.usedTokens || 0) >= clientKey.tokenLimit) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: `Token quota exceeded. Your key has consumed ${(clientKey.usedTokens || 0).toLocaleString()} of ${clientKey.tokenLimit.toLocaleString()} allocated tokens.`,
+              type: "insufficient_quota",
+              code: "insufficient_quota",
+            },
+          }),
+          { status: 429, headers: { "Content-Type": "application/json" } },
+        );
+      }
+    }
+
+    if (clientKey.rateLimit && !checkClientRateLimit(clientKey.id, clientKey.rateLimit)) {
+      return new Response(
+        JSON.stringify({
+          error: {
+            message: `Rate limit exceeded. Key is restricted to ${clientKey.rateLimit} requests per minute.`,
+            type: "requests",
+            code: "rate_limit_exceeded",
+          },
+        }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json",
+          },
+        },
+      );
+    }
+  }
+
+  // Load optimization settings
+  const opt = getOptimizationSettings();
+  const optimizedBody = normalizeDeveloperRole(optimizeRequestBody(body, "openai"));
+
+  // Forward the full upstream model name instead of a stripped alias. The model
+  // list exposed to clients omits vendor namespaces (e.g. "deepseek-v4-flash"),
+  // but many upstreams only accept the complete id
+  // ("deepseek-ai/deepseek-v4.1-flash-1017").
+  if (optimizedBody && typeof optimizedBody.model === "string") {
+    optimizedBody.model = resolveUpstreamModelId(upstream, optimizedBody.model);
+  }
+
+  const model = optimizedBody?.model || "unknown";
+  const isStream = Boolean(optimizedBody?.stream);
+
+  const reqId = `req_${crypto.randomUUID().replace(/-/g, "")}`;
+  const finishActive = registerActiveRequest({
+    id: reqId,
+    clientKeyId: clientKey?.id,
+    upstreamKeyId: upstream.id,
+    provider: "openai",
+    model,
+    startedAt: startTime,
+  });
+
+  // Client abort handling: if the caller drops or cancels, immediately terminate active routing
+  if (clientSignal) {
+    if (clientSignal.aborted) {
+      finishActive();
+      return new Response(JSON.stringify({ error: { message: "Client aborted request" } }), {
+        status: 499,
+      });
+    }
+    clientSignal.addEventListener(
+      "abort",
+      () => {
+        finishActive();
+      },
+      { once: true },
+    );
+  }
+
+  // Check Exact Response Cache
+  let cacheKey = "";
+  if (opt.cacheEnabled && !options?.skipCache) {
+    try {
+      cacheKey = await computeCacheKey(
+        "openai",
+        model,
+        optimizedBody.messages,
+        `${clientKey?.id || "anon"}:${upstream.id}`,
+      );
+      const cached = getCachedResponse(cacheKey);
+      if (cached) {
+        return serveOpenAICachedResponse(cached, {
+          model,
+          upstreamKeyId: upstream.id,
+          clientKey,
+          isStream,
+          startTime,
+          finishActive,
+        });
+      }
+    } catch (_e) {
+      // Cache lookup failed, continue upstream
+    }
+  }
+
+  // If streaming, request usage in stream options so OpenAI provides token stats in the final chunk
+  if (isStream) {
+    optimizedBody.stream_options = {
+      ...(optimizedBody.stream_options || {}),
+      include_usage: true,
+    };
+  }
+
+  let isCodex =
+    upstream.baseUrl?.includes("chatgpt.com/backend-api/codex") ||
+    upstream.name.toLowerCase().includes("codex");
+
+  let upstreamUrl = isCodex
+    ? upstream.baseUrl?.trim() || CODEX_CONFIG.BASE_URL
+    : `${getBaseUrl(upstream)}/chat/completions`;
+
+  const timeoutSeconds = Number(opt.requestTimeoutSeconds) || 0;
+  const controller = new AbortController();
+  let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+  if (timeoutSeconds > 0) {
+    timeoutTimer = setTimeout(() => {
+      controller.abort(new Error(`Request timed out after ${timeoutSeconds}s`));
+    }, timeoutSeconds * 1000);
+  }
+
+  if (clientSignal) {
+    if (clientSignal.aborted) {
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      controller.abort();
+      finishActive();
+    } else {
+      clientSignal.addEventListener(
+        "abort",
+        () => {
+          if (timeoutTimer) clearTimeout(timeoutTimer);
+          controller.abort();
+          finishActive();
+        },
+        { once: true },
+      );
+    }
+  }
+
+  const performOpenAIFetch = async (currentUpstreamKey: string): Promise<Response> => {
+    let upstreamHeaders: Record<string, string>;
+
+    const isCopilot =
+      upstream.baseUrl?.includes("githubcopilot.com") ||
+      currentUpstreamKey.startsWith("ghu_") ||
+      currentUpstreamKey.startsWith("gho_");
+
+    const isAntigravity =
+      upstream.baseUrl?.includes("cloudcode-pa.googleapis.com") ||
+      upstream.baseUrl?.includes("daily-cloudcode-pa.googleapis.com") ||
+      currentUpstreamKey.startsWith("ya29.") ||
+      upstream.name.toLowerCase().includes("antigravity");
+
+    // Resolve the full model name for the provider currently being attempted so
+    // failover candidates also receive the exact id their upstream expects.
+    const upstreamModel = resolveUpstreamModelId(upstream, requestedModel);
+    const candidateBody =
+      optimizedBody && typeof optimizedBody === "object"
+        ? { ...optimizedBody, model: upstreamModel }
+        : optimizedBody;
+
+    let requestPayload = candidateBody;
+    let effectiveAntigravityKey = currentUpstreamKey;
+    let antigravityEntry: any = null;
+    let effectiveCodexKey = currentUpstreamKey;
+    let codexEntry: any = null;
+
+    if (isCopilot) {
+      const isStream = Boolean(optimizedBody?.stream);
+      const internalToken = await getCopilotInternalToken(currentUpstreamKey);
+      upstreamHeaders = getCopilotHeaders(internalToken, isStream);
+      requestPayload = transformCopilotRequestBody(candidateBody, upstreamModel || model);
+    } else if (isAntigravity) {
+      const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
+      antigravityEntry =
+        entries.find((e) => e.key === currentUpstreamKey) || entries.find((e) => e.isActive);
+      if (antigravityEntry) {
+        effectiveAntigravityKey = await ensureAntigravityAccessToken(upstream.id, antigravityEntry);
+      }
+
+      const isStream = Boolean(optimizedBody?.stream);
+      upstreamHeaders = {
+        Authorization: `Bearer ${effectiveAntigravityKey}`,
+        "Content-Type": "application/json",
+        "User-Agent": "antigravity/ide/2.11.0 darwin/arm64",
+        "x-request-source": "local",
+        Accept: isStream ? "text/event-stream" : "application/json",
+      };
+    } else if (isCodex) {
+      const entries = parseUpstreamKeyEntries(upstream.apiKeys, upstream.apiKey);
+      codexEntry =
+        entries.find((e) => e.key === currentUpstreamKey) || entries.find((e) => e.isActive);
+      if (codexEntry) {
+        effectiveCodexKey = await ensureCodexAccessToken(upstream.id, codexEntry);
+      }
+
+      const isStream = Boolean(optimizedBody?.stream);
+      upstreamHeaders = {
+        Authorization: `Bearer ${effectiveCodexKey}`,
+        "Content-Type": "application/json",
+        originator: CODEX_CONFIG.ORIGINATOR,
+        "User-Agent": CODEX_CONFIG.USER_AGENT,
+        Accept: isStream ? "text/event-stream" : "application/json",
+      };
+      if (codexEntry?.chatgptAccountId) {
+        (upstreamHeaders as any)["chatgpt-account-id"] = codexEntry.chatgptAccountId;
+      }
+      requestPayload = transformChatToCodexResponses(candidateBody, upstreamModel || model);
+    } else {
+      const isFollowUpstream = Boolean((upstream as any).followUpstream);
+      let authHeaderVal = `Bearer ${currentUpstreamKey}`;
+      if (isFollowUpstream) {
+        // In Follow Upstream mode, forward client's valid BB key if passed, or fallback to BB default key
+        const clientAuth = reqHeaders.get("Authorization");
+        const clientKeyHeader = reqHeaders.get("x-api-key");
+        const passedKey = clientAuth?.startsWith("Bearer ")
+          ? clientAuth.slice(7).trim()
+          : clientKeyHeader?.trim();
+        if (passedKey && !passedKey.startsWith("sk-neko-") && passedKey !== "bb-default") {
+          authHeaderVal = `Bearer ${passedKey}`;
+        } else {
+          authHeaderVal = "Bearer bb-default";
+        }
+      }
+
+      upstreamHeaders = {
+        "Content-Type": "application/json",
+        Authorization: authHeaderVal,
+      };
+    }
+
+    let response = await fetch(upstreamUrl, {
+      method: "POST",
+      headers: upstreamHeaders,
+      body: JSON.stringify(requestPayload),
+      signal: controller.signal,
+    });
+
+    // If Antigravity returns 401 Unauthorized, force-refresh token and retry once
+    if (isAntigravity && response.status === 401 && antigravityEntry?.refreshToken) {
+      try {
+        const refreshedToken = await forceRefreshAntigravityToken(upstream.id, antigravityEntry);
+        upstreamHeaders.Authorization = `Bearer ${refreshedToken}`;
+        response = await fetch(upstreamUrl, {
+          method: "POST",
+          headers: upstreamHeaders,
+          body: JSON.stringify(requestPayload),
+          signal: controller.signal,
+        });
+      } catch (_refreshErr) {
+        // Continue with original response
+      }
+    }
+
+    // If Codex returns 401 Unauthorized, refresh token and retry once
+    if (isCodex && response.status === 401 && codexEntry?.refreshToken) {
+      try {
+        const refreshed = await refreshCodexToken(codexEntry.refreshToken);
+        codexEntry.key = refreshed.accessToken;
+        if (refreshed.refreshToken) codexEntry.refreshToken = refreshed.refreshToken;
+        if (refreshed.expiresAt) codexEntry.expiresAt = refreshed.expiresAt;
+        upstreamHeaders.Authorization = `Bearer ${refreshed.accessToken}`;
+        response = await fetch(upstreamUrl, {
+          method: "POST",
+          headers: upstreamHeaders,
+          body: JSON.stringify(requestPayload),
+          signal: controller.signal,
+        });
+      } catch (_refreshErr) {
+        // Continue with original response
+      }
+    }
+
+    return response;
+  };
+
+  let upstreamResponse!: Response;
+  let responseResolved = false;
+  let lastAttemptError: any = null;
+  let lastErrorResponse: Response | null = null;
+
+  providerLoop: for (const candidate of upstreamCandidates) {
+    upstream = candidate;
+    finishActive.setUpstream(candidate.id);
+    isCodex =
+      candidate.baseUrl?.includes("chatgpt.com/backend-api/codex") ||
+      candidate.name.toLowerCase().includes("codex");
+    upstreamUrl = isCodex
+      ? candidate.baseUrl?.trim() || CODEX_CONFIG.BASE_URL
+      : `${getBaseUrl(candidate)}/chat/completions`;
+
+    const keyCandidates = buildFailoverKeyCandidates(
+      getApiKeyForUpstream(candidate),
+      getActiveUpstreamKeyEntries(candidate),
+    );
+
+    for (let attempt = 0; attempt < keyCandidates.length; attempt++) {
+      try {
+        const response = await performOpenAIFetch(keyCandidates[attempt]!);
+        if (response.ok) {
+          if (lastErrorResponse) {
+            try {
+              await lastErrorResponse.body?.cancel();
+            } catch (_cancelErr) {
+              // Ignore body cancellation failure
+            }
+            lastErrorResponse = null;
+          }
+          upstreamResponse = response;
+          responseResolved = true;
+          break providerLoop;
+        }
+        if (!isRetryableStatus(response.status)) {
+          if (lastErrorResponse) {
+            try {
+              await lastErrorResponse.body?.cancel();
+            } catch (_cancelErr) {
+              // Ignore body cancellation failure
+            }
+          }
+          lastErrorResponse = response;
+          break providerLoop;
+        }
+        if (lastErrorResponse) {
+          try {
+            await lastErrorResponse.body?.cancel();
+          } catch (_cancelErr) {
+            // Ignore body cancellation failure before failover
+          }
+        }
+        lastErrorResponse = response;
+        lastAttemptError = null;
+      } catch (err: any) {
+        lastAttemptError = err;
+        if (controller.signal.aborted) break providerLoop;
+      }
+    }
+  }
+
+  if (!responseResolved) {
+    if (lastErrorResponse) {
+      upstreamResponse = lastErrorResponse;
+    } else {
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      finishActive();
+      const isTimeout = controller.signal.aborted && timeoutSeconds > 0;
+      const durationMs = Math.round(performance.now() - startTime);
+      const statusCode = isTimeout ? 504 : 502;
+      const errorMsg = isTimeout
+        ? `Gateway timeout: Request duration exceeded configured limit of ${timeoutSeconds}s.`
+        : lastAttemptError?.message || "Failed to reach upstream provider";
+
+      recordTelemetry({
+        clientKeyId: clientKey?.id,
+        clientKeyName: clientKey?.name,
+        upstreamKeyId: upstream.id,
+        provider: "openai",
+        endpoint: "/v1/chat/completions",
+        model,
+        promptTokens: 0,
+        completionTokens: 0,
+        cachedTokens: 0,
+        totalTokens: 0,
+        statusCode,
+        durationMs,
+        isStreaming: isStream,
+        errorMessage: errorMsg,
+      });
+
+      return new Response(
+        JSON.stringify({
+          error: {
+            message: errorMsg,
+            type: isTimeout ? "timeout_error" : "gateway_error",
+            code: isTimeout ? "gateway_timeout" : undefined,
+          },
+        }),
+        { status: statusCode, headers: { "Content-Type": "application/json" } },
+      );
+    }
+  }
+
+  // Handle upstream error
+  if (!upstreamResponse.ok) {
+    if (timeoutTimer) clearTimeout(timeoutTimer);
+    finishActive();
+    const errorText = await upstreamResponse.text();
+    const durationMs = Math.round(performance.now() - startTime);
+    recordTelemetry({
+      clientKeyId: clientKey?.id,
+      clientKeyName: clientKey?.name,
+      upstreamKeyId: upstream.id,
+      provider: "openai",
+      endpoint: "/v1/chat/completions",
+      model,
+      promptTokens: 0,
+      completionTokens: 0,
+      cachedTokens: 0,
+      totalTokens: 0,
+      statusCode: upstreamResponse.status,
+      durationMs,
+      isStreaming: isStream,
+      errorMessage: errorText.slice(0, 500),
+    });
+
+    return new Response(errorText, {
+      status: upstreamResponse.status,
+      headers: {
+        "Content-Type": upstreamResponse.headers.get("content-type") || "application/json",
+      },
+    });
+  }
+
+  // Handle Non-Streaming Response
+  if (!isStream || !upstreamResponse.body) {
+    if (timeoutTimer) clearTimeout(timeoutTimer);
+    finishActive();
+    let responseData = (await upstreamResponse.json()) as any;
+    if (isCodex && Array.isArray(responseData?.output)) {
+      let textContent = "";
+      for (const item of responseData.output) {
+        if (item.content && Array.isArray(item.content)) {
+          for (const c of item.content) {
+            if (c.type === "output_text" && c.text) textContent += c.text;
+          }
+        }
+      }
+      responseData = {
+        id: responseData.id ? `chatcmpl-${responseData.id}` : `chatcmpl-${Date.now()}`,
+        object: "chat.completion",
+        created: Math.floor(Date.now() / 1000),
+        model,
+        choices: [
+          {
+            index: 0,
+            message: { role: "assistant", content: textContent },
+            finish_reason: "stop",
+          },
+        ],
+        usage: {
+          prompt_tokens: responseData.usage?.input_tokens || 0,
+          completion_tokens: responseData.usage?.output_tokens || 0,
+          total_tokens:
+            (responseData.usage?.input_tokens || 0) + (responseData.usage?.output_tokens || 0),
+        },
+      };
+    }
+    const durationMs = Math.round(performance.now() - startTime);
+    const usage = responseData?.usage || {};
+    const promptTokens = usage.prompt_tokens || 0;
+    const completionTokens = usage.completion_tokens || 0;
+    const cachedTokens = usage.prompt_tokens_details?.cached_tokens || usage.cached_tokens || 0;
+    const totalTokens = usage.total_tokens || promptTokens + completionTokens;
+
+    recordTelemetry({
+      clientKeyId: clientKey?.id,
+      clientKeyName: clientKey?.name,
+      upstreamKeyId: upstream.id,
+      provider: "openai",
+      endpoint: "/v1/chat/completions",
+      model,
+      promptTokens,
+      completionTokens,
+      cachedTokens,
+      totalTokens,
+      statusCode: upstreamResponse.status,
+      durationMs,
+      isStreaming: false,
+    });
+
+    if (clientKey && totalTokens > 0) {
+      incrementClientKeyTokens(clientKey.id, totalTokens);
+    }
+
+    if (opt.cacheEnabled && cacheKey && !options?.skipCache) {
+      setCachedResponse(
+        cacheKey,
+        "openai",
+        model,
+        responseData,
+        promptTokens,
+        completionTokens,
+        opt.cacheTtlSeconds,
+      );
+    }
+
+    return new Response(JSON.stringify(responseData), {
+      status: upstreamResponse.status,
+      headers: {
+        "Content-Type": "application/json",
+        "X-Cache-Status": "MISS",
+      },
+    });
+  }
+
+  // Handle Streaming Passthrough with Zero Latency & SSE Usage Parser
+  const transformStream = createOpenAIStreamTelemetry({
+    isCodex,
+    model,
+    upstreamKeyId: upstream.id,
+    clientKey,
+    statusCode: upstreamResponse.status,
+    startTime,
+    finishActive,
+    clearTimer: () => {
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+    },
+  });
+
+  const responseHeaders = new Headers();
+  responseHeaders.set(
+    "Content-Type",
+    upstreamResponse.headers.get("content-type") || "text/event-stream",
+  );
+  responseHeaders.set("Cache-Control", "no-cache");
+  responseHeaders.set("Connection", "keep-alive");
+  responseHeaders.set("X-Accel-Buffering", "no");
+  responseHeaders.set("X-Cache-Status", "MISS");
+
+  return new Response(upstreamResponse.body.pipeThrough(transformStream), {
+    status: upstreamResponse.status,
+    headers: responseHeaders,
+  });
+}
