@@ -3,7 +3,7 @@ import { Elysia, t } from "elysia";
 import { db } from "../db";
 import { clientKeys, usageStats } from "../db/schema";
 import { authMiddleware } from "../middleware/auth";
-import { getAvailableModelsList } from "../services/proxy";
+import { getAvailableModelsList } from "../services/model-catalog";
 import { parseAllowedProviders } from "../services/router";
 import { getModelMetrics24h, type ModelStatusStats } from "../services/telemetry";
 

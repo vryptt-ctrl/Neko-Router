@@ -3,13 +3,9 @@ import { Elysia } from "elysia";
 import { anthropicError, openaiError } from "../lib/http";
 import { estimateInputTokens } from "../services/anthropic-compat";
 import { authenticateClientKey } from "../services/client-auth";
+import { getModelStatusResponse, proxyOpenAIModels } from "../services/model-catalog";
 import { checkHttpsRequirement } from "../services/optimizer";
-import {
-  getModelStatusResponse,
-  proxyAnthropicMessages,
-  proxyOpenAIChatCompletions,
-  proxyOpenAIModels,
-} from "../services/proxy";
+import { proxyAnthropicMessages, proxyOpenAIChatCompletions } from "../services/proxy";
 
 const MOTIVATIONAL_QUOTES = [
   { quote: "Talk is cheap. Show me the code.", author: "Linus Torvalds" },
