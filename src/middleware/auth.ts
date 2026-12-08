@@ -25,7 +25,7 @@ export const authMiddleware = new Elysia({ name: "auth-guard" })
         if (user && user.isActive && Number(payload.tv) === Number(user.tokenVersion)) {
           return user;
         }
-      } catch (e) {
+      } catch (_e) {
         // Invalid/expired token
       }
       return null;

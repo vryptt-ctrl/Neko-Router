@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../db";
 import { apiKeys, clientKeys, upstreamKeys } from "../db/schema";
@@ -147,7 +147,7 @@ export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
       // Ensure parent API key exists
       let parentKey = db.select().from(apiKeys).limit(1).get();
       if (!parentKey) {
-        const defaultId = "ak_" + crypto.randomUUID().replace(/-/g, "");
+        const defaultId = `ak_${crypto.randomUUID().replace(/-/g, "")}`;
         const randomSuffix = Array.from(crypto.getRandomValues(new Uint8Array(20)))
           .map((b) => b.toString(36))
           .join("")
@@ -170,7 +170,7 @@ export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
 
       // In follow upstream: key is not generated as random sk-neko-!
       // It uses default BB key or valid BB key pass-through
-      const id = "ck_" + crypto.randomUUID().replace(/-/g, "");
+      const id = `ck_${crypto.randomUUID().replace(/-/g, "")}`;
       const now = Date.now();
 
       // Check if bb-default is already assigned to a key; if so, create key identifier bb-default or bb-follow-id

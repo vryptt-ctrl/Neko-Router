@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../db";
 import { type UpstreamKey, upstreamKeys } from "../db/schema";
 
-const roundRobinIndex: Record<string, number> = {
+const _roundRobinIndex: Record<string, number> = {
   openai: 0,
   anthropic: 0,
 };
@@ -20,7 +20,7 @@ export function parseUpstreamModels(modelsJson?: string | null): ModelConfig[] {
   try {
     const parsed = JSON.parse(modelsJson);
     if (Array.isArray(parsed)) return parsed;
-  } catch (e) {}
+  } catch (_e) {}
   return [];
 }
 
@@ -111,7 +111,7 @@ export function parseUpstreamKeyEntries(
         });
         return result;
       }
-    } catch (e) {}
+    } catch (_e) {}
   }
 
   if (
@@ -190,7 +190,7 @@ export function parseAllowedProviders(allowedJson?: string | null): string[] {
   try {
     const parsed = JSON.parse(allowedJson);
     if (Array.isArray(parsed)) return parsed.map(String);
-  } catch (e) {}
+  } catch (_e) {}
   return [];
 }
 

@@ -46,7 +46,7 @@ function uid(): string {
     if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
       return crypto.randomUUID();
     }
-  } catch (e) {
+  } catch (_e) {
     // randomUUID is only available in secure contexts; fall through.
   }
   messageSeq += 1;
@@ -293,7 +293,7 @@ export const PlaygroundTab: React.FC = () => {
         let payloadErr: any = null;
         try {
           payloadErr = JSON.parse(text);
-        } catch (e) {}
+        } catch (_e) {}
         throw new Error(extractErrorMessage(payloadErr, text || `HTTP ${res.status}`));
       }
 
@@ -304,7 +304,7 @@ export const PlaygroundTab: React.FC = () => {
           let json: any;
           try {
             json = JSON.parse(data);
-          } catch (e) {
+          } catch (_e) {
             return;
           }
 
@@ -346,7 +346,7 @@ export const PlaygroundTab: React.FC = () => {
         let json: any = null;
         try {
           json = JSON.parse(text);
-        } catch (e) {
+        } catch (_e) {
           json = null;
         }
 
@@ -387,7 +387,7 @@ export const PlaygroundTab: React.FC = () => {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
-              ? { ...m, pending: false, content: m.content + "\n\n[stopped]" }
+              ? { ...m, pending: false, content: `${m.content}\n\n[stopped]` }
               : m,
           ),
         );

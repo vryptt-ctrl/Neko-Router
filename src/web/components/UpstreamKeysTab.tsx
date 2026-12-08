@@ -118,7 +118,7 @@ export function parseJwtInfo(
       const isExpired = exp ? Date.now() >= exp * 1000 : false;
       return { email, exp, isExpired };
     }
-  } catch (e) {}
+  } catch (_e) {}
   return null;
 }
 
@@ -342,7 +342,7 @@ export const UpstreamKeysTab: React.FC = () => {
             list.includes("bb")
           );
         }
-      } catch (e) {}
+      } catch (_e) {}
       return false;
     });
   };
@@ -458,7 +458,7 @@ export const UpstreamKeysTab: React.FC = () => {
           {
             id: `k_${Date.now()}`,
             name: accountLabel,
-            maskedKey: token.slice(0, 6) + "..." + token.slice(-4),
+            maskedKey: `${token.slice(0, 6)}...${token.slice(-4)}`,
             isActive: true,
           },
         ]);
@@ -639,7 +639,7 @@ export const UpstreamKeysTab: React.FC = () => {
       try {
         await navigator.clipboard.writeText(res.user_code);
         setCopilotCopied(true);
-      } catch (e) {}
+      } catch (_e) {}
 
       // Safe pacing interval (minimum 6 seconds to avoid GitHub's tight rate limiter)
       const baseInterval = Math.max(6, (res.interval || 5) + 1);
@@ -767,7 +767,7 @@ export const UpstreamKeysTab: React.FC = () => {
             {
               id: `k_${Date.now()}`,
               name: accountLabel,
-              maskedKey: res.accessToken.slice(0, 6) + "..." + res.accessToken.slice(-4),
+              maskedKey: `${res.accessToken.slice(0, 6)}...${res.accessToken.slice(-4)}`,
               isActive: true,
             },
           ]);
@@ -873,7 +873,7 @@ export const UpstreamKeysTab: React.FC = () => {
           {
             id: `k_${Date.now()}`,
             name: newEntry.name,
-            maskedKey: newEntry.key.slice(0, 6) + "..." + newEntry.key.slice(-4),
+            maskedKey: `${newEntry.key.slice(0, 6)}...${newEntry.key.slice(-4)}`,
             isActive: true,
           },
         ]);
@@ -1116,7 +1116,7 @@ export const UpstreamKeysTab: React.FC = () => {
       const data = await apiRequest<{ alias: string }>("/api/upstreams/generate-alias");
       setAlias(data.alias);
       setPrefix(data.alias.slice(0, 8).toLowerCase());
-    } catch (e) {
+    } catch (_e) {
       const rand = `node-${Math.floor(100 + Math.random() * 900)}`;
       setAlias(rand);
       setPrefix(rand);
@@ -1267,7 +1267,7 @@ export const UpstreamKeysTab: React.FC = () => {
           },
         ]);
       }
-    } catch (e) {
+    } catch (_e) {
       setFormKeys([
         {
           id: "k_1",
@@ -3123,7 +3123,7 @@ export const UpstreamKeysTab: React.FC = () => {
                             : "Setup GitHub Copilot"
                           : "Setup OAuth Provider"
                     : editingUpstream
-                      ? `Edit ${editingUpstream.name || (provider === "openai" ? "OpenAI" : "Anthropic") + " Compatible"}`
+                      ? `Edit ${editingUpstream.name || `${provider === "openai" ? "OpenAI" : "Anthropic"} Compatible`}`
                       : `Add ${provider === "openai" ? "OpenAI" : "Anthropic"} Compatible`}
               </h3>
             </div>
@@ -4713,7 +4713,7 @@ export const UpstreamKeysTab: React.FC = () => {
                         await navigator.clipboard.writeText(copilotDeviceInfo.user_code);
                         setCopilotCopied(true);
                         setTimeout(() => setCopilotCopied(false), 3000);
-                      } catch (e) {}
+                      } catch (_e) {}
                     }}
                     className={`px-3.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer transition-colors shadow-xs ${copilotCopied ? "bg-success-solid text-fg-inverse" : "bg-surface-3 text-fg hover:bg-surface-4 border border-line"}`}
                   >
@@ -4744,7 +4744,7 @@ export const UpstreamKeysTab: React.FC = () => {
                       try {
                         await navigator.clipboard.writeText(copilotDeviceInfo.user_code);
                         setCopilotCopied(true);
-                      } catch (e) {}
+                      } catch (_e) {}
                     }}
                     className="w-full py-2.5 px-4 rounded-xl bg-surface-2 text-fg hover:bg-surface-3 font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
                   >

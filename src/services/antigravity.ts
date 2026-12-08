@@ -95,7 +95,7 @@ export async function exchangeAntigravityCode(
       const url = new URL(code.startsWith("http") ? code : `http://localhost/?${code}`);
       const extracted = url.searchParams.get("code");
       if (extracted) code = extracted;
-    } catch (e) {
+    } catch (_e) {
       // Fallback regex match
       const m = code.match(/[?&]code=([^&]+)/);
       if (m && m[1]) code = decodeURIComponent(m[1]);
@@ -122,7 +122,7 @@ export async function exchangeAntigravityCode(
         name = userInfo.name || userInfo.email || "";
         avatarUrl = userInfo.picture || "";
       }
-    } catch (e) {}
+    } catch (_e) {}
 
     let projectId = "";
     try {
@@ -141,7 +141,7 @@ export async function exchangeAntigravityCode(
         const data = (await loadRes.json()) as any;
         projectId = data?.cloudaicompanionProject?.id || data?.cloudaicompanionProject || "";
       }
-    } catch (e) {}
+    } catch (_e) {}
 
     return {
       accessToken,
@@ -196,7 +196,7 @@ export async function exchangeAntigravityCode(
       name = userInfo.name || userInfo.email || "";
       avatarUrl = userInfo.picture || "";
     }
-  } catch (e) {
+  } catch (_e) {
     // Ignore user profile failure
   }
 
@@ -219,7 +219,7 @@ export async function exchangeAntigravityCode(
       const data = (await loadRes.json()) as any;
       projectId = data?.cloudaicompanionProject?.id || data?.cloudaicompanionProject || "";
     }
-  } catch (e) {
+  } catch (_e) {
     // Ignore project discovery error
   }
 
@@ -375,7 +375,7 @@ export async function fetchAntigravityModels(
           .filter((m: any) => Boolean(m.id));
       }
     }
-  } catch (e) {
+  } catch (_e) {
     // fallback
   }
 

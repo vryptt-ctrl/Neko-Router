@@ -34,7 +34,7 @@ function isSecureRequest(headers: Record<string, any>, url?: string): boolean {
   }
   try {
     return Boolean(url && new URL(url).protocol === "https:");
-  } catch (e) {
+  } catch (_e) {
     return false;
   }
 }
@@ -65,7 +65,7 @@ async function getSessionUser(cookie: any, jwt: any): Promise<User | null> {
     if (Number(payload.tv) !== Number(user.tokenVersion)) return null;
 
     return user;
-  } catch (e) {
+  } catch (_e) {
     return null;
   }
 }

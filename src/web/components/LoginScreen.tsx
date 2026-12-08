@@ -129,7 +129,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);
-        } catch (e) {}
+        } catch (_e) {}
         widgetIdRef.current = null;
       }
     };
@@ -156,7 +156,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         try {
           window.turnstile.reset(widgetIdRef.current);
           setTurnstileToken("");
-        } catch (e) {}
+        } catch (_e) {}
       }
     } finally {
       setLoading(false);

@@ -30,7 +30,7 @@ const roleBadge = (role: string) =>
 export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [invites, setInvites] = useState<InviteItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [_loading, setLoading] = useState(true);
 
   const [inviteRole, setInviteRole] = useState<"admin" | "owner">("admin");
   const [inviteHours, setInviteHours] = useState(48);
@@ -106,7 +106,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
       await navigator.clipboard.writeText(code);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch (e) {}
+    } catch (_e) {}
   };
 
   const updateUser = async (

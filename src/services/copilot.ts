@@ -1,4 +1,4 @@
-import crypto from "crypto";
+import crypto from "node:crypto";
 
 /**
  * GitHub Copilot OAuth & Token Service
@@ -343,7 +343,7 @@ export async function pollGitHubDeviceToken(deviceCode: string): Promise<{
             if (userData.avatar_url) avatarUrl = userData.avatar_url;
           }
         }
-      } catch (e) {
+      } catch (_e) {
         // Fallback user info
       }
 
@@ -355,7 +355,7 @@ export async function pollGitHubDeviceToken(deviceCode: string): Promise<{
           new Promise<null>((_, reject) => setTimeout(() => reject(new Error("Timeout")), 4000)),
         ]);
         if (internalToken) copilotActive = true;
-      } catch (e) {
+      } catch (_e) {
         copilotActive = true; // Still allow token usage, model resolution will catch subscription issues
       }
 

@@ -74,7 +74,7 @@ function decodeBase64Text(data: string): string | null {
       bytes[i] = binary.charCodeAt(i);
     }
     return new TextDecoder("utf-8").decode(bytes);
-  } catch (e) {
+  } catch (_e) {
     return null;
   }
 }
@@ -339,7 +339,7 @@ function parseToolInput(raw: any): any {
   try {
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" ? parsed : {};
-  } catch (e) {
+  } catch (_e) {
     return { raw };
   }
 }
@@ -528,7 +528,7 @@ export function estimateInputTokens(body: any): number {
       tools: body?.tools,
     });
     return Math.max(0, Math.ceil(serialized.length / 4));
-  } catch (e) {
+  } catch (_e) {
     return 0;
   }
 }
@@ -660,7 +660,7 @@ export function createOpenAIToAnthropicStream(
     let parsed: any;
     try {
       parsed = JSON.parse(dataStr);
-    } catch (e) {
+    } catch (_e) {
       return;
     }
 
@@ -1157,9 +1157,6 @@ function mapAnthropicStopReason(reason: any, hasToolUse: boolean): string {
     case "refusal":
     case "content_filter":
       return "content_filter";
-    case "end_turn":
-    case "stop_sequence":
-    case "pause_turn":
     default:
       return "stop";
   }
@@ -1381,7 +1378,7 @@ export function createAnthropicToOpenAIStream(
     let parsed: any;
     try {
       parsed = JSON.parse(dataStr);
-    } catch (e) {
+    } catch (_e) {
       return;
     }
 

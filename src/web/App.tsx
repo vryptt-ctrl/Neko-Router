@@ -178,7 +178,7 @@ export const App: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem("neko_sidebar_collapsed") === "1";
-    } catch (e) {
+    } catch (_e) {
       return false;
     }
   });
@@ -186,7 +186,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     try {
       localStorage.setItem("neko_sidebar_collapsed", sidebarCollapsed ? "1" : "0");
-    } catch (e) {
+    } catch (_e) {
       // ignore
     }
   }, [sidebarCollapsed]);
@@ -199,7 +199,7 @@ export const App: React.FC = () => {
       if (window.location.pathname !== targetPath) {
         window.history.pushState({ tab: tabId }, "", targetPath);
       }
-    } catch (e) {
+    } catch (_e) {
       // ignore
     }
   };
@@ -221,7 +221,7 @@ export const App: React.FC = () => {
       if (window.location.pathname === "/" && targetPath !== "/") {
         window.history.replaceState({ tab: activeTab }, "", targetPath);
       }
-    } catch (e) {
+    } catch (_e) {
       // ignore
     }
   }, [activeTab]);
@@ -245,7 +245,7 @@ export const App: React.FC = () => {
   const handleLogout = async () => {
     try {
       await apiRequest("/api/auth/logout", { method: "POST" });
-    } catch (e) {
+    } catch (_e) {
       // ignore
     }
     setAuthStatus((prev) => (prev ? { ...prev, authenticated: false } : null));

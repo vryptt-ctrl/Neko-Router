@@ -26,7 +26,6 @@ import {
   COPILOT_DEFAULT_MODELS,
   fetchCopilotLiveModels,
   GITHUB_COPILOT_CONFIG,
-  getCopilotInternalToken,
   pollGitHubDeviceToken,
   requestGitHubDeviceCode,
 } from "../services/copilot";
@@ -34,7 +33,6 @@ import {
   getApiKeyForUpstream,
   getBaseUrl,
   parseUpstreamKeyEntries,
-  parseUpstreamKeys,
   parseUpstreamModels,
   type UpstreamKeyEntry,
 } from "../services/router";
@@ -560,9 +558,9 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
                   .set({ models: JSON.stringify(models) })
                   .where(eq(upstreamKeys.id, item.id))
                   .run();
-              } catch (e) {}
+              } catch (_e) {}
             }
-          } catch (e) {}
+          } catch (_e) {}
         }
 
         const enabledCount = models.filter((m) => m.enabled).length;
@@ -718,7 +716,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         typeof (body as any).id === "string" &&
         (body as any).id.trim().length > 0
           ? (body as any).id.trim()
-          : "up_" + crypto.randomUUID().replace(/-/g, "");
+          : `up_${crypto.randomUUID().replace(/-/g, "")}`;
       const now = Date.now();
       const firstActive = normalizedEntries.find((k) => k.isActive);
 
@@ -734,7 +732,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
         ) {
           try {
             initialModels = await fetchBandelBangetLiveModels();
-          } catch (e) {
+          } catch (_e) {
             initialModels = [];
           }
         }
@@ -1022,7 +1020,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
               }
             }
           }
-        } catch (e) {}
+        } catch (_e) {}
         if (fetchedModelIds.length === 0) {
           try {
             const liveModels = await fetchBandelBangetLiveModels();
@@ -1030,7 +1028,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
               fetchedModelIds.push(m.id);
               upstreamEnabledMap.set(m.id, Boolean(m.enabled));
             }
-          } catch (e) {
+          } catch (_e) {
             fetchedModelIds = [];
           }
         }
@@ -1054,14 +1052,14 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
           try {
             const liveModels = await fetchCopilotLiveModels(key);
             fetchedModelIds = liveModels.map((m) => m.id);
-          } catch (e) {
+          } catch (_e) {
             fetchedModelIds = [...COPILOT_DEFAULT_MODELS];
           }
         } else if (isAntigravity) {
           try {
             const models = await fetchAntigravityModels(key);
             fetchedModelIds = models.map((m) => m.id);
-          } catch (e) {
+          } catch (_e) {
             fetchedModelIds = [...ANTIGRAVITY_DEFAULT_MODELS];
           }
         } else if (isCodex) {
@@ -1114,7 +1112,7 @@ export const upstreamRoutes = new Elysia({ prefix: "/api/upstreams" })
               fetchedModelIds = data.data.map((m: any) => m.id).filter(Boolean);
             }
           }
-        } catch (e) {}
+        } catch (_e) {}
 
         // Fallback standard Claude catalog if provider endpoint did not return
         if (fetchedModelIds.length === 0) {

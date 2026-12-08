@@ -1,4 +1,4 @@
-import { and, eq, like, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../db";
 import { type ClientKey, type UpstreamKey, upstreamKeys } from "../db/schema";
 import {
@@ -14,7 +14,7 @@ import {
   resolveCompatModel,
 } from "./anthropic-compat";
 import { ensureAntigravityAccessToken, forceRefreshAntigravityToken } from "./antigravity";
-import { checkClientRateLimit, incrementClientKeyTokens, validateClientKey } from "./auth";
+import { checkClientRateLimit, incrementClientKeyTokens } from "./auth";
 import {
   CODEX_CONFIG,
   ensureCodexAccessToken,
@@ -72,7 +72,7 @@ async function adaptAnthropicResponseToOpenAI(
       } else if (parsed?.error?.type === "invalid_request_error") {
         errorType = "invalid_request_error";
       }
-    } catch (e) {
+    } catch (_e) {
       // Keep raw error text
     }
 
@@ -242,7 +242,7 @@ export async function proxyOpenAIChatCompletions(
 
   try {
     await nativeResponse.body?.cancel();
-  } catch (e) {
+  } catch (_e) {
     // Ignore body cancellation failure
   }
   return bridged;
@@ -385,7 +385,7 @@ async function proxyOpenAIChatCompletionsDirect(
   const model = optimizedBody?.model || "unknown";
   const isStream = Boolean(optimizedBody?.stream);
 
-  const reqId = "req_" + crypto.randomUUID().replace(/-/g, "");
+  const reqId = `req_${crypto.randomUUID().replace(/-/g, "")}`;
   const finishActive = registerActiveRequest({
     id: reqId,
     clientKeyId: clientKey?.id,
@@ -449,7 +449,7 @@ async function proxyOpenAIChatCompletionsDirect(
         if (isStream) {
           const content = cached.responseJson?.choices?.[0]?.message?.content || "";
           const ssePayload = `data: ${JSON.stringify({
-            id: "chatcmpl-cache-" + Date.now(),
+            id: `chatcmpl-cache-${Date.now()}`,
             object: "chat.completion.chunk",
             created: Math.floor(Date.now() / 1000),
             model,
@@ -481,7 +481,7 @@ async function proxyOpenAIChatCompletionsDirect(
           },
         });
       }
-    } catch (e) {
+    } catch (_e) {
       // Cache lookup failed, continue upstream
     }
   }
@@ -639,7 +639,7 @@ async function proxyOpenAIChatCompletionsDirect(
           body: JSON.stringify(requestPayload),
           signal: controller.signal,
         });
-      } catch (refreshErr) {
+      } catch (_refreshErr) {
         // Continue with original response
       }
     }
@@ -658,7 +658,7 @@ async function proxyOpenAIChatCompletionsDirect(
           body: JSON.stringify(requestPayload),
           signal: controller.signal,
         });
-      } catch (refreshErr) {
+      } catch (_refreshErr) {
         // Continue with original response
       }
     }
@@ -693,7 +693,7 @@ async function proxyOpenAIChatCompletionsDirect(
           if (lastErrorResponse) {
             try {
               await lastErrorResponse.body?.cancel();
-            } catch (cancelErr) {
+            } catch (_cancelErr) {
               // Ignore body cancellation failure
             }
             lastErrorResponse = null;
@@ -706,7 +706,7 @@ async function proxyOpenAIChatCompletionsDirect(
           if (lastErrorResponse) {
             try {
               await lastErrorResponse.body?.cancel();
-            } catch (cancelErr) {
+            } catch (_cancelErr) {
               // Ignore body cancellation failure
             }
           }
@@ -716,7 +716,7 @@ async function proxyOpenAIChatCompletionsDirect(
         if (lastErrorResponse) {
           try {
             await lastErrorResponse.body?.cancel();
-          } catch (cancelErr) {
+          } catch (_cancelErr) {
             // Ignore body cancellation failure before failover
           }
         }
@@ -977,13 +977,13 @@ async function proxyOpenAIChatCompletionsDirect(
                 if (parsed?.choices?.[0]?.delta?.content) {
                   estimatedTokens += 1;
                 }
-              } catch (e) {
+              } catch (_e) {
                 // Ignore partial or unparseable JSON in data line
               }
             }
           }
         }
-      } catch (e) {
+      } catch (_e) {
         // Continue streaming regardless of telemetry parsing error
       }
     },
@@ -1055,7 +1055,7 @@ async function adaptOpenAIResponseToAnthropic(
     try {
       const parsed = JSON.parse(errorText);
       message = parsed?.error?.message || parsed?.message || errorText;
-    } catch (e) {
+    } catch (_e) {
       // Keep raw error text
     }
 
@@ -1233,7 +1233,7 @@ export async function proxyAnthropicMessages(
 
   try {
     await nativeResponse.body?.cancel();
-  } catch (e) {
+  } catch (_e) {
     // Ignore body cancellation failure
   }
   return compatResponse;
@@ -1343,7 +1343,7 @@ async function proxyAnthropicMessagesDirect(
   const model = optimizedBody?.model || "unknown";
   const isStream = Boolean(optimizedBody?.stream);
 
-  const reqId = "req_" + crypto.randomUUID().replace(/-/g, "");
+  const reqId = `req_${crypto.randomUUID().replace(/-/g, "")}`;
   const finishActive = registerActiveRequest({
     id: reqId,
     clientKeyId: clientKey?.id,
@@ -1399,7 +1399,7 @@ async function proxyAnthropicMessagesDirect(
             `event: message_start\ndata: ${JSON.stringify({
               type: "message_start",
               message: {
-                id: "msg_cache_" + Date.now(),
+                id: `msg_cache_${Date.now()}`,
                 type: "message",
                 role: "assistant",
                 model,
@@ -1448,7 +1448,7 @@ async function proxyAnthropicMessagesDirect(
           },
         });
       }
-    } catch (e) {
+    } catch (_e) {
       // Continue upstream on cache error
     }
   }
@@ -1522,7 +1522,7 @@ async function proxyAnthropicMessagesDirect(
           if (lastErrorResponse) {
             try {
               await lastErrorResponse.body?.cancel();
-            } catch (cancelErr) {
+            } catch (_cancelErr) {
               // Ignore body cancellation failure
             }
             lastErrorResponse = null;
@@ -1535,7 +1535,7 @@ async function proxyAnthropicMessagesDirect(
           if (lastErrorResponse) {
             try {
               await lastErrorResponse.body?.cancel();
-            } catch (cancelErr) {
+            } catch (_cancelErr) {
               // Ignore body cancellation failure
             }
           }
@@ -1545,7 +1545,7 @@ async function proxyAnthropicMessagesDirect(
         if (lastErrorResponse) {
           try {
             await lastErrorResponse.body?.cancel();
-          } catch (cancelErr) {
+          } catch (_cancelErr) {
             // Ignore body cancellation failure before failover
           }
         }
@@ -1722,12 +1722,12 @@ async function proxyAnthropicMessagesDirect(
               } else if (currentEvent === "message_delta" && parsed?.usage?.output_tokens) {
                 completionTokens = parsed.usage.output_tokens;
               }
-            } catch (e) {
+            } catch (_e) {
               // Ignore partial JSON
             }
           }
         }
-      } catch (e) {
+      } catch (_e) {
         // Stream continues
       }
     },
@@ -1971,7 +1971,7 @@ export async function getAvailableModelsList(
       const { fetchBandelBangetLiveModels } = await import("./bandelbanget");
       const liveModels = await fetchBandelBangetLiveModels();
       return liveModels.map((m) => enrichModel("", { ...m, owned_by: "NekoRouter" }));
-    } catch (e) {
+    } catch (_e) {
       return [];
     }
   }
@@ -2013,7 +2013,7 @@ export async function getAvailableModelsList(
               enabledModelMap.set(lm.id, enriched);
             }
           }
-        } catch (e) {}
+        } catch (_e) {}
         continue;
       }
 
@@ -2056,7 +2056,7 @@ export async function getAvailableModelsList(
           enabledModelMap.set(lm.id, enriched);
         }
       }
-    } catch (e) {}
+    } catch (_e) {}
   }
 
   return Array.from(enabledModelMap.values());

@@ -49,7 +49,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }
     try {
       await apiRequest("/api/auth/logout-all", { method: "POST" });
       window.location.href = "/";
-    } catch (e) {
+    } catch (_e) {
       setBusy(false);
     }
   };

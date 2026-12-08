@@ -66,7 +66,7 @@ function unwrapDuckDuckGoUrl(href?: string): string | null {
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
       return parsed.toString();
     }
-  } catch (e) {
+  } catch (_e) {
     return null;
   }
   return null;
@@ -342,7 +342,7 @@ function unwrapYahooUrl(href?: string): string | null {
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
       return parsed.toString();
     }
-  } catch (e) {
+  } catch (_e) {
     return null;
   }
   return null;
@@ -710,7 +710,7 @@ async function assertPublicUrl(urlString: string): Promise<void> {
   let addresses: { address: string }[];
   try {
     addresses = await lookup(hostname, { all: true });
-  } catch (e) {
+  } catch (_e) {
     throw new Error(`Unable to resolve hostname: ${hostname}`);
   }
 
@@ -773,7 +773,7 @@ async function readTextLimited(
   let text: string;
   try {
     text = new TextDecoder(getCharset(contentType)).decode(merged);
-  } catch (e) {
+  } catch (_e) {
     text = new TextDecoder("utf-8").decode(merged);
   }
 
@@ -1002,7 +1002,7 @@ async function fetchWebPageUncached(input: string, limit: number): Promise<WebFe
         content: truncated ? `${formatted.slice(0, limit)}\n... (content truncated)` : formatted,
         truncated,
       };
-    } catch (e) {
+    } catch (_e) {
       // Not valid JSON, continue as another format.
     }
   }

@@ -70,7 +70,7 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
         let allowedList: string[] = [];
         try {
           if (k.allowedProviders) allowedList = JSON.parse(k.allowedProviders);
-        } catch (e) {}
+        } catch (_e) {}
 
         // Filter ghost non-upstream IDs like "openai"
         allowedList = (Array.isArray(allowedList) ? allowedList : []).filter((p) => p !== "openai");
@@ -101,7 +101,7 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
         isFollowUpstream,
       } = body;
 
-      const id = "ck_" + crypto.randomUUID().replace(/-/g, "");
+      const id = `ck_${crypto.randomUUID().replace(/-/g, "")}`;
       let keyStr: string;
 
       const followIds = getFollowUpstreamIds();
@@ -158,7 +158,7 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
         if (firstApiKey) {
           assignedApiKeyId = firstApiKey.id;
         } else {
-          const defaultId = "ak_" + crypto.randomUUID().replace(/-/g, "");
+          const defaultId = `ak_${crypto.randomUUID().replace(/-/g, "")}`;
           const randomSuffix = Array.from(crypto.getRandomValues(new Uint8Array(20)))
             .map((b) => b.toString(36))
             .join("")
@@ -494,7 +494,7 @@ export const keysRoutes = new Elysia({ prefix: "/api/keys" })
       let currentAllowed: string[] = [];
       try {
         if (existing.allowedProviders) currentAllowed = JSON.parse(existing.allowedProviders);
-      } catch (e) {}
+      } catch (_e) {}
       currentAllowed = currentAllowed.filter((p) => p !== "openai");
 
       let updatedAllowed: string[];

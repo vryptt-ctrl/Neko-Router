@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import { db, sqlite } from "../db";
+import { db } from "../db";
 import { type UpstreamKey, upstreamKeys } from "../db/schema";
-import { parseUpstreamKeyEntries, parseUpstreamModels } from "./router";
 
 export const BANDELBANGET_CONFIG = {
   BASE_URL: "https://bandelbanget.xyz/v1",
@@ -94,9 +93,9 @@ export async function testBandelBangetConnection(
       "Content-Type": "application/json",
     };
     if (key && key.trim() && key !== "bb-default") {
-      headers["Authorization"] = `Bearer ${key.trim()}`;
+      headers.Authorization = `Bearer ${key.trim()}`;
     } else {
-      headers["Authorization"] = "Bearer bb-default";
+      headers.Authorization = "Bearer bb-default";
     }
 
     const res = await fetch(BANDELBANGET_CONFIG.CHAT_URL, {
@@ -173,7 +172,7 @@ export async function ensureBandelBangetProviders(): Promise<{
     let initialModels: BandelBangetModelItem[] = [];
     try {
       initialModels = await fetchBandelBangetLiveModels();
-    } catch (e) {
+    } catch (_e) {
       initialModels = [];
     }
 
@@ -221,7 +220,7 @@ export async function ensureBandelBangetProviders(): Promise<{
     let parsedFollowModels: any[] = [];
     try {
       parsedFollowModels = JSON.parse(follow.models || "[]");
-    } catch (e) {}
+    } catch (_e) {}
 
     if (parsedFollowModels.length === 0) {
       try {
@@ -233,7 +232,7 @@ export async function ensureBandelBangetProviders(): Promise<{
             .run();
           follow.models = JSON.stringify(live);
         }
-      } catch (e) {}
+      } catch (_e) {}
     }
   }
 
@@ -256,7 +255,7 @@ export async function ensureBandelBangetProviders(): Promise<{
     let liveModels: BandelBangetModelItem[] = [];
     try {
       liveModels = await fetchBandelBangetLiveModels();
-    } catch (e) {
+    } catch (_e) {
       liveModels = [];
     }
 
@@ -310,7 +309,7 @@ export async function ensureBandelBangetProviders(): Promise<{
     let parsedModels: any[] = [];
     try {
       parsedModels = JSON.parse(input.models || "[]");
-    } catch (e) {}
+    } catch (_e) {}
 
     if (parsedModels.length === 0 || parsedModels.length <= 6) {
       try {
@@ -322,7 +321,7 @@ export async function ensureBandelBangetProviders(): Promise<{
             .run();
           input.models = JSON.stringify(live);
         }
-      } catch (e) {}
+      } catch (_e) {}
     }
   }
 

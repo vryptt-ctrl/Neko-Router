@@ -1,8 +1,8 @@
 import { cors } from "@elysiajs/cors";
 import { swagger } from "@elysiajs/swagger";
 import { Elysia } from "elysia";
-import { existsSync, watch } from "fs";
-import { join } from "path";
+import { existsSync, watch } from "node:fs";
+import { join } from "node:path";
 import { initDatabase } from "./db";
 import { adminRoutes } from "./routes/admin";
 import { routerApiKeysRoutes } from "./routes/api-keys";

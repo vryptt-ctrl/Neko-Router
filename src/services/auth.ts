@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { db, sqlite } from "../db";
 import {
@@ -20,7 +20,7 @@ export function getJwtSecret(): string {
       value: string;
     } | null;
     if (row?.value) return row.value;
-  } catch (e) {
+  } catch (_e) {
     // Fall through to env/random below.
   }
 
@@ -67,7 +67,7 @@ export function hasAnyUser(): boolean {
       count: number;
     };
     return Number(row?.count || 0) > 0;
-  } catch (e) {
+  } catch (_e) {
     return false;
   }
 }
@@ -78,7 +78,7 @@ export function countOwners(): number {
       .query("SELECT COUNT(*) AS count FROM users WHERE role = 'owner' AND is_active = 1")
       .get() as { count: number };
     return Number(row?.count || 0);
-  } catch (e) {
+  } catch (_e) {
     return 0;
   }
 }
@@ -184,7 +184,7 @@ export async function updateUserPassword(
 export function touchLastLogin(userId: string): void {
   try {
     db.update(users).set({ lastLoginAt: Date.now() }).where(eq(users.id, userId)).run();
-  } catch (e) {}
+  } catch (_e) {}
 }
 
 export function bumpTokenVersion(userId: string): void {
@@ -336,7 +336,7 @@ export function getTurnstileConfig(): {
       .query("SELECT value FROM settings WHERE key = 'turnstile_secret_key'")
       .get() as { value: string } | null;
     if (secretRow?.value) secretKey = secretRow.value;
-  } catch (e) {
+  } catch (_e) {
     // ignore
   }
 
@@ -409,7 +409,7 @@ export async function validateApiKey(providedKey: string): Promise<ApiKey | null
 
   try {
     db.update(apiKeys).set({ lastUsedAt: Date.now() }).where(eq(apiKeys.id, keyRecord.id)).run();
-  } catch (e) {}
+  } catch (_e) {}
 
   return keyRecord;
 }
@@ -425,7 +425,7 @@ export async function validateClientKey(providedKey: string): Promise<ClientKey 
         .set({ lastUsedAt: Date.now() })
         .where(eq(clientKeys.id, keyRecord.id))
         .run();
-    } catch (e) {}
+    } catch (_e) {}
     return keyRecord;
   }
 

@@ -1,6 +1,6 @@
 import { Elysia } from "elysia";
-import { existsSync } from "fs";
-import { join, resolve, sep } from "path";
+import { existsSync } from "node:fs";
+import { join, resolve, sep } from "node:path";
 
 // Static assets (favicon, icons, manifest) live in src/web/public
 const PUBLIC_DIR = join(import.meta.dir, "public");

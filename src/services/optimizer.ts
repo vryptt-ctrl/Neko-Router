@@ -31,7 +31,7 @@ export function getOptimizationSettings(): OptimizationSettings {
       requestTimeoutSeconds: isNaN(timeoutVal) || timeoutVal < 0 ? 0 : timeoutVal,
       modelPrefixEnabled: map.get("opt_model_prefix_enabled") !== "0", // Default enabled (1)
     };
-  } catch (e) {
+  } catch (_e) {
     return {
       cacheEnabled: true,
       rtkCompression: false,
@@ -57,7 +57,7 @@ export function isHttpsRequest(request: Request): boolean {
   try {
     const url = new URL(request.url);
     return url.protocol === "https:";
-  } catch (e) {
+  } catch (_e) {
     return false;
   }
 }
@@ -279,7 +279,7 @@ export function getCachedResponse(hash: string): {
       completionTokens: row.completion_tokens,
       totalTokens: row.total_tokens,
     };
-  } catch (e) {
+  } catch (_e) {
     return null;
   }
 }
@@ -326,7 +326,7 @@ export function clearResponseCache(): { cleared: number } {
         ?.count || 0;
     sqlite.run("DELETE FROM response_cache;");
     return { cleared: count };
-  } catch (e) {
+  } catch (_e) {
     return { cleared: 0 };
   }
 }

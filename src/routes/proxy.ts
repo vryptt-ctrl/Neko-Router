@@ -1,5 +1,5 @@
 import { Elysia } from "elysia";
-import os from "os";
+import os from "node:os";
 import { estimateInputTokens } from "../services/anthropic-compat";
 import { validateClientKey } from "../services/auth";
 import { checkHttpsRequirement } from "../services/optimizer";
@@ -254,7 +254,7 @@ export const proxyRoutes = new Elysia()
     let body: any;
     try {
       body = await request.json();
-    } catch (e) {
+    } catch (_e) {
       set.status = 400;
       return {
         error: {
@@ -504,7 +504,7 @@ export const proxyRoutes = new Elysia()
     let body: any;
     try {
       body = await request.json();
-    } catch (e) {
+    } catch (_e) {
       set.status = 400;
       return {
         type: "error",
@@ -550,7 +550,7 @@ export const proxyRoutes = new Elysia()
     let body: any;
     try {
       body = await request.json();
-    } catch (e) {
+    } catch (_e) {
       set.status = 400;
       return {
         type: "error",

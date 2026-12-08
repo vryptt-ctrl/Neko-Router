@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
-import { mkdirSync } from "fs";
-import { dirname } from "path";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import * as schema from "./schema";
 
 export const DB_PATH = process.env.DB_PATH || "data/router.db";
@@ -50,7 +50,7 @@ function ensureJwtSecret(): void {
         Date.now(),
       ]);
     }
-  } catch (e) {
+  } catch (_e) {
     // Settings table may not exist yet during very early boot.
   }
 }
@@ -202,42 +202,42 @@ export function initTablesSync(): void {
   // Safe schema migrations
   try {
     sqlite.run("ALTER TABLE client_keys ADD COLUMN api_key_id TEXT;");
-  } catch (e) {}
+  } catch (_e) {}
   try {
     sqlite.run("ALTER TABLE client_keys ADD COLUMN token_limit INTEGER;");
-  } catch (e) {}
+  } catch (_e) {}
   try {
     sqlite.run("ALTER TABLE client_keys ADD COLUMN used_tokens INTEGER NOT NULL DEFAULT 0;");
-  } catch (e) {}
+  } catch (_e) {}
   try {
     sqlite.run("ALTER TABLE telemetry_logs ADD COLUMN cached_tokens INTEGER NOT NULL DEFAULT 0;");
-  } catch (e) {}
+  } catch (_e) {}
   try {
     sqlite.run("ALTER TABLE upstream_keys ADD COLUMN api_keys TEXT;");
-  } catch (e) {}
+  } catch (_e) {}
   try {
     sqlite.run("ALTER TABLE upstream_keys ADD COLUMN models TEXT;");
-  } catch (e) {}
+  } catch (_e) {}
   try {
     sqlite.run("ALTER TABLE upstream_keys ADD COLUMN round_robin INTEGER NOT NULL DEFAULT 1;");
-  } catch (e) {}
+  } catch (_e) {}
   try {
     sqlite.run("ALTER TABLE upstream_keys ADD COLUMN prefix TEXT;");
-  } catch (e) {}
+  } catch (_e) {}
   try {
     sqlite.run("ALTER TABLE client_keys ADD COLUMN allowed_providers TEXT NOT NULL DEFAULT '[]';");
-  } catch (e) {}
+  } catch (_e) {}
   try {
     sqlite.run(
       "ALTER TABLE client_keys ADD COLUMN round_robin_providers INTEGER NOT NULL DEFAULT 1;",
     );
-  } catch (e) {}
+  } catch (_e) {}
   try {
     sqlite.run("ALTER TABLE client_keys ADD COLUMN is_follow_upstream INTEGER NOT NULL DEFAULT 0;");
-  } catch (e) {}
+  } catch (_e) {}
   try {
     sqlite.run("ALTER TABLE upstream_keys ADD COLUMN follow_upstream INTEGER NOT NULL DEFAULT 0;");
-  } catch (e) {}
+  } catch (_e) {}
 
   // Safe index creations
   try {
@@ -257,7 +257,7 @@ export function initTablesSync(): void {
       CREATE INDEX IF NOT EXISTS idx_upstream_keys_provider ON upstream_keys (provider);
       CREATE INDEX IF NOT EXISTS idx_response_cache_expires ON response_cache (expires_at);
     `);
-  } catch (e) {}
+  } catch (_e) {}
 
   // Make sure a strong JWT secret exists before any route module reads it.
   ensureJwtSecret();
@@ -281,7 +281,7 @@ export async function initDatabase(): Promise<void> {
 export function reloadDatabase(): void {
   try {
     sqlite.close();
-  } catch (e) {
+  } catch (_e) {
     // ignore
   }
   sqlite = new Database(DB_PATH);

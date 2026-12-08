@@ -25,7 +25,7 @@ export function useAutoRefresh(
         running = true;
         try {
           await callbackRef.current();
-        } catch (e) {
+        } catch (_e) {
           // Individual loaders already handle their own errors.
         } finally {
           running = false;

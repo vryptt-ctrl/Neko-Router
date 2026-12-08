@@ -1,7 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db, sqlite } from "../db";
-import { apiKeys, clientKeys } from "../db/schema";
+import { apiKeys } from "../db/schema";
 import { authMiddleware } from "../middleware/auth";
 
 function generateApiKeyString(custom?: string): string {
@@ -63,7 +63,7 @@ export const routerApiKeysRoutes = new Elysia({ prefix: "/api/router-keys" })
         return { error: "API Key already exists" };
       }
 
-      const id = "ak_" + crypto.randomUUID().replace(/-/g, "");
+      const id = `ak_${crypto.randomUUID().replace(/-/g, "")}`;
       const now = Date.now();
 
       db.insert(apiKeys)

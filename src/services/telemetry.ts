@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, sqlite } from "../db";
-import { type TelemetryLog, type ToolLog, telemetryLogs, toolLogs, usageStats } from "../db/schema";
+import { type ToolLog, telemetryLogs, toolLogs, usageStats } from "../db/schema";
 
 export interface LogTelemetryParams {
   clientKeyId?: string | null;
@@ -29,7 +29,7 @@ function usageStatId(
 
 export function recordTelemetry(params: LogTelemetryParams): void {
   try {
-    const id = "log_" + crypto.randomUUID().replace(/-/g, "");
+    const id = `log_${crypto.randomUUID().replace(/-/g, "")}`;
     const now = Date.now();
     const promptTokens = params.promptTokens || 0;
     const completionTokens = params.completionTokens || 0;
@@ -113,7 +113,7 @@ export interface LogToolTelemetryParams {
 
 export function recordToolTelemetry(params: LogToolTelemetryParams): void {
   try {
-    const id = "tool_" + crypto.randomUUID().replace(/-/g, "");
+    const id = `tool_${crypto.randomUUID().replace(/-/g, "")}`;
     db.insert(toolLogs)
       .values({
         id,
@@ -798,7 +798,7 @@ export function getTelemetryRetentionHours(): number {
   if (raw === undefined || raw.trim() === "") return 24;
   const hours = Number(raw);
   if (!Number.isFinite(hours)) return 24;
-  return hours > 0 ? hours : 0;
+  return Math.max(hours, 0);
 }
 
 export function pruneTelemetryLogs(retentionHours = getTelemetryRetentionHours()): number {
