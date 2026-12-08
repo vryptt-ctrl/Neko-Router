@@ -1,7 +1,8 @@
 import os from "node:os";
 import { Elysia } from "elysia";
+import { anthropicError, openaiError } from "../lib/http";
 import { estimateInputTokens } from "../services/anthropic-compat";
-import { validateClientKey } from "../services/auth";
+import { authenticateClientKey } from "../services/client-auth";
 import { checkHttpsRequirement } from "../services/optimizer";
 import {
   getModelStatusResponse,
@@ -198,6 +199,55 @@ function getV1Directory() {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Shared handler helpers (all model aliases below reuse these)
+// ---------------------------------------------------------------------------
+
+async function readJsonBody(
+  request: Request,
+  format: "openai" | "anthropic",
+): Promise<{ body: any; error: Response | null }> {
+  try {
+    return { body: await request.json(), error: null };
+  } catch {
+    return {
+      body: null,
+      error:
+        format === "anthropic"
+          ? anthropicError(400, "Malformed JSON payload in request body", "invalid_request_error")
+          : openaiError(400, "Malformed JSON payload in request body"),
+    };
+  }
+}
+
+/** Optional client key: invalid keys are rejected, anonymous access is allowed. */
+async function authenticateOptional(request: Request) {
+  return authenticateClientKey(request, "openai", {
+    required: false,
+    invalidMessage: "Invalid API key provided",
+    invalidParam: null,
+  });
+}
+
+async function handleModelsList(request: Request) {
+  const auth = await authenticateOptional(request);
+  if (auth.error) return auth.error;
+  return proxyOpenAIModels(auth.clientKey, request.headers);
+}
+
+async function handleModelStatus(request: Request, model?: string) {
+  const auth = await authenticateOptional(request);
+  if (auth.error) return auth.error;
+  return getModelStatusResponse(auth.clientKey, request.headers, (model || "").trim());
+}
+
+const modelStatusDetail = {
+  tags: ["Proxy"],
+  summary: "24-hour model health, latency, & TPS stats",
+  description:
+    "Returns 24-hour health status ('operational', 'degraded', 'offline', 'idle'), average latency (ms), and tokens per second (TPS) for active models. Supports optional client API key for key-scoped models, or public access.",
+};
+
 export const proxyRoutes = new Elysia()
   .onBeforeHandle(({ request }) => {
     const httpsErr = checkHttpsRequirement(request);
@@ -220,346 +270,52 @@ export const proxyRoutes = new Elysia()
         "Returns server hardware specifications, uptime, dynamic motivation, and available endpoints.",
     },
   })
+
   // OpenAI Chat Completions
-  .post("/v1/chat/completions", async ({ request, set }) => {
-    // 1. Authenticate client
-    const authHeader = request.headers.get("Authorization");
-    const xApiKey = request.headers.get("x-api-key");
-    const key = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : xApiKey?.trim();
+  .post("/v1/chat/completions", async ({ request }) => {
+    const auth = await authenticateClientKey(request, "openai");
+    if (auth.error) return auth.error;
 
-    const effectiveKey = key || "";
-    const clientKey = await validateClientKey(effectiveKey);
-    if (!clientKey) {
-      if (!key) {
-        set.status = 401;
-        return {
-          error: {
-            message:
-              "Missing API key. Pass your Neko-Router key via 'Authorization: Bearer <key>' or 'x-api-key: <key>'.",
-            type: "invalid_request_error",
-            code: "invalid_api_key",
-          },
-        };
-      }
-      set.status = 401;
-      return {
-        error: {
-          message: "Invalid or inactive Neko-Router API key.",
-          type: "invalid_request_error",
-          code: "invalid_api_key",
-        },
-      };
-    }
+    const { body, error } = await readJsonBody(request, "openai");
+    if (error) return error;
 
-    let body: any;
-    try {
-      body = await request.json();
-    } catch (_e) {
-      set.status = 400;
-      return {
-        error: {
-          message: "Malformed JSON payload in request body",
-          type: "invalid_request_error",
-        },
-      };
-    }
-
-    return proxyOpenAIChatCompletions(request.headers, body, clientKey, request.signal);
+    return proxyOpenAIChatCompletions(request.headers, body, auth.clientKey!, request.signal);
   })
 
-  // OpenAI Models list (tanpa key: publik semua model; dengan key: saring sesuai key atau pass-through)
-  .get("/v1/models", async ({ request, set }) => {
-    const authHeader = request.headers.get("Authorization");
-    const xApiKey = request.headers.get("x-api-key");
-    const key = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : xApiKey?.trim();
-
-    if (key) {
-      const clientKey = await validateClientKey(key);
-      if (!clientKey) {
-        set.status = 401;
-        return {
-          error: {
-            message: "Invalid API key provided",
-            type: "invalid_request_error",
-            param: null,
-            code: "invalid_api_key",
-          },
-        };
-      }
-      return proxyOpenAIModels(clientKey, request.headers);
-    }
-
-    // Tanpa key: tampilkan semua model aktif dari seluruh provider
-    return proxyOpenAIModels(null, request.headers);
-  })
+  // OpenAI Models list (without key: public list; with key: filtered/pass-through)
+  .get("/v1/models", ({ request }) => handleModelsList(request))
 
   // OpenAI Models Status, Latency, & TPS (24h window)
-  .get(
-    "/v1/models/status",
-    async ({ request, query, set }: any) => {
-      const authHeader = request.headers.get("Authorization");
-      const xApiKey = request.headers.get("x-api-key");
-      const key = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : xApiKey?.trim();
-
-      const requestedModel = (query?.model || "").trim();
-
-      if (key) {
-        const clientKey = await validateClientKey(key);
-        if (!clientKey) {
-          set.status = 401;
-          return {
-            error: {
-              message: "Invalid API key provided",
-              type: "invalid_request_error",
-              param: null,
-              code: "invalid_api_key",
-            },
-          };
-        }
-        return getModelStatusResponse(clientKey, request.headers, requestedModel);
-      }
-
-      // Tanpa key: akses publik untuk seluruh model aktif
-      return getModelStatusResponse(null, request.headers, requestedModel);
-    },
-    {
-      detail: {
-        tags: ["Proxy"],
-        summary: "24-hour model health, latency, & TPS stats",
-        description:
-          "Returns 24-hour health status ('operational', 'degraded', 'offline', 'idle'), average latency (ms), and tokens per second (TPS) for active models. Supports optional client API key for key-scoped models, or public access.",
-      },
-    },
+  .get("/v1/models/status", ({ request, query }) => handleModelStatus(request, query?.model), {
+    detail: modelStatusDetail,
+  })
+  .get("/v1/models/info", ({ request, query }) => handleModelStatus(request, query?.model))
+  .get("/models/status", ({ request, query }) => handleModelStatus(request, query?.model))
+  .get("/models/info", ({ request, query }) => handleModelStatus(request, query?.model))
+  .get("/v1/models/:model/status", ({ request, params }) =>
+    handleModelStatus(request, params.model),
   )
-  .get("/v1/models/info", async ({ request, query, set }: any) => {
-    const authHeader = request.headers.get("Authorization");
-    const xApiKey = request.headers.get("x-api-key");
-    const key = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : xApiKey?.trim();
-    const requestedModel = (query?.model || "").trim();
-
-    if (key) {
-      const clientKey = await validateClientKey(key);
-      if (!clientKey) {
-        set.status = 401;
-        return {
-          error: {
-            message: "Invalid API key provided",
-            type: "invalid_request_error",
-            param: null,
-            code: "invalid_api_key",
-          },
-        };
-      }
-      return getModelStatusResponse(clientKey, request.headers, requestedModel);
-    }
-    return getModelStatusResponse(null, request.headers, requestedModel);
-  })
-  .get("/models/status", async ({ request, query, set }: any) => {
-    const authHeader = request.headers.get("Authorization");
-    const xApiKey = request.headers.get("x-api-key");
-    const key = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : xApiKey?.trim();
-    const requestedModel = (query?.model || "").trim();
-
-    if (key) {
-      const clientKey = await validateClientKey(key);
-      if (!clientKey) {
-        set.status = 401;
-        return {
-          error: {
-            message: "Invalid API key provided",
-            type: "invalid_request_error",
-            param: null,
-            code: "invalid_api_key",
-          },
-        };
-      }
-      return getModelStatusResponse(clientKey, request.headers, requestedModel);
-    }
-    return getModelStatusResponse(null, request.headers, requestedModel);
-  })
-  .get("/models/info", async ({ request, query, set }: any) => {
-    const authHeader = request.headers.get("Authorization");
-    const xApiKey = request.headers.get("x-api-key");
-    const key = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : xApiKey?.trim();
-    const requestedModel = (query?.model || "").trim();
-
-    if (key) {
-      const clientKey = await validateClientKey(key);
-      if (!clientKey) {
-        set.status = 401;
-        return {
-          error: {
-            message: "Invalid API key provided",
-            type: "invalid_request_error",
-            param: null,
-            code: "invalid_api_key",
-          },
-        };
-      }
-      return getModelStatusResponse(clientKey, request.headers, requestedModel);
-    }
-    return getModelStatusResponse(null, request.headers, requestedModel);
-  })
-  .get("/v1/models/:model/status", async ({ request, params, set }: any) => {
-    const authHeader = request.headers.get("Authorization");
-    const xApiKey = request.headers.get("x-api-key");
-    const key = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : xApiKey?.trim();
-    const requestedModel = (params?.model || "").trim();
-
-    if (key) {
-      const clientKey = await validateClientKey(key);
-      if (!clientKey) {
-        set.status = 401;
-        return {
-          error: {
-            message: "Invalid API key provided",
-            type: "invalid_request_error",
-            param: null,
-            code: "invalid_api_key",
-          },
-        };
-      }
-      return getModelStatusResponse(clientKey, request.headers, requestedModel);
-    }
-    return getModelStatusResponse(null, request.headers, requestedModel);
-  })
-  .get("/models/:model/status", async ({ request, params, set }: any) => {
-    const authHeader = request.headers.get("Authorization");
-    const xApiKey = request.headers.get("x-api-key");
-    const key = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : xApiKey?.trim();
-    const requestedModel = (params?.model || "").trim();
-
-    if (key) {
-      const clientKey = await validateClientKey(key);
-      if (!clientKey) {
-        set.status = 401;
-        return {
-          error: {
-            message: "Invalid API key provided",
-            type: "invalid_request_error",
-            param: null,
-            code: "invalid_api_key",
-          },
-        };
-      }
-      return getModelStatusResponse(clientKey, request.headers, requestedModel);
-    }
-    return getModelStatusResponse(null, request.headers, requestedModel);
-  })
-  .get("/models", async ({ request, set }) => {
-    const authHeader = request.headers.get("Authorization");
-    const xApiKey = request.headers.get("x-api-key");
-    const key = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : xApiKey?.trim();
-
-    if (key) {
-      const clientKey = await validateClientKey(key);
-      if (!clientKey) {
-        set.status = 401;
-        return {
-          error: {
-            message: "Invalid API key provided",
-            type: "invalid_request_error",
-            param: null,
-            code: "invalid_api_key",
-          },
-        };
-      }
-      return proxyOpenAIModels(clientKey, request.headers);
-    }
-
-    return proxyOpenAIModels(null, request.headers);
-  })
+  .get("/models/:model/status", ({ request, params }) => handleModelStatus(request, params.model))
+  .get("/models", ({ request }) => handleModelsList(request))
 
   // Anthropic Messages
-  .post("/v1/messages", async ({ request, set }) => {
-    const authHeader = request.headers.get("Authorization");
-    const xApiKey = request.headers.get("x-api-key");
-    const key =
-      xApiKey?.trim() || (authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : null);
+  .post("/v1/messages", async ({ request }) => {
+    const auth = await authenticateClientKey(request, "anthropic");
+    if (auth.error) return auth.error;
 
-    const effectiveKey = key || "";
-    const clientKey = await validateClientKey(effectiveKey);
-    if (!clientKey) {
-      if (!key) {
-        set.status = 401;
-        return {
-          type: "error",
-          error: {
-            type: "authentication_error",
-            message:
-              "Missing API key. Pass your Neko-Router key via 'x-api-key: <key>' or 'Authorization: Bearer <key>'.",
-          },
-        };
-      }
-      set.status = 401;
-      return {
-        type: "error",
-        error: {
-          type: "authentication_error",
-          message: "Invalid or inactive Neko-Router API key.",
-        },
-      };
-    }
+    const { body, error } = await readJsonBody(request, "anthropic");
+    if (error) return error;
 
-    let body: any;
-    try {
-      body = await request.json();
-    } catch (_e) {
-      set.status = 400;
-      return {
-        type: "error",
-        error: {
-          type: "invalid_request_error",
-          message: "Malformed JSON payload in request body",
-        },
-      };
-    }
-
-    return proxyAnthropicMessages(request.headers, body, clientKey, request.signal);
+    return proxyAnthropicMessages(request.headers, body, auth.clientKey!, request.signal);
   })
+
   // Anthropic token counting (Claude Code compatibility)
-  .post("/v1/messages/count_tokens", async ({ request, set }) => {
-    const authHeader = request.headers.get("Authorization");
-    const xApiKey = request.headers.get("x-api-key");
-    const key =
-      xApiKey?.trim() || (authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : null);
+  .post("/v1/messages/count_tokens", async ({ request }) => {
+    const auth = await authenticateClientKey(request, "anthropic");
+    if (auth.error) return auth.error;
 
-    const clientKey = await validateClientKey(key || "");
-    if (!clientKey) {
-      if (!key) {
-        set.status = 401;
-        return {
-          type: "error",
-          error: {
-            type: "authentication_error",
-            message:
-              "Missing API key. Pass your Neko-Router key via 'x-api-key: <key>' or 'Authorization: Bearer <key>'.",
-          },
-        };
-      }
-      set.status = 401;
-      return {
-        type: "error",
-        error: {
-          type: "authentication_error",
-          message: "Invalid or inactive Neko-Router API key.",
-        },
-      };
-    }
-
-    let body: any;
-    try {
-      body = await request.json();
-    } catch (_e) {
-      set.status = 400;
-      return {
-        type: "error",
-        error: {
-          type: "invalid_request_error",
-          message: "Malformed JSON payload in request body",
-        },
-      };
-    }
+    const { body, error } = await readJsonBody(request, "anthropic");
+    if (error) return error;
 
     return { input_tokens: estimateInputTokens(body) };
   });
