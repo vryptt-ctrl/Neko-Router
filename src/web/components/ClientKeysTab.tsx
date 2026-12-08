@@ -3,29 +3,25 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  Edit3,
   Gauge,
-  Key,
   Layers,
   Loader2,
-  Plus,
-  Radio,
   RefreshCw,
   RotateCcw,
   RotateCw,
-  Shield,
   Shuffle,
-  Sliders,
-  Terminal,
   ToggleLeft,
   ToggleRight,
-  Trash2,
   Zap,
 } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { type ApiKeyItem, apiRequest, type ClientKeyItem, type UpstreamKeyItem } from "../lib/api";
+import { KeysHeader } from "./client-keys/KeysHeader";
+import { RouterKeysTable } from "./client-keys/RouterKeysTable";
+import { SecretKeysTable } from "./client-keys/SecretKeysTable";
+import { generateRandomApiKey, generateRandomSecretKey, isPassThrough } from "./client-keys/utils";
 
 export const ClientKeysTab: React.FC = () => {
   // Subtab navigation: "secret-keys" (AI Proxy) vs "router-keys" (Integration API)
@@ -172,26 +168,6 @@ export const ClientKeysTab: React.FC = () => {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const generateRandomSecretKey = () => {
-    const random = Array.from(crypto.getRandomValues(new Uint8Array(20)))
-      .map((b) => b.toString(36))
-      .join("")
-      .slice(0, 28);
-    return `sk-neko-${random}`;
-  };
-
-  const generateRandomApiKey = () => {
-    const random = Array.from(crypto.getRandomValues(new Uint8Array(20)))
-      .map((b) => b.toString(36))
-      .join("")
-      .slice(0, 24);
-    return `nr-api-${random}`;
-  };
-
-  const isPassThrough = (u: any) =>
-    Boolean(u?.followUpstream || u?.id === "up_bandelbanget_follow");
-
-  // --- Handlers: Secret Keys (AI Proxy) ---
   const openCreateSecretModal = () => {
     setNewSecretName("");
     setNewCustomSecretKey("");
@@ -647,672 +623,48 @@ export const ClientKeysTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top Header & Sub-tab Selector */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-fg">Endpoint & Keys</h2>
-          <p className="text-xs text-fg-subtle">
-            Manage Router Integration API Keys and AI Proxy Secret Keys independently with a
-            1-to-many relationship.
-          </p>
-        </div>
+      <KeysHeader
+        activeSubTab={activeSubTab}
+        setActiveSubTab={setActiveSubTab}
+        secretKeysCount={secretKeys.length}
+        routerApiKeysCount={routerApiKeys.length}
+      />
 
-        {/* Sub-tab Pills */}
-        <div className="flex items-center space-x-2">
-          <div className="flex items-center p-1 rounded-lg bg-surface-3 border border-line text-xs">
-            <button
-              onClick={() => setActiveSubTab("secret-keys")}
-              className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeSubTab === "secret-keys" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
-            >
-              <Key className="w-3.5 h-3.5" />
-              <span>Secret Keys (AI Proxy)</span>
-              <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-brand-subtle text-brand-300 font-bold border border-brand-500">
-                {secretKeys.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveSubTab("router-keys")}
-              className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeSubTab === "router-keys" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
-            >
-              <Terminal className="w-3.5 h-3.5" />
-              <span>API Keys (Router Integration)</span>
-              <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-success-bg text-success-fg font-bold border border-success-border">
-                {routerApiKeys.length}
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Conceptual Separation Explainer Card */}
-      <div className="p-3.5 rounded-xl border border-line bg-surface-2 text-xs text-fg-muted">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="flex items-start space-x-2.5">
-            <div className="p-1.5 rounded-md bg-brand-subtle text-brand-300 shrink-0">
-              <Key className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="font-bold text-fg">
-                Secret Keys (<code className="font-mono text-[11px]">sk-neko-...</code>)
-              </span>
-              <p className="text-[11px] text-fg-subtle mt-0.5 leading-relaxed">
-                Used strictly by AI clients & SDKs (OpenAI, Anthropic, Cursor, Cline) to query{" "}
-                <code className="font-mono">/v1/chat/completions</code>,{" "}
-                <code className="font-mono">/v1/messages</code>, and{" "}
-                <code className="font-mono">/v1/models</code>. Each secret key is strictly owned by
-                one API Key.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start space-x-2.5">
-            <div className="p-1.5 rounded-md bg-success-bg text-success-fg shrink-0">
-              <Terminal className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="font-bold text-fg">
-                Router API Keys (<code className="font-mono text-[11px]">nr-api-...</code>)
-              </span>
-              <p className="text-[11px] text-fg-subtle mt-0.5 leading-relaxed">
-                Used strictly to authenticate against Neko-Router's programmatic management API (
-                <code className="font-mono">/api/...</code>). One Router API Key can own and manage
-                multiple Secret Keys.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* VIEW 1: Secret Keys (AI Proxy Access) */}
       {activeSubTab === "secret-keys" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-fg">AI Proxy Secret Keys</h3>
-              <p className="text-[11px] text-fg-subtle">
-                Client keys for downstream AI tools. Controls provider access (default OFF), quotas,
-                and round-robin routing.
-              </p>
-            </div>
-            <button
-              onClick={openCreateSecretModal}
-              className="skeuo-btn-primary inline-flex items-center space-x-1.5 px-3.5 py-2 text-xs font-semibold rounded-md cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Generate Secret Key</span>
-            </button>
-          </div>
-
-          {/* Bulk Action Bar for Secret Keys */}
-          {selectedSecretIds.size > 0 && (
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-danger-bg border border-danger-border text-xs">
-              <span className="font-bold text-danger-fg">
-                {selectedSecretIds.size} secret key(s) selected
-              </span>
-              <div className="flex items-center space-x-2">
-                <button
-                  type="button"
-                  onClick={handleDeleteSelectedSecrets}
-                  disabled={deletingSecretBatch}
-                  className="px-3 py-1 rounded-lg skeuo-btn-danger text-fg font-bold flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete Selected ({selectedSecretIds.size})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedSecretIds(new Set())}
-                  className="px-2.5 py-1 rounded-lg skeuo-btn text-xs font-medium cursor-pointer"
-                >
-                  Deselect All
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className="skeuo-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-line bg-surface-2 text-fg-subtle font-medium">
-                  <tr>
-                    <th className="w-10 pl-4 pr-1 py-3">
-                      <input
-                        type="checkbox"
-                        checked={
-                          secretKeys.length > 0 && selectedSecretIds.size === secretKeys.length
-                        }
-                        ref={(el) => {
-                          if (el)
-                            el.indeterminate =
-                              selectedSecretIds.size > 0 &&
-                              selectedSecretIds.size < secretKeys.length;
-                        }}
-                        onChange={(e) => {
-                          if (e.target.checked)
-                            setSelectedSecretIds(new Set(secretKeys.map((k) => k.id)));
-                          else setSelectedSecretIds(new Set());
-                        }}
-                        className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer"
-                      />
-                    </th>
-                    <th className="px-5 py-3">Label / Name</th>
-                    <th className="px-5 py-3">Secret Key</th>
-                    <th className="px-5 py-3">Parent API Key</th>
-                    <th className="px-5 py-3">Status</th>
-                    <th className="px-5 py-3">Permitted Providers & Routing</th>
-                    <th className="px-5 py-3">Token Quota</th>
-                    <th className="px-5 py-3">Rate Limit</th>
-                    <th className="px-5 py-3">Requests</th>
-                    <th className="px-5 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line-subtle text-fg-muted">
-                  {secretKeys.length === 0 ? (
-                    <tr>
-                      <td colSpan={10} className="px-5 py-12 text-center text-fg-subtle">
-                        <Key className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                        <p className="font-medium">No secret keys configured yet</p>
-                        <p className="text-[11px] mt-1">
-                          Generate a secret key to grant AI clients access to Neko-Router's proxy
-                          endpoints.
-                        </p>
-                      </td>
-                    </tr>
-                  ) : (
-                    secretKeys.map((k) => {
-                      const isCopied = copiedId === k.id;
-                      const hasTokenLimit =
-                        k.tokenLimit !== null && k.tokenLimit !== undefined && k.tokenLimit > 0;
-                      const percentage = hasTokenLimit
-                        ? Math.min(
-                            100,
-                            Math.round(((k.usedTokens || 0) / (k.tokenLimit || 1)) * 100),
-                          )
-                        : 0;
-                      const isExceeded =
-                        hasTokenLimit && (k.usedTokens || 0) >= (k.tokenLimit || 1);
-
-                      const isKeyPassThrough = Boolean(
-                        k.isFollowUpstream ||
-                          k.key === "bb-default" ||
-                          k.key?.startsWith("bb-default") ||
-                          (k.allowedProviders || []).some((id) => {
-                            const up = upstreams.find((u) => u.id === id);
-                            return up
-                              ? isPassThrough(up)
-                              : id === "up_bandelbanget_follow" || id === "bb";
-                          }),
-                      );
-
-                      const relevantUpstreams = isKeyPassThrough
-                        ? upstreams.filter(isPassThrough)
-                        : upstreams.filter((u) => !isPassThrough(u));
-
-                      const allowedCount = (k.allowedProviders || []).filter((id) =>
-                        relevantUpstreams.some((u) => u.id === id),
-                      ).length;
-                      const isRoundRobin = k.roundRobinProviders !== false;
-
-                      return (
-                        <tr key={k.id} className="hover:bg-surface-3 transition-colors">
-                          <td className="pl-4 pr-1 py-3.5">
-                            <input
-                              type="checkbox"
-                              checked={selectedSecretIds.has(k.id)}
-                              onChange={(e) => {
-                                e.stopPropagation();
-                                setSelectedSecretIds((prev) => {
-                                  const next = new Set(prev);
-                                  if (next.has(k.id)) next.delete(k.id);
-                                  else next.add(k.id);
-                                  return next;
-                                });
-                              }}
-                              className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer"
-                            />
-                          </td>
-                          <td className="px-5 py-3.5 font-semibold text-fg">
-                            <div className="flex items-center space-x-2">
-                              <span>{k.name}</span>
-                              {k.isFollowUpstream && (
-                                <span className="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-success-bg text-success-fg border border-success-border">
-                                  <span>Follow Upstream</span>
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-5 py-3.5 font-mono text-fg-subtle">
-                            {isKeyPassThrough ||
-                            k.key === "bb-default" ||
-                            k.key?.startsWith("bb-default") ? (
-                              <div className="flex items-center space-x-2">
-                                <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded text-[11px] font-bold bg-brand-subtle text-brand-300 border border-brand-500">
-                                  <Radio className="w-3 h-3 text-brand-300 animate-pulse" />
-                                  <span>Pass-Through</span>
-                                </span>
-                              </div>
-                            ) : (
-                              <div className="flex items-center space-x-2">
-                                <span className="skeuo-card-subtle px-2 py-0.5 rounded text-[11px]">
-                                  {k.displayKey}
-                                </span>
-                                <button
-                                  onClick={() => copyToClipboard(k.key, k.id)}
-                                  className="p-1 rounded text-fg-subtle hover:text-fg transition-colors cursor-pointer"
-                                  title="Copy secret key"
-                                >
-                                  {isCopied ? (
-                                    <Check className="w-3.5 h-3.5 text-success-fg" />
-                                  ) : (
-                                    <Copy className="w-3.5 h-3.5" />
-                                  )}
-                                </button>
-                              </div>
-                            )}
-                          </td>
-
-                          {/* Parent API Key Badge */}
-                          <td className="px-5 py-3.5">
-                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-success-bg text-success-fg border border-success-border text-[11px] font-medium font-mono">
-                              <Shield className="w-3 h-3 text-success-fg" />
-                              <span>{k.apiKeyName || "Unassigned"}</span>
-                            </span>
-                          </td>
-
-                          <td className="px-5 py-3.5">
-                            <button
-                              onClick={() => handleToggleSecretKey(k)}
-                              className="flex items-center space-x-1.5 focus:outline-none cursor-pointer"
-                            >
-                              {k.isActive ? (
-                                <>
-                                  <ToggleRight className="w-5 h-5 text-success-fg" />
-                                  <span className="text-[11px] font-medium text-success-fg">
-                                    Active
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <ToggleLeft className="w-5 h-5 text-fg-subtle" />
-                                  <span className="text-[11px] font-medium text-fg-subtle">
-                                    Disabled
-                                  </span>
-                                </>
-                              )}
-                            </button>
-                          </td>
-
-                          {/* Permitted Providers & Round Robin */}
-                          <td className="px-5 py-3.5">
-                            <button
-                              onClick={() => setActivePermKey(k)}
-                              className="skeuo-card-subtle px-2.5 py-1 rounded inline-flex items-center space-x-2 text-[11px] hover:border-brand-500 transition-colors cursor-pointer"
-                              title="Configure permitted upstream providers and round-robin for this secret key"
-                            >
-                              <Layers className="w-3.5 h-3.5 text-brand-400" />
-                              {isKeyPassThrough ? (
-                                <span className="font-semibold text-brand-300">
-                                  {allowedCount} of {relevantUpstreams.length} Allowed
-                                </span>
-                              ) : allowedCount > 0 ? (
-                                <span className="font-semibold text-success-fg">
-                                  {allowedCount} of {relevantUpstreams.length} Allowed
-                                </span>
-                              ) : (
-                                <span className="font-semibold text-warning-fg">
-                                  0 Allowed (Blocked)
-                                </span>
-                              )}
-
-                              {isRoundRobin ? (
-                                <span
-                                  className="text-[9px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-bold border border-brand-500 flex items-center space-x-0.5"
-                                  title="Round-robin enabled across allowed providers that support the same model"
-                                >
-                                  <RotateCw className="w-2.5 h-2.5 inline mr-0.5" />
-                                  <span>RR</span>
-                                </span>
-                              ) : (
-                                <span
-                                  className="text-[9px] px-1.5 py-0.2 rounded bg-surface-4 text-fg-subtle font-medium border border-line-strong"
-                                  title="Primary provider only"
-                                >
-                                  Primary
-                                </span>
-                              )}
-                            </button>
-                          </td>
-
-                          <td
-                            className="px-5 py-3.5 min-w-40 cursor-pointer hover:bg-surface-3 rounded transition-colors group"
-                            onClick={() => openEditSecretModal(k)}
-                            title="Click to edit token quota"
-                          >
-                            {hasTokenLimit ? (
-                              <div className="space-y-1">
-                                <div className="flex items-center justify-between text-[11px]">
-                                  <span className="font-semibold text-fg font-mono">
-                                    {(k.usedTokens || 0).toLocaleString()}
-                                  </span>
-                                  <span className="text-fg-subtle group-hover:text-brand-400 transition-colors">
-                                    / {k.tokenLimit?.toLocaleString()}
-                                  </span>
-                                </div>
-                                <div className="w-full h-1.5 rounded-sm bg-surface-3 overflow-hidden">
-                                  <div
-                                    className={`h-full rounded-sm transition-all ${isExceeded ? "bg-danger-solid" : percentage > 80 ? "bg-warning-solid" : "bg-brand"}`}
-                                    style={{ width: `${percentage}%` }}
-                                  />
-                                </div>
-                                {isExceeded && (
-                                  <span className="inline-flex items-center text-[10px] font-bold text-danger-fg">
-                                    <AlertTriangle className="w-3 h-3 mr-1" />
-                                    Quota Exceeded
-                                  </span>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="inline-flex items-center text-[11px] text-fg-subtle group-hover:text-brand-400 transition-colors">
-                                <Zap className="w-3 h-3 mr-1 text-fg-subtle" />
-                                Unlimited
-                              </span>
-                            )}
-                          </td>
-
-                          <td
-                            className="px-5 py-3.5 text-[11px] cursor-pointer hover:bg-surface-3 rounded transition-colors group"
-                            onClick={() => openEditSecretModal(k)}
-                            title="Click to edit rate limit"
-                          >
-                            {k.rateLimit ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded bg-surface-3 text-fg-muted font-medium group-hover:border group-hover:border-brand-500">
-                                <Gauge className="w-3 h-3 mr-1 text-fg-subtle" />
-                                {k.rateLimit} req/m
-                              </span>
-                            ) : (
-                              <span className="text-fg-subtle group-hover:text-brand-400 transition-colors">
-                                Unlimited
-                              </span>
-                            )}
-                          </td>
-
-                          <td className="px-5 py-3.5 font-semibold text-fg">
-                            {k.totalRequests.toLocaleString()}
-                          </td>
-
-                          <td className="px-5 py-3.5 text-right">
-                            <div className="inline-flex items-center space-x-1.5">
-                              <button
-                                onClick={() => openEditSecretModal(k)}
-                                className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-brand-300 cursor-pointer transition-colors"
-                                title="Edit key limits, quotas & name"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </button>
-
-                              <button
-                                onClick={() => openRotateSecretModal(k)}
-                                className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-warning-fg cursor-pointer transition-colors"
-                                title="Rotate / Regenerate secret key string (sk-neko-...)"
-                              >
-                                <RotateCw className="w-3.5 h-3.5" />
-                              </button>
-
-                              <button
-                                onClick={() => setActivePermKey(k)}
-                                className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-brand-300 cursor-pointer transition-colors"
-                                title="Manage allowed providers & routing for this key"
-                              >
-                                <Sliders className="w-3.5 h-3.5" />
-                              </button>
-
-                              {hasTokenLimit && (
-                                <button
-                                  onClick={() => handleResetSecretQuota(k.id)}
-                                  className="p-1.5 rounded-md text-fg-subtle hover:text-brand-400 hover:bg-brand-subtle transition-colors cursor-pointer"
-                                  title="Reset used token quota back to 0"
-                                >
-                                  <RotateCcw className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-
-                              <button
-                                onClick={() => handleDeleteSecretKey(k.id)}
-                                className="p-1.5 rounded-md text-fg-subtle hover:text-danger-fg hover:bg-danger-bg transition-colors cursor-pointer"
-                                title="Delete secret key"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <SecretKeysTable
+          secretKeys={secretKeys}
+          selectedSecretIds={selectedSecretIds}
+          setSelectedSecretIds={setSelectedSecretIds}
+          copiedId={copiedId}
+          copyToClipboard={copyToClipboard}
+          upstreams={upstreams}
+          handleToggleSecretKey={handleToggleSecretKey}
+          setActivePermKey={setActivePermKey}
+          openEditSecretModal={openEditSecretModal}
+          openRotateSecretModal={openRotateSecretModal}
+          handleResetSecretQuota={handleResetSecretQuota}
+          handleDeleteSecretKey={handleDeleteSecretKey}
+          openCreateSecretModal={openCreateSecretModal}
+          handleDeleteSelectedSecrets={handleDeleteSelectedSecrets}
+          deletingSecretBatch={deletingSecretBatch}
+        />
       )}
 
-      {/* VIEW 2: Router Integration API Keys */}
       {activeSubTab === "router-keys" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-fg">Router Integration API Keys</h3>
-              <p className="text-[11px] text-fg-subtle">
-                Master keys used for programmatic management, router automation, and owning secret
-                keys.
-              </p>
-            </div>
-            <button
-              onClick={openCreateApiKeyModal}
-              className="skeuo-btn-primary inline-flex items-center space-x-1.5 px-3.5 py-2 text-xs font-semibold rounded-md cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Router API Key</span>
-            </button>
-          </div>
-
-          {/* Bulk Action Bar for Router API Keys */}
-          {selectedRouterKeyIds.size > 0 && (
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-danger-bg border border-danger-border text-xs">
-              <span className="font-bold text-danger-fg">
-                {selectedRouterKeyIds.size} router API key(s) selected
-              </span>
-              <div className="flex items-center space-x-2">
-                <button
-                  type="button"
-                  onClick={handleDeleteSelectedRouterKeys}
-                  disabled={deletingRouterBatch}
-                  className="px-3 py-1 rounded-lg skeuo-btn-danger text-fg font-bold flex items-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete Selected ({selectedRouterKeyIds.size})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedRouterKeyIds(new Set())}
-                  className="px-2.5 py-1 rounded-lg skeuo-btn text-xs font-medium cursor-pointer"
-                >
-                  Deselect All
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className="skeuo-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-line bg-surface-2 text-fg-subtle font-medium">
-                  <tr>
-                    <th className="w-10 pl-4 pr-1 py-3">
-                      <input
-                        type="checkbox"
-                        checked={
-                          routerApiKeys.length > 0 &&
-                          selectedRouterKeyIds.size === routerApiKeys.length
-                        }
-                        ref={(el) => {
-                          if (el)
-                            el.indeterminate =
-                              selectedRouterKeyIds.size > 0 &&
-                              selectedRouterKeyIds.size < routerApiKeys.length;
-                        }}
-                        onChange={(e) => {
-                          if (e.target.checked)
-                            setSelectedRouterKeyIds(new Set(routerApiKeys.map((k) => k.id)));
-                          else setSelectedRouterKeyIds(new Set());
-                        }}
-                        className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer"
-                      />
-                    </th>
-                    <th className="px-5 py-3">Key Name</th>
-                    <th className="px-5 py-3">Integration API Key</th>
-                    <th className="px-5 py-3">Description</th>
-                    <th className="px-5 py-3">Owned Secret Keys</th>
-                    <th className="px-5 py-3">Status</th>
-                    <th className="px-5 py-3">Created</th>
-                    <th className="px-5 py-3">Last Used</th>
-                    <th className="px-5 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line-subtle text-fg-muted">
-                  {routerApiKeys.length === 0 ? (
-                    <tr>
-                      <td colSpan={9} className="px-5 py-12 text-center text-fg-subtle">
-                        <Terminal className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                        <p className="font-medium">No router integration API keys found</p>
-                        <p className="text-[11px] mt-1">
-                          Create an API key to integrate external services or manage downstream
-                          secret keys.
-                        </p>
-                      </td>
-                    </tr>
-                  ) : (
-                    routerApiKeys.map((ak) => {
-                      const isCopied = copiedId === ak.id;
-                      return (
-                        <tr key={ak.id} className="hover:bg-surface-3 transition-colors">
-                          <td className="pl-4 pr-1 py-3.5">
-                            <input
-                              type="checkbox"
-                              checked={selectedRouterKeyIds.has(ak.id)}
-                              onChange={(e) => {
-                                e.stopPropagation();
-                                setSelectedRouterKeyIds((prev) => {
-                                  const next = new Set(prev);
-                                  if (next.has(ak.id)) next.delete(ak.id);
-                                  else next.add(ak.id);
-                                  return next;
-                                });
-                              }}
-                              className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer"
-                            />
-                          </td>
-                          <td className="px-5 py-3.5 font-semibold text-fg">{ak.name}</td>
-                          <td className="px-5 py-3.5 font-mono text-fg-subtle">
-                            <div className="flex items-center space-x-2">
-                              <span className="skeuo-card-subtle px-2 py-0.5 rounded text-[11px]">
-                                {ak.displayKey}
-                              </span>
-                              <button
-                                onClick={() => copyToClipboard(ak.key, ak.id)}
-                                className="p-1 rounded text-fg-subtle hover:text-fg transition-colors cursor-pointer"
-                                title="Copy API key"
-                              >
-                                {isCopied ? (
-                                  <Check className="w-3.5 h-3.5 text-success-fg" />
-                                ) : (
-                                  <Copy className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-                            </div>
-                          </td>
-                          <td className="px-5 py-3.5 text-fg-subtle max-w-xs truncate">
-                            {ak.description || "—"}
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-brand-subtle text-brand-300 border border-brand-500 text-[11px] font-bold">
-                              <Key className="w-3 h-3" />
-                              <span>
-                                {ak.secretKeysCount} Secret{" "}
-                                {ak.secretKeysCount === 1 ? "Key" : "Keys"}
-                              </span>
-                            </span>
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <button
-                              onClick={() => handleToggleApiKey(ak)}
-                              className="flex items-center space-x-1.5 focus:outline-none cursor-pointer"
-                            >
-                              {ak.isActive ? (
-                                <>
-                                  <ToggleRight className="w-5 h-5 text-success-fg" />
-                                  <span className="text-[11px] font-medium text-success-fg">
-                                    Active
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <ToggleLeft className="w-5 h-5 text-fg-subtle" />
-                                  <span className="text-[11px] font-medium text-fg-subtle">
-                                    Disabled
-                                  </span>
-                                </>
-                              )}
-                            </button>
-                          </td>
-                          <td className="px-5 py-3.5 text-fg-subtle text-[11px]">
-                            {new Date(ak.createdAt).toLocaleDateString()}
-                          </td>
-                          <td className="px-5 py-3.5 text-fg-subtle text-[11px]">
-                            {ak.lastUsedAt ? new Date(ak.lastUsedAt).toLocaleDateString() : "Never"}
-                          </td>
-                          <td className="px-5 py-3.5 text-right">
-                            <div className="inline-flex items-center space-x-1.5">
-                              <button
-                                onClick={() => openEditApiKeyModal(ak)}
-                                className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-success-fg transition-colors cursor-pointer"
-                                title="Edit Router API key details"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => openRotateApiKeyModal(ak)}
-                                className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-warning-fg transition-colors cursor-pointer"
-                                title="Rotate / Regenerate Router API key string (nr-api-...)"
-                              >
-                                <RotateCw className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => copyToClipboard(ak.key, ak.id)}
-                                className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-success-fg transition-colors cursor-pointer"
-                                title="Copy API key string"
-                              >
-                                <Copy className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteApiKey(ak.id, ak.name)}
-                                className="p-1.5 rounded-md text-fg-subtle hover:text-danger-fg hover:bg-danger-bg transition-colors cursor-pointer"
-                                title="Delete API key"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <RouterKeysTable
+          routerApiKeys={routerApiKeys}
+          selectedRouterKeyIds={selectedRouterKeyIds}
+          setSelectedRouterKeyIds={setSelectedRouterKeyIds}
+          copiedId={copiedId}
+          copyToClipboard={copyToClipboard}
+          handleToggleApiKey={handleToggleApiKey}
+          openEditApiKeyModal={openEditApiKeyModal}
+          openRotateApiKeyModal={openRotateApiKeyModal}
+          handleDeleteApiKey={handleDeleteApiKey}
+          openCreateApiKeyModal={openCreateApiKeyModal}
+          handleDeleteSelectedRouterKeys={handleDeleteSelectedRouterKeys}
+          deletingRouterBatch={deletingRouterBatch}
+        />
       )}
 
       {/* MODAL 1: Create Secret Key (AI Proxy Access) */}
