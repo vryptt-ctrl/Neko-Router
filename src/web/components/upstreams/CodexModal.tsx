@@ -38,7 +38,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
     onClose={onClose}
     ariaLabel="Connect OpenAI Codex"
     maxWidth="max-w-md"
-    className="space-y-4 p-6 rounded-2xl border border-line shadow-2xl animate-in fade-in zoom-in-95 duration-150"
+    className="space-y-4 p-6 rounded-2xl border border-line shadow-2xl"
   >
     <div className="flex items-center justify-between pb-3 border-b border-line">
       <div className="flex items-center space-x-2.5">
@@ -146,7 +146,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
         {/* Status indicator */}
         {status === "success" && (
           <div className="pt-2 border-t border-line text-center">
-            <div className="flex items-center justify-center space-x-2 text-xs text-success-fg font-bold animate-in fade-in">
+            <div className="flex items-center justify-center space-x-2 text-xs text-success-fg font-bold animate-fade-in">
               <CheckCircle2 className="w-4 h-4 text-success-fg" />
               <span>{statusText}</span>
             </div>

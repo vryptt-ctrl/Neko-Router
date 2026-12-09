@@ -105,7 +105,7 @@ export const Modal: React.FC<ModalProps> = ({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click-to-close is a pointer convenience; keyboard users have Escape and the close button.
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-xs animate-backdrop-in"
       onMouseDown={(event) => {
         if (dismissible && event.target === event.currentTarget) onClose();
       }}
@@ -119,6 +119,7 @@ export const Modal: React.FC<ModalProps> = ({
         tabIndex={-1}
         className={cn(
           "skeuo-modal w-full rounded-card p-5 outline-none sm:p-6",
+          "animate-modal-in",
           "max-h-[90vh] overflow-y-auto",
           maxWidth,
           className,
