@@ -51,6 +51,23 @@ export function useOAuthFlows({
   const copilotTargetUpstreamRef = useRef<UpstreamKeyItem | null>(null);
   const copilotIntervalSecRef = useRef<number>(6);
 
+  // Codex polling timers live in refs so closing the modal or unmounting the tab
+  // cannot leave an interval (or the auto-close timeout) running.
+  const codexPollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const codexCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const codexModalOpenRef = useRef(false);
+
+  const stopCodexPolling = () => {
+    if (codexPollTimerRef.current) {
+      clearInterval(codexPollTimerRef.current);
+      codexPollTimerRef.current = null;
+    }
+    if (codexCloseTimerRef.current) {
+      clearTimeout(codexCloseTimerRef.current);
+      codexCloseTimerRef.current = null;
+    }
+  };
+
   // Antigravity Google OAuth Flow State
   const [antigravityModalOpen, setAntigravityModalOpen] = useState(false);
   const [antigravityAuthUrl, setAntigravityAuthUrl] = useState("");
@@ -78,6 +95,8 @@ export function useOAuthFlows({
   const [codexTargetUpstream, setCodexTargetUpstream] = useState<UpstreamKeyItem | null>(null);
   const [codexLocalPort, setCodexLocalPort] = useState(1455);
 
+  codexModalOpenRef.current = codexModalOpen;
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: run once on mount; loadUpstreams is recreated every render and must not restart polling
   useEffect(() => {
     loadUpstreams();
@@ -87,6 +106,7 @@ export function useOAuthFlows({
         clearTimeout(copilotPollTimeoutRef.current);
         copilotPollTimeoutRef.current = null;
       }
+      stopCodexPolling();
     };
   }, []);
 
@@ -652,7 +672,13 @@ export function useOAuthFlows({
       setCodexStatusText("Waiting for OpenAI authorization callback on http://localhost:1455...");
 
       // Start polling status for automatic local callback capture
-      const pollTimer = setInterval(async () => {
+      stopCodexPolling();
+      const pollStartedAt = Date.now();
+      codexPollTimerRef.current = setInterval(async () => {
+        if (!codexModalOpenRef.current || Date.now() - pollStartedAt > 5 * 60 * 1000) {
+          stopCodexPolling();
+          return;
+        }
         try {
           const statusRes = await apiRequest<{
             success: boolean;
@@ -668,7 +694,7 @@ export function useOAuthFlows({
           }>(`/api/upstreams/codex/status?state=${encodeURIComponent(res.state)}`);
 
           if (statusRes.status === "done" && statusRes.result) {
-            clearInterval(pollTimer);
+            stopCodexPolling();
             const tokens = statusRes.result;
             const accountLabel = tokens.email
               ? `@${tokens.email}`
@@ -687,11 +713,11 @@ export function useOAuthFlows({
             };
 
             await applyCodexAccount(newEntry, targetUpstream);
-            setTimeout(() => {
+            codexCloseTimerRef.current = setTimeout(() => {
               setCodexModalOpen(false);
             }, 1800);
           } else if (statusRes.status === "error") {
-            clearInterval(pollTimer);
+            stopCodexPolling();
             setCodexStatus("error");
             setCodexError(statusRes.error || "Authorization failed");
           }
@@ -699,11 +725,6 @@ export function useOAuthFlows({
           // Retry
         }
       }, 2000);
-
-      // Timeout after 5 minutes
-      setTimeout(() => {
-        clearInterval(pollTimer);
-      }, 300_000);
     } catch (err: any) {
       setCodexLoading(false);
       setCodexStatus("error");

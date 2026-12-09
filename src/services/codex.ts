@@ -278,11 +278,19 @@ export async function ensureCodexAccessToken(
 /**
  * Start or ensure the local HTTP callback listener on port 1455
  */
+// Abandoned OAuth sessions (modal closed, code never exchanged) would otherwise
+// stay in memory forever, holding their PKCE verifier.
+const CODEX_SESSION_TTL_MS = 10 * 60 * 1000;
+
 export function startCodexCallbackServer(session: CodexSession): {
   port: number;
   success: boolean;
   error?: string;
 } {
+  const now = Date.now();
+  for (const [state, existing] of activeSessions) {
+    if (now - existing.createdAt > CODEX_SESSION_TTL_MS) activeSessions.delete(state);
+  }
   activeSessions.set(session.state, session);
 
   if (callbackServer) {

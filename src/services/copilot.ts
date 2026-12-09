@@ -58,6 +58,13 @@ interface CachedCopilotToken {
 // In-memory cache for Copilot internal session tokens keyed by GitHub OAuth token (ghu_...)
 const copilotTokenCache = new Map<string, CachedCopilotToken>();
 
+// Expired tokens are useless; drop them so the map only tracks live tokens.
+function pruneCopilotTokenCache(nowSec: number): void {
+  for (const [key, entry] of copilotTokenCache) {
+    if (entry.expiresAt <= nowSec) copilotTokenCache.delete(key);
+  }
+}
+
 /**
  * Exchange a GitHub user token (ghu_...) for a temporary GitHub Copilot session token
  * Implements 9router's refreshCopilotToken from open-sse/services/tokenRefresh/providers.js
@@ -65,6 +72,7 @@ const copilotTokenCache = new Map<string, CachedCopilotToken>();
 export async function getCopilotInternalToken(githubAccessToken: string): Promise<string> {
   const cleanToken = githubAccessToken.trim();
   const nowSec = Math.floor(Date.now() / 1000);
+  pruneCopilotTokenCache(nowSec);
 
   // Check cache (refresh proactively if expiring within 60 seconds)
   const cached = copilotTokenCache.get(cleanToken);
@@ -193,6 +201,16 @@ export function transformCopilotRequestBody(body: any, model: string): any {
 
 // In-memory cache for recent poll results to prevent hammering GitHub faster than 5 seconds per deviceCode
 const lastPollMap = new Map<string, { time: number; lastResult: any }>();
+const LAST_POLL_TTL_MS = 15 * 60 * 1000;
+
+function setLastPoll(deviceCode: string, lastResult: any): void {
+  const now = Date.now();
+  // Device codes are short-lived; sweep abandoned polls so the map stays small.
+  for (const [code, entry] of lastPollMap) {
+    if (now - entry.time > LAST_POLL_TTL_MS) lastPollMap.delete(code);
+  }
+  lastPollMap.set(deviceCode, { time: now, lastResult });
+}
 
 /**
  * Request GitHub Device Code
@@ -253,6 +271,9 @@ export async function pollGitHubDeviceToken(deviceCode: string): Promise<{
 }> {
   const now = Date.now();
   const cachedPoll = lastPollMap.get(deviceCode);
+  if (cachedPoll && now - cachedPoll.time > LAST_POLL_TTL_MS) {
+    lastPollMap.delete(deviceCode);
+  }
 
   // If polled less than 4800ms ago, return the cached status to prevent GitHub slow_down rate limits
   if (cachedPoll && now - cachedPoll.time < 4800) {
@@ -286,13 +307,13 @@ export async function pollGitHubDeviceToken(deviceCode: string): Promise<{
     if (data.error) {
       if (data.error === "authorization_pending") {
         const result = { status: "pending" as const, interval: data.interval || 5 };
-        lastPollMap.set(deviceCode, { time: Date.now(), lastResult: result });
+        setLastPoll(deviceCode, result);
         return result;
       }
       if (data.error === "slow_down") {
         const interval = typeof data.interval === "number" ? data.interval : 10;
         const result = { status: "slow_down" as const, interval };
-        lastPollMap.set(deviceCode, { time: Date.now(), lastResult: result });
+        setLastPoll(deviceCode, result);
         return result;
       }
       if (data.error === "expired_token") {
@@ -369,7 +390,7 @@ export async function pollGitHubDeviceToken(deviceCode: string): Promise<{
     }
 
     const defaultResult = { status: "pending" as const, interval: 5 };
-    lastPollMap.set(deviceCode, { time: Date.now(), lastResult: defaultResult });
+    setLastPoll(deviceCode, defaultResult);
     return defaultResult;
   } catch (err: any) {
     return { status: "error", error: err?.message || "Polling network error" };

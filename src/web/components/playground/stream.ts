@@ -33,24 +33,33 @@ export async function readSSE(
   const decoder = new TextDecoder();
   let buffer = "";
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
 
-    let match = buffer.match(/\r?\n\r?\n/);
-    while (match && match.index !== undefined) {
-      const raw = buffer.slice(0, match.index);
-      buffer = buffer.slice(match.index + match[0].length);
-      const { event, data } = parseEventBlock(raw);
-      if (data) onEvent(event, data);
-      match = buffer.match(/\r?\n\r?\n/);
+      let match = buffer.match(/\r?\n\r?\n/);
+      while (match && match.index !== undefined) {
+        const raw = buffer.slice(0, match.index);
+        buffer = buffer.slice(match.index + match[0].length);
+        const { event, data } = parseEventBlock(raw);
+        if (data) onEvent(event, data);
+        match = buffer.match(/\r?\n\r?\n/);
+      }
     }
-  }
 
-  if (buffer.trim()) {
-    const { event, data } = parseEventBlock(buffer);
-    if (data) onEvent(event, data);
+    if (buffer.trim()) {
+      const { event, data } = parseEventBlock(buffer);
+      if (data) onEvent(event, data);
+    }
+  } finally {
+    // Release the connection if the consumer aborted or a handler threw.
+    try {
+      await reader.cancel();
+    } catch (_e) {
+      // Stream already errored or closed.
+    }
   }
 }
 

@@ -79,6 +79,9 @@ export const PlaygroundTab: React.FC = () => {
     };
   }, [keyId]);
 
+  // Abort an in-flight completion when the tab unmounts (e.g. switching tabs).
+  useEffect(() => () => abortRef.current?.abort(), []);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: messages is the intended trigger for auto-scrolling the chat; the effect only reads scrollRef.
   useEffect(() => {
     const el = scrollRef.current;
