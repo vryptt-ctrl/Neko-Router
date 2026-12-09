@@ -18,6 +18,7 @@ import { formatCompact } from "./models/format";
 import { ModelAliasesCard } from "./models/ModelAliasesCard";
 import { ModelsFilters } from "./models/ModelsFilters";
 import { ModelsListView } from "./models/ModelsListView";
+import { normalizeModelForView } from "./models/normalize";
 
 function StatCard({
   label,
@@ -125,16 +126,18 @@ export const ModelsTab: React.FC = () => {
 
   const filteredModels = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return (data?.models || []).filter((m) => {
-      if (providerFilter !== "all" && m.provider !== providerFilter) return false;
-      if (!query) return true;
-      return (
-        m.id.toLowerCase().includes(query) ||
-        (m.name || "").toLowerCase().includes(query) ||
-        (m.root || "").toLowerCase().includes(query) ||
-        (m.provider || "").toLowerCase().includes(query)
-      );
-    });
+    return (data?.models || [])
+      .filter((m) => {
+        if (providerFilter !== "all" && m.provider !== providerFilter) return false;
+        if (!query) return true;
+        return (
+          m.id.toLowerCase().includes(query) ||
+          (m.name || "").toLowerCase().includes(query) ||
+          (m.root || "").toLowerCase().includes(query) ||
+          (m.provider || "").toLowerCase().includes(query)
+        );
+      })
+      .map(normalizeModelForView);
   }, [data, search, providerFilter]);
 
   const { copied: copiedId, copy: copyText } = useCopyToClipboard(1800);
