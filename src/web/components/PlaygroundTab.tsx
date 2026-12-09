@@ -12,7 +12,7 @@ import { ChatPanel } from "./playground/ChatPanel";
 import { ConfigPanel } from "./playground/ConfigPanel";
 import { extractErrorMessage, readSSE, uid } from "./playground/stream";
 import type { ChatMessage, Protocol } from "./playground/types";
-import { Skeleton } from "./ui/Skeleton";
+import { Button, Card, EmptyState, Skeleton } from "./ui";
 
 export const PlaygroundTab: React.FC = () => {
   const [keys, setKeys] = useState<PlaygroundKeyInfo[]>([]);
@@ -414,24 +414,27 @@ export const PlaygroundTab: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={handleRegenerate}
             disabled={busy || !messages.some((m) => m.role === "assistant")}
-            className="skeuo-btn px-3 py-1.5 rounded-md text-xs flex items-center gap-1.5 disabled:opacity-50"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Regenerate
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={handleClear}
             disabled={messages.length === 0}
-            className="skeuo-btn px-3 py-1.5 rounded-md text-xs flex items-center gap-1.5 disabled:opacity-50 text-danger-fg"
+            className="text-danger-fg"
           >
             <Trash2 className="w-3.5 h-3.5" />
             Clear
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -443,19 +446,22 @@ export const PlaygroundTab: React.FC = () => {
       )}
 
       {keys.length === 0 ? (
-        <div className="skeuo-card p-8 text-center space-y-3">
-          <KeyRound className="w-8 h-8 mx-auto text-fg-subtle" />
-          <h3 className="text-sm font-semibold text-fg">No client key available</h3>
-          <p className="text-xs text-fg-subtle">
-            Create a client key in Endpoint & Keys first, then come back here.
-          </p>
-          <a
-            href="/keys"
-            className="inline-flex px-4 py-2 rounded-md skeuo-btn-primary text-xs font-semibold"
-          >
-            Go to Endpoint & Keys
-          </a>
-        </div>
+        <Card>
+          <EmptyState
+            className="p-8"
+            icon={<KeyRound className="w-8 h-8" />}
+            title="No client key available"
+            description="Create a client key in Endpoint & Keys first, then come back here."
+            action={
+              <a
+                href="/keys"
+                className="inline-flex px-4 py-2 rounded-md skeuo-btn-primary text-xs font-semibold"
+              >
+                Go to Endpoint & Keys
+              </a>
+            }
+          />
+        </Card>
       ) : (
         <>
           {/* Configuration */}

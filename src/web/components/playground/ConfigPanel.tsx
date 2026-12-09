@@ -1,6 +1,7 @@
 import { Cpu } from "lucide-react";
 import type React from "react";
 import type { PlaygroundKeyInfo, RouterModelItem } from "../../lib/api";
+import { Button, Card, Field, Input, Select, Textarea, Toggle } from "../ui";
 import type { Protocol } from "./types";
 
 interface ConfigPanelProps {
@@ -46,41 +47,45 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({
   stream,
   onStreamChange,
 }) => (
-  <div className="skeuo-card p-4 space-y-4">
+  <Card className="p-4 space-y-4">
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex rounded-md overflow-hidden border border-line">
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => onProtocolChange("openai")}
-          className={`px-3 py-1.5 text-xs font-medium transition-colors ${protocol === "openai" ? "bg-surface-3 text-fg" : "text-fg-muted hover:bg-surface-3"}`}
+          className={`rounded-none ${protocol === "openai" ? "bg-surface-3 text-fg" : "text-fg-muted"}`}
         >
           OpenAI Chat
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => onProtocolChange("anthropic")}
-          className={`px-3 py-1.5 text-xs font-medium transition-colors ${protocol === "anthropic" ? "bg-surface-3 text-fg" : "text-fg-muted hover:bg-surface-3"}`}
+          className={`rounded-none ${protocol === "anthropic" ? "bg-surface-3 text-fg" : "text-fg-muted"}`}
         >
           Anthropic Messages
-        </button>
+        </Button>
       </div>
 
-      <select
+      <Select
         value={keyId}
         onChange={(e) => onKeyChange(e.target.value)}
-        className="px-3 py-1.5 rounded-md skeuo-inset text-xs text-fg max-w-[220px]"
+        className="w-auto max-w-[220px]"
       >
         {keys.map((k) => (
           <option key={k.id} value={k.id} disabled={!k.isActive}>
             {k.name} {k.isActive ? "" : "(inactive)"}
           </option>
         ))}
-      </select>
+      </Select>
 
-      <select
+      <Select
         value={modelId}
         onChange={(e) => onModelChange(e.target.value)}
-        className="px-3 py-1.5 rounded-md skeuo-inset text-xs text-fg max-w-[320px] flex-1 min-w-[200px]"
+        className="max-w-[320px] flex-1 min-w-[200px]"
       >
         {loadingModels && <option value="">Loading models...</option>}
         {!loadingModels && models.length === 0 && (
@@ -91,34 +96,21 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({
             {m.id} · {m.provider} · {m.status}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
 
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-      <div className="lg:col-span-2">
-        <label
-          htmlFor="playground-system-prompt"
-          className="block text-[11px] font-medium text-fg-subtle mb-1"
-        >
-          System prompt
-        </label>
-        <textarea
+      <Field label="System prompt" htmlFor="playground-system-prompt" className="lg:col-span-2">
+        <Textarea
           id="playground-system-prompt"
           value={system}
           onChange={(e) => onSystemChange(e.target.value)}
           rows={2}
           placeholder="You are a helpful assistant..."
-          className="w-full px-3 py-2 rounded-md skeuo-inset text-xs text-fg resize-y"
         />
-      </div>
+      </Field>
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label
-            htmlFor="playground-temperature"
-            className="block text-[11px] font-medium text-fg-subtle mb-1"
-          >
-            Temperature ({temperature})
-          </label>
+        <Field label={`Temperature (${temperature})`} htmlFor="playground-temperature">
           <input
             id="playground-temperature"
             type="range"
@@ -129,32 +121,21 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({
             onChange={(e) => onTemperatureChange(Number(e.target.value))}
             className="w-full"
           />
-        </div>
-        <div>
-          <label
-            htmlFor="playground-max-tokens"
-            className="block text-[11px] font-medium text-fg-subtle mb-1"
-          >
-            Max tokens
-          </label>
-          <input
+        </Field>
+        <Field label="Max tokens" htmlFor="playground-max-tokens">
+          <Input
             id="playground-max-tokens"
             type="number"
             min={1}
             max={200000}
             value={maxTokens}
             onChange={(e) => onMaxTokensChange(Math.max(1, Number(e.target.value) || 1))}
-            className="w-full px-3 py-2 rounded-md skeuo-inset text-xs text-fg"
           />
-        </div>
-        <label className="col-span-2 flex items-center gap-2 text-[11px] text-fg-subtle cursor-pointer">
-          <input
-            type="checkbox"
-            checked={stream}
-            onChange={(e) => onStreamChange(e.target.checked)}
-          />
+        </Field>
+        <div className="col-span-2 flex items-center gap-2 text-[11px] text-fg-subtle">
+          <Toggle checked={stream} onChange={onStreamChange} label="Stream response" />
           Stream response
-        </label>
+        </div>
       </div>
     </div>
 
@@ -189,5 +170,5 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({
         ) : null}
       </div>
     )}
-  </div>
+  </Card>
 );
