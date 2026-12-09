@@ -303,3 +303,12 @@ export interface SystemInfo {
   dbSizeBytes: number;
   dbPath: string;
 }
+
+export interface ModelAliasItem {
+  alias: string;
+  target: string;
+  description: string | null;
+  enabled: number;
+  createdAt: number;
+  updatedAt: number;
+}

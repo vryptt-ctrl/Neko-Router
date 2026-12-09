@@ -140,6 +140,15 @@ export const responseCache = sqliteTable("response_cache", {
   expiresAt: integer("expires_at").notNull(),
 });
 
+export const modelAliases = sqliteTable("model_aliases", {
+  alias: text("alias").primaryKey(),
+  target: text("target").notNull(),
+  description: text("description"),
+  enabled: integer("enabled").notNull().default(1),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
 export type Setting = typeof settings.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Invite = typeof invites.$inferSelect;
@@ -152,3 +161,4 @@ export type TelemetryLog = typeof telemetryLogs.$inferSelect;
 export type UsageStat = typeof usageStats.$inferSelect;
 export type ToolLog = typeof toolLogs.$inferSelect;
 export type ResponseCache = typeof responseCache.$inferSelect;
+export type ModelAlias = typeof modelAliases.$inferSelect;

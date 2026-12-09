@@ -15,6 +15,7 @@ import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type ClientKeyItem, type RouterModelsResponse } from "../lib/api";
 import { formatCompact } from "./models/format";
+import { ModelAliasesCard } from "./models/ModelAliasesCard";
 import { ModelsFilters } from "./models/ModelsFilters";
 import { ModelsListView } from "./models/ModelsListView";
 
@@ -282,6 +283,8 @@ export const ModelsTab: React.FC = () => {
           onToggleExpand={toggleExpand}
         />
       )}
+
+      <ModelAliasesCard models={data?.models || []} />
     </div>
   );
 };

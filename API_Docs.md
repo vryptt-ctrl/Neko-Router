@@ -30,6 +30,7 @@ Comprehensive API integration documentation for **Neko-Router**, a high-performa
    - [Database & System Diagnostics](#e-database--system-endpoints)
    - [Global Prompt & Token Optimizers](#f-global-prompt--token-optimizers)
    - [Playground Endpoints](#g-playground-endpoints)
+   - [Model Aliases](#h-model-aliases-endpoints)
 6. [Response Codes & Error Handling](#6-response-codes--error-handling)
 
 ---
@@ -106,6 +107,8 @@ Supports standard JSON responses and instant Server-Sent Events (SSE) streaming 
 ### B. OpenAI Models List (`GET /v1/models`)
 
 Retrieves the available models from active OpenAI upstream keys, or returns a standard curated model fallback list if upstream is offline.
+
+> **Model aliases:** when a model alias is enabled (see *5.H Model Aliases Endpoints*), the alias **replaces** the matching entry in this list (`id` and `name` become the alias, `root` and `alias_of` point to the original model id). Clients may then send the alias as the `model` parameter and the router resolves it before upstream selection.
 
 - **URL:** `/v1/models`
 - **Method:** `GET`
@@ -1232,6 +1235,34 @@ Dashboard-only chat testing. Requires a logged-in dashboard session (API keys ar
 - Returns the same response shape as `/v1/messages` (including SSE streaming).
 
 Playground requests use the real client key on the server, so rate limits, token quotas and telemetry behave exactly like production traffic. Messages are not persisted.
+
+---
+
+### H. Model Aliases Endpoints
+
+Aliases are global public names for real model ids. They replace the original entry in `/v1/models` and are resolved before upstream selection, so provider permissions, round-robin and failover keep working exactly as for the original model id.
+
+All endpoints require a dashboard session or a Router Integration API Key (`x-api-key: nr-api-...`).
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/model-aliases` | List aliases (`{ aliases: ModelAlias[] }`) |
+| `POST` | `/api/model-aliases` | Create/update an alias: `{ alias, target, description?, enabled? }` |
+| `PATCH` | `/api/model-aliases/:alias` | Update `{ target?, description?, enabled? }` |
+| `DELETE` | `/api/model-aliases/:alias` | Delete an alias |
+
+**Validation rules**
+- Alias format: 2-64 chars, lowercase letters/numbers/`.`/`-`/`_` (stored lowercase).
+- Target must be a real model id, not another alias (no chains).
+- Alias must not collide with an existing model name or another alias.
+
+#### Example
+```bash
+curl -X POST http://localhost:3000/api/model-aliases \
+  -H "x-api-key: nr-api-your-router-key" \
+  -H "Content-Type: application/json" \
+  -d '{"alias":"fast-chat","target":"bb/glm-flash","description":"Cheap chat model"}'
+```
 
 ---
 

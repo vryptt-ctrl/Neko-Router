@@ -236,6 +236,10 @@ curl -N http://localhost:3000/v1/chat/completions \
 | `GET` | `/api/playground/bootstrap` | List sanitized client keys for Playground | Session |
 | `POST` | `/api/playground/chat` | Playground chat (OpenAI format, streaming supported) | Session |
 | `POST` | `/api/playground/messages` | Playground chat (Anthropic Messages format) | Session |
+| `GET` | `/api/model-aliases` | List public model aliases | Session / Key |
+| `POST` | `/api/model-aliases` | Create or update a model alias | Session / Key |
+| `PATCH` | `/api/model-aliases/:alias` | Update a model alias | Session / Key |
+| `DELETE` | `/api/model-aliases/:alias` | Delete a model alias | Session / Key |
 | `GET` | `/api/keys` | List client access keys & token quotas | Session / Key |
 | `POST` | `/api/keys` | Generate new client access key (`sk-neko-...`) | Session / Key |
 | `GET` | `/api/upstreams` | List configured upstream provider keys | Session / Key |

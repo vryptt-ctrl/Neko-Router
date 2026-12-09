@@ -6,6 +6,7 @@ import {
   resolveCompatModel,
 } from "./anthropic-compat";
 import { FAILOVER_MAX_PROVIDERS, isRetryableStatus } from "./failover";
+import { resolveModelAlias } from "./model-aliases";
 import { proxyAnthropicMessagesDirect } from "./proxy/anthropic";
 import { proxyOpenAIChatCompletionsDirect } from "./proxy/openai";
 import {
@@ -73,6 +74,9 @@ export async function proxyOpenAIChatCompletions(
   clientSignal?: AbortSignal,
   options?: { skipCache?: boolean; skipCrossFallback?: boolean },
 ): Promise<Response> {
+  if (body && typeof body === "object" && typeof body.model === "string") {
+    body = { ...body, model: resolveModelAlias(body.model) };
+  }
   const requestedModel = (body && typeof body === "object" ? body.model : "") || "unknown";
   const selection = selectUpstreamCandidates(
     "openai",
@@ -197,6 +201,9 @@ export async function proxyAnthropicMessages(
   clientKey: ClientKey | null,
   clientSignal?: AbortSignal,
 ): Promise<Response> {
+  if (body && typeof body === "object" && typeof body.model === "string") {
+    body = { ...body, model: resolveModelAlias(body.model) };
+  }
   const requestedModel = (body && typeof body === "object" ? body.model : "") || "unknown";
 
   const selection = selectUpstreamCandidates(
