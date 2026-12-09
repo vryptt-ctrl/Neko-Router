@@ -56,7 +56,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           <div
             key={toast.id}
             className={cn(
-              "pointer-events-auto flex items-start gap-2 rounded-control border px-3 py-2 text-meta shadow-popover",
+              "pointer-events-auto flex items-start gap-2 rounded-control border px-3 py-2 text-meta shadow-popover animate-toast-in",
               TONES[toast.tone],
             )}
           >

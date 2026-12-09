@@ -133,5 +133,5 @@ general accents.
 | 4 | Modal upgrade: shared `ui/Modal` (focus trap, Escape, focus return, aria, stack-aware) migrated across all tabs | A11y/UX |
 | 5 | Skeleton loading for Models, Telemetry, Client Keys, Upstreams, Dashboard (**done**, PR #10) | Perceived speed |
 | 6 | Migrate tabs to primitives (in progress), verified with `tsc` + `bun test` + bundle | Consistency |
-| 7 | Motion + reduced-motion pass (reduced-motion **done** in PR #10) | Polish |
+| 7 | Motion + reduced-motion pass (**done**: enter animations for modal/toast/backdrop, reduced-motion respected) | Polish |
 | 8 | Typography/font decision: **Geist + Geist Mono self-hosted** (done: `src/web/public/fonts`, variable woff2) | Identity |

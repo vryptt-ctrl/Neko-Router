@@ -93,7 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             if (e.key === "Escape") onClose();
           }}
           aria-hidden="true"
-          className="fixed inset-0 z-40 bg-scrim backdrop-blur-xs lg:hidden transition-opacity"
+          className="fixed inset-0 z-40 bg-scrim backdrop-blur-xs lg:hidden animate-backdrop-in"
         />
       )}
 
