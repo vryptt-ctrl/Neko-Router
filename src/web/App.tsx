@@ -1,6 +1,6 @@
 import { Loader2 } from "lucide-react";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AccessTab } from "./components/AccessTab";
 import { ClientKeysTab } from "./components/ClientKeysTab";
 import { DashboardTab } from "./components/DashboardTab";
@@ -226,7 +226,7 @@ export const App: React.FC = () => {
     }
   }, [activeTab]);
 
-  const checkAuth = async () => {
+  const checkAuth = useCallback(async () => {
     try {
       const status = await apiRequest<AuthStatus>("/api/auth/status");
       setAuthStatus(status);
@@ -236,11 +236,11 @@ export const App: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     checkAuth();
-  }, []);
+  }, [checkAuth]);
 
   const handleLogout = async () => {
     try {

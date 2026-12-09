@@ -1,6 +1,6 @@
 import { Loader2 } from "lucide-react";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { apiRequest, type OptimizationSettings, type SystemInfo } from "../lib/api";
 import { DatabaseCard } from "./settings/DatabaseCard";
@@ -39,14 +39,14 @@ export const DatabaseSettingsTab: React.FC = () => {
     message?: string;
   } | null>(null);
 
-  const loadOptimizations = async () => {
+  const loadOptimizations = useCallback(async () => {
     try {
       const data = await apiRequest<OptimizationSettings>("/api/admin/settings/optimizations");
       setOptimizations(data);
     } catch (e) {
       console.error(e);
     }
-  };
+  }, []);
 
   const updateOpt = async (patch: Partial<OptimizationSettings>) => {
     const updated = { ...optimizations, ...patch };
@@ -107,7 +107,7 @@ export const DatabaseSettingsTab: React.FC = () => {
     }
   };
 
-  const loadSystemInfo = async (silent = false) => {
+  const loadSystemInfo = useCallback(async (silent = false) => {
     if (!silent) setLoadingInfo(true);
     try {
       const data = await apiRequest<SystemInfo>("/api/admin/system");
@@ -117,12 +117,12 @@ export const DatabaseSettingsTab: React.FC = () => {
     } finally {
       if (!silent) setLoadingInfo(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadSystemInfo();
     loadOptimizations();
-  }, []);
+  }, [loadSystemInfo, loadOptimizations]);
 
   useAutoRefresh(() => loadSystemInfo(true), 30000);
 
