@@ -240,6 +240,7 @@ curl -N http://localhost:3000/v1/chat/completions \
 | `POST` | `/api/model-aliases` | Create or update a model alias | Session / Key |
 | `PATCH` | `/api/model-aliases/:alias` | Update a model alias | Session / Key |
 | `DELETE` | `/api/model-aliases/:alias` | Delete a model alias | Session / Key |
+| `POST` | `/mcp` | MCP server (JSON-RPC: initialize, ping, tools/list, tools/call) | Session / Key |
 | `GET` | `/api/keys` | List client access keys & token quotas | Session / Key |
 | `POST` | `/api/keys` | Generate new client access key (`sk-neko-...`) | Session / Key |
 | `GET` | `/api/upstreams` | List configured upstream provider keys | Session / Key |
