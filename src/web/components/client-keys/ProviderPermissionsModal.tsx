@@ -1,7 +1,8 @@
-import { RotateCw, ToggleLeft, ToggleRight } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { apiRequest, type ClientKeyItem, type UpstreamKeyItem } from "../../lib/api";
+import { Badge, Button, EmptyState, Toggle } from "../ui";
 import { Modal } from "../ui/Modal";
 import { isPassThrough } from "./utils";
 
@@ -141,20 +142,22 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-fg">Quick Access Controls</span>
           <div className="flex items-center space-x-1.5">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => handleToggleAllProvidersForActiveKey(true)}
-              className="skeuo-btn px-2.5 py-1 rounded text-[11px] font-medium text-success-fg cursor-pointer"
+              className="h-auto rounded px-2.5 py-1 text-[11px] font-medium text-success-fg"
             >
               Allow All
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => handleToggleAllProvidersForActiveKey(false)}
-              className="skeuo-btn px-2.5 py-1 rounded text-[11px] font-medium text-danger-fg cursor-pointer"
+              className="h-auto rounded px-2.5 py-1 text-[11px] font-medium text-danger-fg"
             >
               Block All (Default)
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -168,18 +171,11 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
               When multiple allowed providers have the requested model, rotate requests evenly.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleToggleRoundRobinForActiveKey}
-            className="p-1 cursor-pointer"
-            title="Toggle round-robin routing across providers with same model"
-          >
-            {activePermKey.roundRobinProviders !== false ? (
-              <ToggleRight className="w-6 h-6 text-success-fg" />
-            ) : (
-              <ToggleLeft className="w-6 h-6 text-fg-subtle" />
-            )}
-          </button>
+          <Toggle
+            checked={activePermKey.roundRobinProviders !== false}
+            onChange={handleToggleRoundRobinForActiveKey}
+            label="Toggle round-robin routing across providers with same model"
+          />
         </div>
       </div>
 
@@ -207,19 +203,21 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
                       Pass-Through Mode: Non-pass-through providers hidden (cannot be mixed).
                     </span>
                   </div>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() => handleToggleAllProvidersForActiveKey(false)}
-                    className="text-[10px] font-bold text-brand-300 hover:text-brand-300 underline cursor-pointer shrink-0 ml-2"
+                    className="ml-2 h-auto shrink-0 gap-0 px-0 py-0 text-[10px] font-bold text-brand-300 underline hover:bg-transparent hover:text-brand-300"
                   >
                     Reset Mode
-                  </button>
+                  </Button>
                 </div>
               )}
               {displayedPermUpstreams.length === 0 ? (
-                <div className="py-8 text-center text-xs text-fg-subtle">
-                  No upstream providers configured in Neko-Router.
-                </div>
+                <EmptyState
+                  className="py-8"
+                  title="No upstream providers configured in Neko-Router."
+                />
               ) : (
                 displayedPermUpstreams.map((u) => {
                   const allowedList = activePermKey.allowedProviders || [];
@@ -234,19 +232,26 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
                         <div className="flex items-center space-x-2">
                           <span className="font-bold text-xs text-fg truncate">{u.name}</span>
                           {(u as any).followUpstream || u.id === "up_bandelbanget_follow" ? (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-bold border border-brand-500 shrink-0">
+                            <Badge
+                              tone="brand"
+                              className="shrink-0 px-1.5 py-0.2 text-[10px] font-bold"
+                            >
                               Pass-Through
-                            </span>
+                            </Badge>
                           ) : (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-4 text-fg-subtle font-medium border border-line-strong shrink-0">
+                            <Badge
+                              tone="neutral"
+                              className="shrink-0 bg-surface-4 px-1.5 py-0.2 text-[10px] font-medium"
+                            >
                               Input Key
-                            </span>
+                            </Badge>
                           )}
-                          <span
-                            className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold uppercase tracking-wider ${u.provider === "openai" ? "bg-success-bg text-success-fg border border-success-border" : "bg-warning-bg text-warning-fg border border-warning-border"}`}
+                          <Badge
+                            tone={u.provider === "openai" ? "success" : "warning"}
+                            className="px-1.5 py-0.2 text-[10px] font-bold uppercase tracking-wider"
                           >
                             {u.provider}
-                          </span>
+                          </Badge>
                         </div>
                         <div className="text-[11px] text-fg-subtle font-mono mt-0.5 truncate">
                           {(u as any).followUpstream || u.id === "up_bandelbanget_follow"
@@ -256,22 +261,17 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
                       </div>
 
                       <div className="flex items-center space-x-3 shrink-0">
-                        <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded ${isAllowed ? "bg-success-bg text-success-fg" : "bg-surface-3 text-fg-subtle"}`}
+                        <Badge
+                          tone={isAllowed ? "success" : "neutral"}
+                          className="px-2 py-0.5 text-[10px] font-semibold"
                         >
                           {isAllowed ? "ALLOWED" : "OFF"}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleProviderForActiveKey(u.id)}
-                          className="p-1 cursor-pointer"
-                        >
-                          {isAllowed ? (
-                            <ToggleRight className="w-6 h-6 text-success-fg" />
-                          ) : (
-                            <ToggleLeft className="w-6 h-6 text-fg-subtle" />
-                          )}
-                        </button>
+                        </Badge>
+                        <Toggle
+                          checked={isAllowed}
+                          onChange={() => handleToggleProviderForActiveKey(u.id)}
+                          label={`${isAllowed ? "Disallow" : "Allow"} ${u.name}`}
+                        />
                       </div>
                     </div>
                   );
@@ -306,13 +306,13 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
             </span>
           );
         })()}
-        <button
-          type="button"
+        <Button
+          variant="primary"
           onClick={() => onClose()}
-          className="skeuo-btn-primary px-4 py-1.5 rounded-md font-semibold text-xs cursor-pointer"
+          className="h-auto rounded-md px-4 py-1.5 text-xs font-semibold"
         >
           Done
-        </button>
+        </Button>
       </div>
     </Modal>
   );

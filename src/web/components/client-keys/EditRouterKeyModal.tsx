@@ -1,6 +1,7 @@
 import type React from "react";
 import { useState } from "react";
 import { type ApiKeyItem, apiRequest } from "../../lib/api";
+import { Button, Field, Input, Textarea } from "../ui";
 import { Modal } from "../ui/Modal";
 
 interface EditRouterKeyModalProps {
@@ -70,51 +71,41 @@ export const EditRouterKeyModal: React.FC<EditRouterKeyModalProps> = ({
       )}
 
       <form onSubmit={handleSaveApiKeyEdit} className="space-y-4 text-xs">
-        <div>
-          <label htmlFor="edit-router-key-name" className="block font-medium text-fg-muted mb-1">
-            API Key Name / Purpose *
-          </label>
-          <input
+        <Field label="API Key Name / Purpose *" htmlFor="edit-router-key-name">
+          <Input
             id="edit-router-key-name"
             type="text"
             required
             value={editApiKeyName}
             onChange={(e) => setEditApiKeyName(e.target.value)}
-            className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
           />
-        </div>
+        </Field>
 
-        <div>
-          <label
-            htmlFor="edit-router-key-description"
-            className="block font-medium text-fg-muted mb-1"
-          >
-            Description / Note
-          </label>
-          <textarea
+        <Field label="Description / Note" htmlFor="edit-router-key-description">
+          <Textarea
             id="edit-router-key-description"
             rows={2}
             value={editApiKeyDesc}
             onChange={(e) => setEditApiKeyDesc(e.target.value)}
-            className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
           />
-        </div>
+        </Field>
 
         <div className="flex items-center justify-end space-x-2 pt-3 border-t border-line">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => onClose()}
-            className="skeuo-btn px-3.5 py-2 rounded-md text-xs font-medium cursor-pointer"
+            className="h-auto px-3.5 py-2 text-xs font-medium"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            disabled={savingApiKeyEdit}
-            className="skeuo-btn-primary px-4 py-2 rounded-md text-xs font-semibold cursor-pointer"
+            variant="primary"
+            loading={savingApiKeyEdit}
+            className="h-auto px-4 py-2 text-xs font-semibold"
           >
             {savingApiKeyEdit ? "Saving..." : "Save Changes"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

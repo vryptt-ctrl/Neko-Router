@@ -1,5 +1,6 @@
 import { Key, Terminal } from "lucide-react";
 import type React from "react";
+import { Badge, Button, Card } from "../ui";
 
 interface KeysHeaderProps {
   activeSubTab: "secret-keys" | "router-keys";
@@ -28,35 +29,45 @@ export const KeysHeader: React.FC<KeysHeaderProps> = ({
       {/* Sub-tab Pills */}
       <div className="flex items-center space-x-2">
         <div className="flex items-center p-1 rounded-lg bg-surface-3 border border-line text-xs">
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setActiveSubTab("secret-keys")}
-            className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeSubTab === "secret-keys" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
+            className={`h-auto gap-2 rounded-md px-3.5 py-1.5 font-semibold transition-all ${
+              activeSubTab === "secret-keys"
+                ? "bg-surface-2 text-fg shadow-xs hover:bg-surface-2"
+                : "text-fg-subtle hover:bg-transparent hover:text-fg"
+            }`}
           >
             <Key className="w-3.5 h-3.5" />
             <span>Secret Keys (AI Proxy)</span>
-            <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-brand-subtle text-brand-300 font-bold border border-brand-500">
+            <Badge tone="brand" className="ml-1 px-1.5 py-0.2 font-bold">
               {secretKeysCount}
-            </span>
-          </button>
+            </Badge>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setActiveSubTab("router-keys")}
-            className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeSubTab === "router-keys" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
+            className={`h-auto gap-2 rounded-md px-3.5 py-1.5 font-semibold transition-all ${
+              activeSubTab === "router-keys"
+                ? "bg-surface-2 text-fg shadow-xs hover:bg-surface-2"
+                : "text-fg-subtle hover:bg-transparent hover:text-fg"
+            }`}
           >
             <Terminal className="w-3.5 h-3.5" />
             <span>API Keys (Router Integration)</span>
-            <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-success-bg text-success-fg font-bold border border-success-border">
+            <Badge tone="success" className="ml-1 px-1.5 py-0.2 font-bold">
               {routerApiKeysCount}
-            </span>
-          </button>
+            </Badge>
+          </Button>
         </div>
       </div>
     </div>
 
     {/* Conceptual Separation Explainer Card */}
-    <div className="p-3.5 rounded-xl border border-line bg-surface-2 text-xs text-fg-muted">
+    <Card className="p-3.5 rounded-xl bg-surface-2 text-xs text-fg-muted shadow-none">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="flex items-start space-x-2.5">
           <div className="p-1.5 rounded-md bg-brand-subtle text-brand-300 shrink-0">
@@ -92,6 +103,6 @@ export const KeysHeader: React.FC<KeysHeaderProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </Card>
   </>
 );

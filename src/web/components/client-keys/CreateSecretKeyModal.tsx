@@ -1,7 +1,8 @@
-import { Layers, Shuffle, ToggleLeft, ToggleRight } from "lucide-react";
+import { Layers, Shuffle } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 import { type ApiKeyItem, apiRequest, type UpstreamKeyItem } from "../../lib/api";
+import { Badge, Button, Card, Field, IconButton, Input, Select, Toggle } from "../ui";
 import { Modal } from "../ui/Modal";
 import { generateRandomSecretKey, isPassThrough } from "./utils";
 
@@ -94,48 +95,41 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
 
       <form onSubmit={handleCreateSecretKey} className="space-y-4 text-xs">
         {/* Parent Router API Key Selection */}
-        <div>
-          <label htmlFor="create-secret-owner-key" className="block font-medium text-fg-muted mb-1">
-            Parent Router API Key (Owner) *
-          </label>
+        <Field
+          label="Parent Router API Key (Owner) *"
+          htmlFor="create-secret-owner-key"
+          hint="Each secret key is strictly owned by one Router API Key."
+        >
           {routerApiKeys.length > 0 ? (
-            <select
+            <Select
               id="create-secret-owner-key"
               value={selectedApiKeyId}
               onChange={(e) => setSelectedApiKeyId(e.target.value)}
-              className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
             >
               {routerApiKeys.map((ak) => (
                 <option key={ak.id} value={ak.id}>
                   {ak.name} ({ak.displayKey})
                 </option>
               ))}
-            </select>
+            </Select>
           ) : (
             <div className="p-2.5 rounded-md bg-warning-bg border border-warning-border text-warning-fg text-[11px]">
               No Router API Keys exist yet. A "Default API Key" will be created automatically to own
               this secret key.
             </div>
           )}
-          <p className="mt-1 text-[10px] text-fg-subtle">
-            Each secret key is strictly owned by one Router API Key.
-          </p>
-        </div>
+        </Field>
 
-        <div>
-          <label htmlFor="create-secret-name" className="block font-medium text-fg-muted mb-1">
-            Key Label / Application Name *
-          </label>
-          <input
+        <Field label="Key Label / Application Name *" htmlFor="create-secret-name">
+          <Input
             id="create-secret-name"
             type="text"
             required
             value={newSecretName}
             onChange={(e) => setNewSecretName(e.target.value)}
             placeholder="e.g. Cursor IDE, Production Bot, Cline Extension"
-            className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
           />
-        </div>
+        </Field>
         {/* Provider Access Selection & Custom Secret Key: Pass-Through Exclusivity */}
         {(() => {
           const isPassThroughChecked = newAllowedProviders.some((id) => {
@@ -154,34 +148,35 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
                     <label htmlFor="create-secret-custom-key" className="font-medium text-fg-muted">
                       Custom Secret Key String (optional)
                     </label>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => setNewCustomSecretKey(generateRandomSecretKey())}
-                      className="text-[11px] font-mono text-warning-fg hover:text-warning-fg flex items-center space-x-1 cursor-pointer transition-colors"
+                      className="h-auto gap-1 px-0 py-0 font-mono text-[11px] text-warning-fg hover:bg-transparent hover:text-warning-fg"
                       title="Generate random sk-neko- key"
                     >
                       <Shuffle className="w-3 h-3" />
                       <span>Random sk-neko-</span>
-                    </button>
+                    </Button>
                   </div>
                   <div className="relative">
-                    <input
+                    <Input
                       id="create-secret-custom-key"
                       type="text"
                       value={newCustomSecretKey}
                       onChange={(e) => setNewCustomSecretKey(e.target.value)}
                       placeholder="Leave blank to auto-generate sk-neko-..."
-                      className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring pr-9"
+                      className="pr-9 font-mono"
                     />
                     {newCustomSecretKey && (
-                      <button
-                        type="button"
+                      <IconButton
+                        label="Clear"
+                        icon={<span aria-hidden="true">✕</span>}
+                        variant="ghost"
+                        size="sm"
                         onClick={() => setNewCustomSecretKey("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-fg text-xs cursor-pointer"
-                        title="Clear"
-                      >
-                        ✕
-                      </button>
+                        className="absolute right-2.5 top-1/2 h-auto w-auto -translate-y-1/2 p-0 text-xs text-fg-subtle hover:text-fg"
+                      />
                     )}
                   </div>
                   <p className="mt-1 text-[10px] text-fg-subtle">
@@ -193,7 +188,7 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
               )}
 
               {/* Provider Access Selection: DEFAULT OFF ALL PROVIDERS */}
-              <div className="p-3.5 rounded-lg border border-line bg-surface-2 space-y-2.5">
+              <Card className="p-3.5 rounded-lg bg-surface-2 space-y-2.5 shadow-none">
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="font-semibold text-fg flex items-center space-x-1.5">
@@ -207,8 +202,9 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
                     </p>
                   </div>
                   <div className="flex items-center space-x-1.5">
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => {
                         if (isPassThroughChecked) {
                           setNewAllowedProviders(upstreams.filter(isPassThrough).map((u) => u.id));
@@ -218,17 +214,18 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
                           );
                         }
                       }}
-                      className="text-[10px] font-semibold px-2 py-0.5 rounded skeuo-btn text-brand-300 cursor-pointer"
+                      className="h-auto rounded px-2 py-0.5 text-[10px] font-semibold text-brand-300"
                     >
                       Allow All
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => setNewAllowedProviders([])}
-                      className="text-[10px] font-semibold px-2 py-0.5 rounded skeuo-btn text-fg-muted cursor-pointer"
+                      className="h-auto rounded px-2 py-0.5 text-[10px] font-semibold text-fg-muted"
                     >
                       Block All
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -240,13 +237,14 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
                         Pass-Through Mode: Non-pass-through providers hidden (cannot be mixed).
                       </span>
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => setNewAllowedProviders([])}
-                      className="text-[10px] font-bold text-brand-300 hover:text-brand-300 underline cursor-pointer shrink-0 ml-2"
+                      className="ml-2 h-auto shrink-0 gap-0 px-0 py-0 text-[10px] font-bold text-brand-300 underline hover:bg-transparent hover:text-brand-300"
                     >
                       Reset / Select Normal
-                    </button>
+                    </Button>
                   </div>
                 )}
 
@@ -293,13 +291,19 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
                             />
                             <span className="font-semibold truncate">{u.name}</span>
                             {isFollow ? (
-                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-bold border border-brand-500 shrink-0">
+                              <Badge
+                                tone="brand"
+                                className="shrink-0 px-1.5 py-0.2 text-[10px] font-bold"
+                              >
                                 Pass-Through
-                              </span>
+                              </Badge>
                             ) : (
-                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-4 text-fg-subtle font-medium border border-line-strong shrink-0">
+                              <Badge
+                                tone="neutral"
+                                className="shrink-0 bg-surface-4 px-1.5 py-0.2 text-[10px] font-medium"
+                              >
                                 Input Key
-                              </span>
+                              </Badge>
                             )}
                             <span className="text-[10px] uppercase font-bold text-fg-subtle shrink-0">
                               ({u.provider})
@@ -325,33 +329,25 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
                       evenly.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setNewRoundRobinProviders(!newRoundRobinProviders)}
-                    className="p-1 cursor-pointer"
-                  >
-                    {newRoundRobinProviders ? (
-                      <ToggleRight className="w-5 h-5 text-success-fg" />
-                    ) : (
-                      <ToggleLeft className="w-5 h-5 text-fg-subtle" />
-                    )}
-                  </button>
+                  <Toggle
+                    checked={newRoundRobinProviders}
+                    onChange={setNewRoundRobinProviders}
+                    label="Round Robin Providers (Same Model)"
+                  />
                 </div>
-              </div>
+              </Card>
             </>
           );
         })()}
 
         {/* Limits & Quotas */}
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              htmlFor="create-secret-token-limit"
-              className="block font-medium text-fg-muted mb-1"
-            >
-              Token Quota Limit (optional)
-            </label>
-            <input
+          <Field
+            label="Token Quota Limit (optional)"
+            htmlFor="create-secret-token-limit"
+            hint="Max tokens allowed before 429 error."
+          >
+            <Input
               id="create-secret-token-limit"
               type="number"
               min={1}
@@ -360,46 +356,43 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
                 setNewTokenLimit(e.target.value ? Number(e.target.value) : undefined)
               }
               placeholder="e.g. 500000"
-              className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring"
+              className="font-mono"
             />
-            <p className="mt-1 text-[10px] text-fg-subtle">Max tokens allowed before 429 error.</p>
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="create-secret-rate-limit"
-              className="block font-medium text-fg-muted mb-1"
-            >
-              Rate Limit (req/min)
-            </label>
-            <input
+          <Field
+            label="Rate Limit (req/min)"
+            htmlFor="create-secret-rate-limit"
+            hint="Sliding window rate limit in req/min."
+          >
+            <Input
               id="create-secret-rate-limit"
               type="number"
               min={1}
               value={newRateLimit ?? ""}
               onChange={(e) => setNewRateLimit(e.target.value ? Number(e.target.value) : undefined)}
               placeholder="e.g. 60"
-              className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring"
+              className="font-mono"
             />
-            <p className="mt-1 text-[10px] text-fg-subtle">Sliding window rate limit in req/min.</p>
-          </div>
+          </Field>
         </div>
 
         <div className="flex items-center justify-end space-x-2 pt-3 border-t border-line">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => onClose()}
-            className="skeuo-btn px-3.5 py-2 rounded-md text-xs font-medium cursor-pointer"
+            className="h-auto px-3.5 py-2 text-xs font-medium"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            disabled={creatingSecret}
-            className="skeuo-btn-primary px-4 py-2 rounded-md text-xs font-semibold cursor-pointer"
+            variant="primary"
+            loading={creatingSecret}
+            className="h-auto px-4 py-2 text-xs font-semibold"
           >
             {creatingSecret ? "Generating..." : "Generate Secret Key"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
