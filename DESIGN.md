@@ -129,8 +129,8 @@ general accents.
 |---|---|---|
 | 1 | Token pass: typography scale, spacing, radius, elevation, motion tokens in `tokens.css` | Consistency |
 | 2 | UI primitives in `src/web/components/ui/`: Button, IconButton, Input, Select, Textarea, Badge, Card, Modal, Toggle, Table shells, Skeleton, EmptyState, Toast | Consistency + speed |
-| 3 | Replace native confirm/alert with `ConfirmDialog` + toast system | UX |
-| 4 | Modal upgrade: focus trap, Escape, focus return, aria | A11y/UX |
+| 3 | Replace native confirm/alert with `ConfirmDialog` + toast system (**done**, PR #8) | UX |
+| 4 | Modal upgrade: shared `ui/Modal` (focus trap, Escape, focus return, aria, stack-aware) migrated across all tabs | A11y/UX |
 | 5 | Skeleton loading for Models, Telemetry, Client Keys, Upstreams, Dashboard | Perceived speed |
 | 6 | Migrate tabs to primitives, one tab per PR, verified with `tsc` + `bun test` + bundle | Consistency |
 | 7 | Motion + reduced-motion pass | Polish |
