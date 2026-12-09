@@ -14,6 +14,8 @@ import { RotateRouterKeyModal } from "./client-keys/RotateRouterKeyModal";
 import { RotateSecretKeyModal } from "./client-keys/RotateSecretKeyModal";
 import { RouterKeysTable } from "./client-keys/RouterKeysTable";
 import { SecretKeysTable } from "./client-keys/SecretKeysTable";
+import { useConfirm } from "./ui/ConfirmDialog";
+import { useToast } from "./ui/Toast";
 
 export const ClientKeysTab: React.FC = () => {
   // Subtab navigation: "secret-keys" (AI Proxy) vs "router-keys" (Integration API)
@@ -94,6 +96,8 @@ export const ClientKeysTab: React.FC = () => {
   useAutoRefresh(() => loadData(true), 30000, !anyModalOpen);
 
   const { copied: copiedId, copy: copyToClipboard } = useCopyToClipboard();
+  const confirmDialog = useConfirm();
+  const toast = useToast();
 
   const handleToggleSecretKey = async (key: ClientKeyItem) => {
     try {
@@ -108,7 +112,12 @@ export const ClientKeysTab: React.FC = () => {
   };
 
   const handleResetSecretQuota = async (id: string) => {
-    if (!confirm("Reset used token counter to 0 for this secret key?")) return;
+    const ok = await confirmDialog({
+      title: "Reset token counter?",
+      message: "Reset used token counter to 0 for this secret key?",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await apiRequest(`/api/keys/${id}/reset-quota`, { method: "POST" });
       await loadData();
@@ -118,7 +127,12 @@ export const ClientKeysTab: React.FC = () => {
   };
 
   const handleDeleteSecretKey = async (id: string) => {
-    if (!confirm("Are you sure you want to revoke and delete this secret key?")) return;
+    const ok = await confirmDialog({
+      title: "Delete secret key?",
+      message: "Are you sure you want to revoke and delete this secret key?",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await apiRequest(`/api/keys/${id}`, { method: "DELETE" });
       setSelectedSecretIds((prev) => {
@@ -135,8 +149,12 @@ export const ClientKeysTab: React.FC = () => {
   const handleDeleteSelectedSecrets = async () => {
     if (selectedSecretIds.size === 0) return;
     const count = selectedSecretIds.size;
-    if (!confirm(`Are you sure you want to revoke and delete ${count} selected secret key(s)?`))
-      return;
+    const ok = await confirmDialog({
+      title: "Delete selected secret keys?",
+      message: `Are you sure you want to revoke and delete ${count} selected secret key(s)?`,
+      tone: "danger",
+    });
+    if (!ok) return;
     setDeletingSecretBatch(true);
     try {
       await apiRequest("/api/keys/batch-delete", {
@@ -146,7 +164,7 @@ export const ClientKeysTab: React.FC = () => {
       setSelectedSecretIds(new Set());
       await loadData();
     } catch (e: any) {
-      alert(e.message || "Failed to delete selected secret keys");
+      toast.push(e.message || "Failed to delete selected secret keys", "error");
     } finally {
       setDeletingSecretBatch(false);
     }
@@ -164,11 +182,12 @@ export const ClientKeysTab: React.FC = () => {
   };
 
   const handleDeleteApiKey = async (id: string, name: string) => {
-    if (
-      !confirm(
-        `Revoke and delete Router API Key "${name}"? Owned secret keys will remain but will be unassigned.`,
-      )
-    ) {
+    const ok = await confirmDialog({
+      title: "Delete router API key?",
+      message: `Revoke and delete Router API Key "${name}"? Owned secret keys will remain but will be unassigned.`,
+      tone: "danger",
+    });
+    if (!ok) {
       return;
     }
     try {
@@ -187,11 +206,12 @@ export const ClientKeysTab: React.FC = () => {
   const handleDeleteSelectedRouterKeys = async () => {
     if (selectedRouterKeyIds.size === 0) return;
     const count = selectedRouterKeyIds.size;
-    if (
-      !confirm(
-        `Are you sure you want to revoke and delete ${count} selected router API key(s)? Owned secret keys will remain but will be unassigned.`,
-      )
-    ) {
+    const ok = await confirmDialog({
+      title: "Delete selected router API keys?",
+      message: `Are you sure you want to revoke and delete ${count} selected router API key(s)? Owned secret keys will remain but will be unassigned.`,
+      tone: "danger",
+    });
+    if (!ok) {
       return;
     }
     setDeletingRouterBatch(true);
@@ -203,7 +223,7 @@ export const ClientKeysTab: React.FC = () => {
       setSelectedRouterKeyIds(new Set());
       await loadData();
     } catch (e: any) {
-      alert(e.message || "Failed to delete selected router API keys");
+      toast.push(e.message || "Failed to delete selected router API keys", "error");
     } finally {
       setDeletingRouterBatch(false);
     }
