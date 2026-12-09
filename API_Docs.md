@@ -1293,3 +1293,65 @@ Standard JSON Error Format:
   }
 }
 ```
+
+---
+
+## 7. MCP Server (Model Context Protocol)
+
+Neko-Router exposes an MCP server over **Streamable HTTP** at `POST /mcp` (stateless, JSON-RPC 2.0). It lets MCP-capable AI clients inspect and manage the router with the same credentials as the management API.
+
+- **URL:** `/mcp`
+- **Method:** `POST` (`GET`/`DELETE` return `405`; no SSE stream or sessions)
+- **Auth:** dashboard session cookie, admin JWT, or Router Integration API Key (`x-api-key: nr-api-...`)
+- **Protocol version:** `2025-06-18`
+
+### Supported methods
+
+| Method | Description |
+|---|---|
+| `initialize` | Returns protocol version, `tools` capability and server info |
+| `notifications/initialized` | Notification; transport replies `202 Accepted` |
+| `ping` | Liveness check |
+| `tools/list` | Lists tools and their JSON input schemas |
+| `tools/call` | Executes a tool: `{ "name": "...", "arguments": { ... } }` |
+
+### Tools
+
+| Tool | Arguments | Description |
+|---|---|---|
+| `search_web` | `query`, `maxResults?` | Web search (`title`, `url`, `snippet`) |
+| `fetch_url` | `url`, `maxChars?` | Fetch a URL and extract readable text |
+| `list_models` | — | Models exposed by the router |
+| `model_status` | `model?` | 24h health, latency and TPS per model |
+| `telemetry_stats` | `hours?` | Aggregated usage (`0`/omitted = all time) |
+| `list_client_keys` | — | Secret keys (masked), quotas, status |
+| `list_upstreams` | — | Upstream providers (masked credentials) |
+| `list_router_keys` | — | Router integration keys (masked) |
+| `list_model_aliases` | — | Public model aliases |
+| `create_model_alias` | `alias`, `target`, `description?` | Create/update an alias |
+| `delete_model_alias` | `alias` | Delete an alias |
+
+Tool execution failures are returned inside the result with `isError: true`; protocol errors use standard JSON-RPC error codes.
+
+### Example
+
+```bash
+curl -s http://localhost:3000/mcp \
+  -H "x-api-key: nr-api-your-router-key" \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
+```
+
+Example MCP client configuration (Streamable HTTP transport):
+
+```json
+{
+  "mcpServers": {
+    "neko-router": {
+      "type": "http",
+      "url": "http://localhost:3000/mcp",
+      "headers": { "x-api-key": "nr-api-your-router-key" }
+    }
+  }
+}
+```

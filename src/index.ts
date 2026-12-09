@@ -12,6 +12,7 @@ import { apiProvidersRoutes } from "./routes/api-providers";
 import { authRoutes } from "./routes/auth";
 import { invitesRoutes } from "./routes/invites";
 import { keysRoutes } from "./routes/keys";
+import { mcpRoutes } from "./routes/mcp";
 import { modelAliasesRoutes } from "./routes/model-aliases";
 import { modelsRoutes } from "./routes/models";
 import { playgroundRoutes } from "./routes/playground";
@@ -145,6 +146,7 @@ const app = new Elysia()
   .use(apiProvidersRoutes)
   .use(modelsRoutes)
   .use(modelAliasesRoutes)
+  .use(mcpRoutes)
   .use(telemetryRoutes)
   .use(adminRoutes)
   .use(toolsRoutes)
