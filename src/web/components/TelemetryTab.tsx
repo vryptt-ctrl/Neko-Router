@@ -1,6 +1,7 @@
 import { Activity, Loader2, Search } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
+import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type TelemetryLogItem } from "../lib/api";
 import { ToolLogsSection } from "./ToolLogsSection";
 import { LogDetailModal } from "./telemetry/LogDetailModal";
@@ -10,7 +11,6 @@ export const TelemetryTab: React.FC = () => {
   const [logs, setLogs] = useState<TelemetryLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState<TelemetryLogItem | null>(null);
-  const [copiedId, setCopiedId] = useState(false);
   const [activeSection, setActiveSection] = useState<"requests" | "tools">(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("neko_telemetry_section");
@@ -44,11 +44,7 @@ export const TelemetryTab: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const handleCopyLogId = (id: string) => {
-    navigator.clipboard.writeText(id);
-    setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
-  };
+  const { copied: copiedId, copy: copyLogId } = useCopyToClipboard<boolean>();
 
   if (loading && logs.length === 0 && activeSection === "requests") {
     return (
@@ -98,8 +94,8 @@ export const TelemetryTab: React.FC = () => {
           {selectedLog && (
             <LogDetailModal
               log={selectedLog}
-              copiedId={copiedId}
-              onCopyLogId={handleCopyLogId}
+              copiedId={Boolean(copiedId)}
+              onCopyLogId={(id) => copyLogId(id, true)}
               onClose={() => setSelectedLog(null)}
             />
           )}

@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { type ApiKeyItem, apiRequest, type ClientKeyItem, type UpstreamKeyItem } from "../lib/api";
 import { CreateRouterKeyModal } from "./client-keys/CreateRouterKeyModal";
 import { CreateSecretKeyModal } from "./client-keys/CreateSecretKeyModal";
@@ -38,7 +39,6 @@ export const ClientKeysTab: React.FC = () => {
   const [routerApiKeys, setRouterApiKeys] = useState<ApiKeyItem[]>([]);
   const [upstreams, setUpstreams] = useState<UpstreamKeyItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedSecretIds, setSelectedSecretIds] = useState<Set<string>>(new Set());
   const [selectedRouterKeyIds, setSelectedRouterKeyIds] = useState<Set<string>>(new Set());
   const [deletingSecretBatch, setDeletingSecretBatch] = useState(false);
@@ -92,11 +92,7 @@ export const ClientKeysTab: React.FC = () => {
 
   useAutoRefresh(() => loadData(true), 30000, !anyModalOpen);
 
-  const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
-  };
+  const { copied: copiedId, copy: copyToClipboard } = useCopyToClipboard();
 
   const handleToggleSecretKey = async (key: ClientKeyItem) => {
     try {

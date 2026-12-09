@@ -12,6 +12,7 @@ import {
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type ClientKeyItem, type RouterModelsResponse } from "../lib/api";
 import { formatCompact } from "./models/format";
 import { ModelsFilters } from "./models/ModelsFilters";
@@ -57,7 +58,6 @@ export const ModelsTab: React.FC = () => {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [providerFilter, setProviderFilter] = useState("all");
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const persistKeyFilter = (keyId: string) => {
@@ -137,11 +137,7 @@ export const ModelsTab: React.FC = () => {
     });
   }, [data, search, providerFilter]);
 
-  const copyText = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 1800);
-  };
+  const { copied: copiedId, copy: copyText } = useCopyToClipboard(1800);
 
   const copyAll = () => {
     if (filteredModels.length === 0) return;

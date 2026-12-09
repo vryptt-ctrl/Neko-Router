@@ -1,6 +1,7 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { type AuthUser, apiRequest, type InviteItem } from "../lib/api";
 import { InviteCard } from "./access/InviteCard";
 import { InvitesHistoryCard } from "./access/InvitesHistoryCard";
@@ -19,7 +20,6 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
   const [inviteRole, setInviteRole] = useState<"admin" | "owner">("admin");
   const [inviteHours, setInviteHours] = useState(48);
   const [createdCode, setCreatedCode] = useState("");
-  const [copied, setCopied] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
 
   const [status, setStatus] = useState<{ success: boolean; message: string } | null>(null);
@@ -67,7 +67,6 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
         body: JSON.stringify({ role: inviteRole, expiresInHours: inviteHours }),
       });
       setCreatedCode(res.code);
-      setCopied(false);
       await loadAll();
     } catch (e: any) {
       flash(false, e.message || "Failed to create invite");
@@ -85,13 +84,7 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
     }
   };
 
-  const copyCode = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (_e) {}
-  };
+  const { copied: copiedCode, copy: copyCode } = useCopyToClipboard<"code">();
 
   const updateUser = async (
     id: string,
@@ -193,8 +186,8 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
         inviteBusy={inviteBusy}
         onCreateInvite={createInvite}
         createdCode={createdCode}
-        copied={copied}
-        onCopyCode={copyCode}
+        copied={Boolean(copiedCode)}
+        onCopyCode={(code) => copyCode(code, "code")}
       />
 
       <UsersCard

@@ -1,6 +1,6 @@
 import { Check, Copy, Globe } from "lucide-react";
 import type React from "react";
-import { useState } from "react";
+import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 
 interface BaseUrlBarProps {
   openAiBaseUrl: string;
@@ -8,13 +8,7 @@ interface BaseUrlBarProps {
 }
 
 export const BaseUrlBar: React.FC<BaseUrlBarProps> = ({ openAiBaseUrl, anthropicBaseUrl }) => {
-  const [copiedType, setCopiedType] = useState<"v1" | "root" | null>(null);
-
-  const copyBaseUrl = (url: string, type: "v1" | "root") => {
-    navigator.clipboard.writeText(url);
-    setCopiedType(type);
-    setTimeout(() => setCopiedType(null), 2000);
-  };
+  const { copied: copiedType, copy: copyBaseUrl } = useCopyToClipboard<"v1" | "root">();
 
   return (
     <div className="skeuo-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-line bg-gradient-to-r from-surface-2 via-surface-2 to-surface-2">
