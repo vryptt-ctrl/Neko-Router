@@ -40,6 +40,7 @@ describe("runMigrations", () => {
       "usage_meta",
       "tool_logs",
       "response_cache",
+      "model_aliases",
       "schema_migrations",
     ]) {
       expect(tables.has(table)).toBe(true);

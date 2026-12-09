@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { db } from "../src/db";
-import { clientKeys } from "../src/db/schema";
+import { apiKeys, clientKeys } from "../src/db/schema";
 import { authRoutes } from "../src/routes/auth";
+import { modelAliasesRoutes } from "../src/routes/model-aliases";
 import { proxyRoutes } from "../src/routes/proxy";
 
 function request(path: string, init: RequestInit = {}): Request {
@@ -93,5 +94,60 @@ describe("auth routes", () => {
   test("GET /api/auth/me is unauthorized without a session", async () => {
     const res = await authRoutes.handle(request("/api/auth/me"));
     expect(res.status).toBe(401);
+  });
+});
+
+describe("model alias routes", () => {
+  const routerKey = "nr-api-alias-test";
+
+  test("requires authentication", async () => {
+    const res = await modelAliasesRoutes.handle(request("/api/model-aliases"));
+    expect(res.status).toBe(401);
+  });
+
+  test("supports CRUD with a router API key", async () => {
+    db.insert(apiKeys)
+      .values({ id: "ak_alias_test", name: "alias test", key: routerKey, createdAt: Date.now() })
+      .run();
+    const headers = { "x-api-key": routerKey };
+
+    const created = await modelAliasesRoutes.handle(
+      jsonRequest(
+        "/api/model-aliases",
+        { alias: "http-alias", target: "gpt-4o", description: "via test" },
+        headers,
+      ),
+    );
+    expect(created.status).toBe(200);
+    expect((await created.json()).success).toBe(true);
+
+    const list = await modelAliasesRoutes.handle(request("/api/model-aliases", { headers }));
+    const aliases = (await list.json()).aliases;
+    expect(aliases.some((a: any) => a.alias === "http-alias" && a.target === "gpt-4o")).toBe(true);
+
+    const patched = await modelAliasesRoutes.handle(
+      request("/api/model-aliases/http-alias", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ enabled: false }),
+      }),
+    );
+    expect(patched.status).toBe(200);
+    expect((await patched.json()).alias.enabled).toBe(0);
+
+    const invalid = await modelAliasesRoutes.handle(
+      jsonRequest("/api/model-aliases", { alias: "a", target: "gpt-4o" }, headers),
+    );
+    expect(invalid.status).toBe(400);
+
+    const deleted = await modelAliasesRoutes.handle(
+      request("/api/model-aliases/http-alias", { method: "DELETE", headers }),
+    );
+    expect(deleted.status).toBe(200);
+
+    const missing = await modelAliasesRoutes.handle(
+      request("/api/model-aliases/http-alias", { method: "DELETE", headers }),
+    );
+    expect(missing.status).toBe(404);
   });
 });

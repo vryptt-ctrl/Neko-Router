@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../db";
 import { type ClientKey, upstreamKeys } from "../db/schema";
+import { applyModelAliases } from "./model-aliases";
 import { getOptimizationSettings } from "./optimizer";
 import { getActiveUpstreamKeys, parseAllowedProviders, parseUpstreamModels } from "./router";
 import { getModelMetrics24h } from "./telemetry";
@@ -180,12 +181,14 @@ export async function getAvailableModelsList(
       if (upstreamRes.ok) {
         const data = (await upstreamRes.json()) as any;
         if (Array.isArray(data?.data)) {
-          return data.data.map((m: any) => ({
-            ...m,
-            owned_by: "NekoRouter",
-            context_window: m?.context_window ?? DEFAULT_CONTEXT_WINDOW,
-            context_length: m?.context_length ?? DEFAULT_CONTEXT_WINDOW,
-          }));
+          return applyModelAliases(
+            data.data.map((m: any) => ({
+              ...m,
+              owned_by: "NekoRouter",
+              context_window: m?.context_window ?? DEFAULT_CONTEXT_WINDOW,
+              context_length: m?.context_length ?? DEFAULT_CONTEXT_WINDOW,
+            })),
+          );
         }
       } else {
         console.warn("Pass-through /models upstream responded with status", upstreamRes.status);
@@ -198,7 +201,9 @@ export async function getAvailableModelsList(
     try {
       const { fetchBandelBangetLiveModels } = await import("./bandelbanget");
       const liveModels = await fetchBandelBangetLiveModels();
-      return liveModels.map((m) => enrichModel("", { ...m, owned_by: "NekoRouter" }));
+      return applyModelAliases(
+        liveModels.map((m) => enrichModel("", { ...m, owned_by: "NekoRouter" })),
+      );
     } catch (_e) {
       return [];
     }
@@ -256,7 +261,7 @@ export async function getAvailableModelsList(
       }
     }
 
-    return Array.from(enabledModelMap.values());
+    return applyModelAliases(Array.from(enabledModelMap.values()));
   }
 
   // KASUS 2: Fetch tanpa Key (Publik) -> Tampilkan seluruh model aktif yang ada di semua provider
@@ -287,7 +292,7 @@ export async function getAvailableModelsList(
     } catch (_e) {}
   }
 
-  return Array.from(enabledModelMap.values());
+  return applyModelAliases(Array.from(enabledModelMap.values()));
 }
 
 export async function proxyOpenAIModels(
