@@ -167,6 +167,7 @@ export const ModelsTab: React.FC = () => {
         </div>
         <div className="flex items-center space-x-2 shrink-0">
           <button
+            type="button"
             onClick={copyAll}
             disabled={filteredModels.length === 0}
             className="skeuo-btn inline-flex items-center space-x-1.5 px-3 py-2 text-xs font-medium rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
@@ -255,6 +256,7 @@ export const ModelsTab: React.FC = () => {
             <p className="text-[11px] mt-0.5 opacity-90">{error}</p>
           </div>
           <button
+            type="button"
             onClick={() => loadModels(selectedKeyId)}
             className="skeuo-btn px-2 py-1 rounded text-[11px] font-medium"
           >

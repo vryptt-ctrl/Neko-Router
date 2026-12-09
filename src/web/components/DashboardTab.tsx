@@ -185,6 +185,7 @@ export const DashboardTab: React.FC = () => {
               {TIME_FILTERS.map((t) => (
                 <button
                   key={t}
+                  type="button"
                   onClick={() => setTimeFilter(t)}
                   className={`px-2.5 py-1 rounded transition-all font-medium cursor-pointer ${timeFilter === t ? "skeuo-btn text-fg font-semibold shadow-xs" : "text-fg-muted hover:text-fg"}`}
                 >

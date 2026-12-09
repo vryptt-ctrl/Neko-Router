@@ -57,6 +57,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }
   return (
     <div className="relative" ref={rootRef}>
       <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 rounded-md px-1.5 py-1 text-xs text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors"
         aria-haspopup="menu"
@@ -88,6 +89,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }
           </div>
 
           <button
+            type="button"
             role="menuitem"
             onClick={() => {
               setOpen(false);
@@ -114,6 +116,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }
           <div className="my-1 border-t border-line-subtle" />
 
           <button
+            type="button"
             role="menuitem"
             disabled={busy}
             onClick={logoutAll}
@@ -124,6 +127,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }
           </button>
 
           <button
+            type="button"
             role="menuitem"
             onClick={() => {
               setOpen(false);

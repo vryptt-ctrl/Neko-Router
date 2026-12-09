@@ -1,6 +1,6 @@
 import { ArrowRight, CheckCircle2, KeyRound, Lock, ShieldAlert, UserRound } from "lucide-react";
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../lib/api";
 
 interface SetupScreenProps {
@@ -15,6 +15,12 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
   const [setupToken, setSetupToken] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const usernameRef = useRef<HTMLInputElement>(null);
+
+  // Preserve the previous autoFocus behavior without the a11y-flagged attribute.
+  useEffect(() => {
+    usernameRef.current?.focus();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,12 +86,18 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">Owner Username</label>
+            <label
+              htmlFor="setup-username"
+              className="block text-xs font-medium text-fg-muted mb-1"
+            >
+              Owner Username
+            </label>
             <div className="relative">
               <input
+                id="setup-username"
+                ref={usernameRef}
                 type="text"
                 required
-                autoFocus
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -98,9 +110,12 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
 
           {setupTokenRequired && (
             <div>
-              <label className="block text-xs font-medium text-fg-muted mb-1">Setup Token</label>
+              <label htmlFor="setup-token" className="block text-xs font-medium text-fg-muted mb-1">
+                Setup Token
+              </label>
               <div className="relative">
                 <input
+                  id="setup-token"
                   type="password"
                   required
                   value={setupToken}
@@ -114,11 +129,15 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
           )}
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">
+            <label
+              htmlFor="setup-password"
+              className="block text-xs font-medium text-fg-muted mb-1"
+            >
               Owner Password (min 8 characters)
             </label>
             <div className="relative">
               <input
+                id="setup-password"
                 type="password"
                 required
                 minLength={8}
@@ -133,9 +152,15 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">Confirm Password</label>
+            <label
+              htmlFor="setup-confirm-password"
+              className="block text-xs font-medium text-fg-muted mb-1"
+            >
+              Confirm Password
+            </label>
             <div className="relative">
               <input
+                id="setup-confirm-password"
                 type="password"
                 required
                 minLength={8}

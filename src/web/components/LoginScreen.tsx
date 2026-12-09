@@ -46,6 +46,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+
+  // Preserve the previous autoFocus behavior without the a11y-flagged attribute.
+  useEffect(() => {
+    usernameRef.current?.focus();
+  }, []);
 
   // Sync or fetch Turnstile config
   useEffect(() => {
@@ -186,12 +192,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">Username</label>
+            <label
+              htmlFor="login-username"
+              className="block text-xs font-medium text-fg-muted mb-1"
+            >
+              Username
+            </label>
             <div className="relative">
               <input
+                id="login-username"
+                ref={usernameRef}
                 type="text"
                 required
-                autoFocus
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -203,9 +215,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">Password</label>
+            <label
+              htmlFor="login-password"
+              className="block text-xs font-medium text-fg-muted mb-1"
+            >
+              Password
+            </label>
             <div className="relative">
               <input
+                id="login-password"
                 type="password"
                 required
                 autoComplete="current-password"

@@ -145,10 +145,20 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4"
           onClick={() => setSelectedLog(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setSelectedLog(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+          tabIndex={-1}
         >
           <div
             className="w-full max-w-lg skeuo-modal rounded-lg p-5 sm:p-6 text-xs max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setSelectedLog(null);
+            }}
+            role="document"
           >
             <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
               <div className="flex items-center space-x-1.5">
@@ -284,6 +294,7 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
 
             <div className="mt-5 flex justify-end">
               <button
+                type="button"
                 onClick={() => setSelectedLog(null)}
                 className="skeuo-btn-primary px-4 py-2 rounded-md"
               >

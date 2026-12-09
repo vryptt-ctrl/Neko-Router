@@ -364,6 +364,7 @@ export const PlaygroundTab: React.FC = () => {
         </div>
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={handleRegenerate}
             disabled={busy || !messages.some((m) => m.role === "assistant")}
             className="skeuo-btn px-3 py-1.5 rounded-md text-xs flex items-center gap-1.5 disabled:opacity-50"
@@ -372,6 +373,7 @@ export const PlaygroundTab: React.FC = () => {
             Regenerate
           </button>
           <button
+            type="button"
             onClick={handleClear}
             disabled={messages.length === 0}
             className="skeuo-btn px-3 py-1.5 rounded-md text-xs flex items-center gap-1.5 disabled:opacity-50 text-danger-fg"

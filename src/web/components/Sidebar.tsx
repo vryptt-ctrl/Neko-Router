@@ -89,6 +89,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isOpen && (
         <div
           onClick={onClose}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onClose();
+          }}
+          aria-hidden="true"
           className="fixed inset-0 z-40 bg-scrim backdrop-blur-xs lg:hidden transition-opacity"
         />
       )}
@@ -132,6 +136,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Mobile close button */}
             <button
+              type="button"
               onClick={onClose}
               className="lg:hidden p-1.5 rounded-md text-fg-subtle hover:text-fg hover:bg-surface-3"
               aria-label="Close sidebar"

@@ -68,6 +68,7 @@ export const Header: React.FC<HeaderProps> = ({
               return (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-surface-2 text-fg font-semibold" : "text-fg-subtle hover:text-fg hover:bg-surface-2"}`}
                 >
@@ -93,6 +94,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Theme Toggle */}
             <button
+              type="button"
               onClick={toggleTheme}
               className="p-2 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-2 transition-colors"
               aria-label="Toggle theme"
@@ -102,6 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Logout */}
             <button
+              type="button"
               onClick={onLogout}
               className="p-2 rounded-lg text-fg-subtle hover:text-danger-fg hover:bg-danger-bg transition-colors"
               title="Lock / Logout"
@@ -119,6 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs whitespace-nowrap font-medium transition-colors ${isActive ? "bg-surface-2 text-fg" : "text-fg-subtle hover:bg-surface-2"}`}
               >
