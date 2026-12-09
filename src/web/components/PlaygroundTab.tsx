@@ -1,4 +1,4 @@
-import { AlertTriangle, FlaskConical, KeyRound, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, FlaskConical, KeyRound, RefreshCw, Trash2 } from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -12,6 +12,7 @@ import { ChatPanel } from "./playground/ChatPanel";
 import { ConfigPanel } from "./playground/ConfigPanel";
 import { extractErrorMessage, readSSE, uid } from "./playground/stream";
 import type { ChatMessage, Protocol } from "./playground/types";
+import { Skeleton } from "./ui/Skeleton";
 
 export const PlaygroundTab: React.FC = () => {
   const [keys, setKeys] = useState<PlaygroundKeyInfo[]>([]);
@@ -345,8 +346,57 @@ export const PlaygroundTab: React.FC = () => {
 
   if (loadingSetup) {
     return (
-      <div className="flex items-center justify-center h-64 text-fg-muted">
-        <Loader2 className="w-6 h-6 animate-spin" />
+      <div className="max-w-6xl mx-auto space-y-4" aria-busy="true">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-3 w-80 max-w-full" />
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-8 w-24 rounded-md" />
+            <Skeleton className="h-8 w-16 rounded-md" />
+          </div>
+        </div>
+
+        {/* Configuration panel */}
+        <div className="skeuo-card p-4 space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-8 w-64 max-w-full rounded-md" />
+            <Skeleton className="h-8 w-48 max-w-full rounded-md" />
+            <Skeleton className="h-8 flex-1 min-w-[200px] rounded-md" />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <div className="lg:col-span-2 space-y-1.5">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-16 w-full rounded-md" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-4 w-full" />
+              </div>
+              <div className="space-y-1.5">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-8 w-full rounded-md" />
+              </div>
+              <Skeleton className="h-3 w-32 col-span-2" />
+            </div>
+          </div>
+        </div>
+
+        {/* Chat panel */}
+        <div className="skeuo-card flex flex-col h-[52vh] min-h-[320px]">
+          <div className="flex-1 p-4 space-y-3">
+            <Skeleton className="h-16 w-2/3 rounded-lg" />
+            <Skeleton className="h-10 w-1/2 rounded-lg ml-auto" />
+            <Skeleton className="h-24 w-3/4 rounded-lg" />
+          </div>
+          <div className="p-3 border-t border-line flex items-end gap-2">
+            <Skeleton className="h-14 flex-1 rounded-md" />
+            <Skeleton className="h-9 w-20 rounded-md" />
+          </div>
+        </div>
       </div>
     );
   }
