@@ -62,7 +62,8 @@ src/web/
 ├── main.tsx              # React root
 ├── App.tsx               # Tab routing, auth screens, app shell
 ├── lib/api/              # Typed API client + shared response types
-├── hooks/                # useAutoRefresh, useTheme
+├── hooks/                # useAutoRefresh, useTheme, useCopyToClipboard
+├── components/ui/        # Shared primitives (Button, Input, Modal, Toast, ...)
 ├── components/
 │   ├── <Feature>Tab.tsx  # Orchestrator for each page (state + handlers)
 │   └── <feature>/        # Presentational subcomponents for that page
