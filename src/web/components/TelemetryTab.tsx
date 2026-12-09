@@ -1,6 +1,6 @@
 import { Activity, Loader2, Search } from "lucide-react";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type TelemetryLogItem } from "../lib/api";
 import { ToolLogsSection } from "./ToolLogsSection";
@@ -26,7 +26,7 @@ export const TelemetryTab: React.FC = () => {
     } catch {}
   };
 
-  const loadLogs = async () => {
+  const loadLogs = useCallback(async () => {
     setLoading(true);
     try {
       const data = await apiRequest<{ logs: TelemetryLogItem[] }>("/api/telemetry/logs?limit=50");
@@ -36,13 +36,13 @@ export const TelemetryTab: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadLogs();
     const interval = setInterval(loadLogs, 8000);
     return () => clearInterval(interval);
-  }, []);
+  }, [loadLogs]);
 
   const { copied: copiedId, copy: copyLogId } = useCopyToClipboard<boolean>();
 

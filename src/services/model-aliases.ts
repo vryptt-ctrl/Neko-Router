@@ -247,7 +247,7 @@ export function applyModelAliases<T extends { id?: string; root?: string }>(mode
   for (const row of aliases) {
     const target = row.target.toLowerCase();
     const matches: T[] = [];
-    models.forEach((model, index) => {
+    models.forEach((model) => {
       const id = String(model?.id || "").toLowerCase();
       const root = String(model?.root || "").toLowerCase();
       if (id === target || root === target) matches.push(model);

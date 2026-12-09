@@ -78,6 +78,7 @@ export const PlaygroundTab: React.FC = () => {
     };
   }, [keyId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: messages is the intended trigger for auto-scrolling the chat; the effect only reads scrollRef.
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;

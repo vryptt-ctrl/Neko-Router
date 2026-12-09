@@ -1,6 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { db } from "../src/db";
-import { upstreamKeys } from "../src/db/schema";
+import { modelAliases, upstreamKeys } from "../src/db/schema";
 import {
   applyModelAliases,
   deleteModelAlias,
@@ -11,6 +12,13 @@ import {
   upsertModelAlias,
   validateModelAlias,
 } from "../src/services/model-aliases";
+
+// Test files share one in-memory database per process: clean up so aliases and
+// upstreams created here never leak into other suites (e.g. /v1/models tests).
+afterEach(() => {
+  db.delete(modelAliases).run();
+  db.delete(upstreamKeys).where(eq(upstreamKeys.id, "up_alias_test")).run();
+});
 
 let seq = 0;
 function uniqueAlias(prefix = "alias"): string {

@@ -1,5 +1,5 @@
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { type AuthUser, apiRequest, type InviteItem } from "../lib/api";
@@ -32,30 +32,33 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordBusy, setPasswordBusy] = useState(false);
 
-  const flash = (success: boolean, message: string) => {
+  const flash = useCallback((success: boolean, message: string) => {
     setStatus({ success, message });
     setTimeout(() => setStatus(null), 4000);
-  };
+  }, []);
 
-  const loadAll = async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const [u, i] = await Promise.all([
-        apiRequest<{ users: AuthUser[] }>("/api/users"),
-        apiRequest<{ invites: InviteItem[] }>("/api/invites"),
-      ]);
-      setUsers(u.users || []);
-      setInvites(i.invites || []);
-    } catch (e: any) {
-      if (!silent) flash(false, e.message || "Failed to load access data");
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  };
+  const loadAll = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const [u, i] = await Promise.all([
+          apiRequest<{ users: AuthUser[] }>("/api/users"),
+          apiRequest<{ invites: InviteItem[] }>("/api/invites"),
+        ]);
+        setUsers(u.users || []);
+        setInvites(i.invites || []);
+      } catch (e: any) {
+        if (!silent) flash(false, e.message || "Failed to load access data");
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [flash],
+  );
 
   useEffect(() => {
     loadAll();
-  }, []);
+  }, [loadAll]);
 
   useAutoRefresh(() => loadAll(true), 30000);
 
