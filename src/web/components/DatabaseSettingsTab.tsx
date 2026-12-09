@@ -6,8 +6,10 @@ import { apiRequest, type OptimizationSettings, type SystemInfo } from "../lib/a
 import { DatabaseCard } from "./settings/DatabaseCard";
 import { OptimizersCard } from "./settings/OptimizersCard";
 import { SystemDiagnosticsCard } from "./settings/SystemDiagnosticsCard";
+import { useConfirm } from "./ui/ConfirmDialog";
 
 export const DatabaseSettingsTab: React.FC = () => {
+  const askConfirm = useConfirm();
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [loadingInfo, setLoadingInfo] = useState(true);
 
@@ -78,13 +80,14 @@ export const DatabaseSettingsTab: React.FC = () => {
   };
 
   const handleClearErrorLogs = async () => {
-    if (
-      !confirm(
+    const ok = await askConfirm({
+      title: "Clear error records?",
+      message:
         "Delete all failed/error telemetry records? Model success rates will be recalculated from successful requests only (back toward 100%). This cannot be undone.",
-      )
-    ) {
-      return;
-    }
+      tone: "danger",
+      confirmLabel: "Clear",
+    });
+    if (!ok) return;
 
     setClearingErrorLogs(true);
     setErrorClearStatus(null);
@@ -134,11 +137,14 @@ export const DatabaseSettingsTab: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (
-      !confirm(
+    const ok = await askConfirm({
+      title: "Import database?",
+      message:
         "Warning: Importing a database will replace all current keys and logs. Make sure you have exported a backup first. Proceed?",
-      )
-    ) {
+      tone: "danger",
+      confirmLabel: "Import",
+    });
+    if (!ok) {
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }

@@ -2,12 +2,14 @@ import { AlertTriangle, Check, Plus, Tag, ToggleLeft, ToggleRight, Trash2 } from
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, type ModelAliasItem, type RouterModelItem } from "../../lib/api";
+import { useConfirm } from "../ui/ConfirmDialog";
 
 interface ModelAliasesCardProps {
   models: RouterModelItem[];
 }
 
 export const ModelAliasesCard: React.FC<ModelAliasesCardProps> = ({ models }) => {
+  const askConfirm = useConfirm();
   const [aliases, setAliases] = useState<ModelAliasItem[]>([]);
   const [alias, setAlias] = useState("");
   const [target, setTarget] = useState("");
@@ -80,7 +82,13 @@ export const ModelAliasesCard: React.FC<ModelAliasesCardProps> = ({ models }) =>
   };
 
   const handleDelete = async (row: ModelAliasItem) => {
-    if (!confirm(`Delete alias "${row.alias}"?`)) return;
+    const ok = await askConfirm({
+      title: "Delete alias?",
+      message: `Delete alias "${row.alias}"?`,
+      tone: "danger",
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
     try {
       await apiRequest(`/api/model-aliases/${encodeURIComponent(row.alias)}`, {
         method: "DELETE",
