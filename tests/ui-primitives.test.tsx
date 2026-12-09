@@ -3,11 +3,12 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Badge } from "../src/web/components/ui/Badge";
 import { Button } from "../src/web/components/ui/Button";
-import { ConfirmDialog } from "../src/web/components/ui/ConfirmDialog";
+import { ConfirmDialog, ConfirmProvider, useConfirm } from "../src/web/components/ui/ConfirmDialog";
 import { EmptyState } from "../src/web/components/ui/EmptyState";
 import { Field, Input } from "../src/web/components/ui/Input";
 import { Modal } from "../src/web/components/ui/Modal";
 import { Skeleton } from "../src/web/components/ui/Skeleton";
+import { TableBody, TableHead, TableShell, Td, Th, Tr } from "../src/web/components/ui/Table";
 import { ToastProvider, useToast } from "../src/web/components/ui/Toast";
 import { Toggle } from "../src/web/components/ui/Toggle";
 
@@ -106,6 +107,26 @@ describe("ConfirmDialog", () => {
   });
 });
 
+describe("ConfirmProvider", () => {
+  test("renders children and nothing else while idle", () => {
+    const html = renderToStaticMarkup(
+      <ConfirmProvider>
+        <span>app</span>
+      </ConfirmProvider>
+    );
+    expect(html).toContain("app");
+    expect(html).not.toContain('role="dialog"');
+  });
+
+  test("useConfirm outside a provider throws", () => {
+    const Probe = () => {
+      useConfirm();
+      return null;
+    };
+    expect(() => renderToStaticMarkup(<Probe />)).toThrow("ConfirmProvider");
+  });
+});
+
 describe("EmptyState & Skeleton", () => {
   test("renders title, description and action", () => {
     const html = renderToStaticMarkup(
@@ -122,6 +143,32 @@ describe("EmptyState & Skeleton", () => {
 
   test("skeleton is decorative", () => {
     expect(renderToStaticMarkup(<Skeleton className="h-4" />)).toContain('aria-hidden="true"');
+  });
+});
+
+describe("Table", () => {
+  test("renders semantic table markup", () => {
+    const html = renderToStaticMarkup(
+      <TableShell>
+        <TableHead>
+          <Tr>
+            <Th>Model</Th>
+            <Th className="text-right">Tokens</Th>
+          </Tr>
+        </TableHead>
+        <TableBody>
+          <Tr>
+            <Td>gpt-4o</Td>
+            <Td className="text-right">42</Td>
+          </Tr>
+        </TableBody>
+      </TableShell>
+    );
+    expect(html).toContain("<table");
+    expect(html).toContain("<thead");
+    expect(html).toContain('scope="col"');
+    expect(html).toContain("gpt-4o");
+    expect(html).toContain("42");
   });
 });
 

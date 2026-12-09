@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type UpstreamKeyEntryItem, type UpstreamKeyItem } from "../lib/api";
+import { useConfirm } from "./ui/ConfirmDialog";
+import { useToast } from "./ui/Toast";
 import { AntigravityModal } from "./upstreams/AntigravityModal";
 import { CodexModal } from "./upstreams/CodexModal";
 import { ConnectionsModal } from "./upstreams/ConnectionsModal";
@@ -29,6 +31,8 @@ import { useModelsModal } from "./upstreams/useModelsModal";
 import { useOAuthFlows } from "./upstreams/useOAuthFlows";
 
 export const UpstreamKeysTab: React.FC = () => {
+  const confirmDialog = useConfirm();
+  const toast = useToast();
   const [upstreams, setUpstreams] = useState<UpstreamKeyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -645,12 +649,13 @@ export const UpstreamKeysTab: React.FC = () => {
   };
 
   const handleDelete = async (id: string, name?: string) => {
-    if (
-      !confirm(
-        `Are you sure you want to completely remove the provider ${name ? `"${name}"` : ""}? All its configured keys, models, and settings will be deleted.\n\n(Tip: If you only want to delete specific keys, click the "Keys" button instead).`,
-      )
-    )
-      return;
+    const ok = await confirmDialog({
+      title: "Delete provider?",
+      message: `Are you sure you want to completely remove the provider ${name ? `"${name}"` : ""}? All its configured keys, models, and settings will be deleted.\n\n(Tip: If you only want to delete specific keys, click the "Keys" button instead).`,
+      tone: "danger",
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
     try {
       await apiRequest(`/api/upstreams/${id}`, { method: "DELETE" });
       await loadUpstreams();
@@ -660,15 +665,20 @@ export const UpstreamKeysTab: React.FC = () => {
   };
 
   const handleDeleteKeyDirect = async (upstreamId: string, keyId: string, keyName?: string) => {
-    if (!confirm(`Are you sure you want to delete ${keyName ? `"${keyName}"` : "this key"}?`))
-      return;
+    const ok = await confirmDialog({
+      title: "Delete key?",
+      message: `Are you sure you want to delete ${keyName ? `"${keyName}"` : "this key"}?`,
+      tone: "danger",
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
     try {
       await apiRequest(`/api/upstreams/${upstreamId}/keys/${keyId}`, {
         method: "DELETE",
       });
       await loadUpstreams();
     } catch (e: any) {
-      alert(e.message || "Failed to delete key");
+      toast.push(e.message || "Failed to delete key", "error");
     }
   };
 
@@ -711,7 +721,7 @@ export const UpstreamKeysTab: React.FC = () => {
       );
       setPassThroughUpstream(found || null);
     } catch (e: any) {
-      alert(e?.message || "Failed to enable Pass-Through");
+      toast.push(e?.message || "Failed to enable Pass-Through", "error");
     } finally {
       setPassThroughLoading(false);
     }
@@ -719,7 +729,13 @@ export const UpstreamKeysTab: React.FC = () => {
 
   const handleDisablePassThrough = async () => {
     if (!passThroughUpstream) return;
-    if (!confirm("Are you sure you want to disable and remove this Pass-Through provider?")) return;
+    const ok = await confirmDialog({
+      title: "Disable Pass-Through?",
+      message: "Are you sure you want to disable and remove this Pass-Through provider?",
+      tone: "danger",
+      confirmLabel: "Disable",
+    });
+    if (!ok) return;
     setPassThroughLoading(true);
     try {
       await apiRequest(`/api/upstreams/${passThroughUpstream.id}`, {
@@ -729,7 +745,7 @@ export const UpstreamKeysTab: React.FC = () => {
       setPassThroughUpstream(null);
       setPassThroughModalOpen(false);
     } catch (e: any) {
-      alert(e?.message || "Failed to disable Pass-Through");
+      toast.push(e?.message || "Failed to disable Pass-Through", "error");
     } finally {
       setPassThroughLoading(false);
     }
@@ -920,8 +936,13 @@ export const UpstreamKeysTab: React.FC = () => {
   const handleDeleteConnectionKey = async (keyId: string, name?: string) => {
     if (!activeConnectionsUpstream) return;
 
-    if (!confirm(`Are you sure you want to remove ${name ? `"${name}"` : "this connection key"}?`))
-      return;
+    const ok = await confirmDialog({
+      title: "Remove connection key?",
+      message: `Are you sure you want to remove ${name ? `"${name}"` : "this connection key"}?`,
+      tone: "danger",
+      confirmLabel: "Remove",
+    });
+    if (!ok) return;
 
     try {
       const res = await apiRequest<{
@@ -943,7 +964,7 @@ export const UpstreamKeysTab: React.FC = () => {
       });
       await loadUpstreams();
     } catch (e: any) {
-      alert(e.message || "Failed to delete connection key");
+      toast.push(e.message || "Failed to delete connection key", "error");
       await loadUpstreams();
     }
   };
@@ -951,7 +972,13 @@ export const UpstreamKeysTab: React.FC = () => {
   const handleDeleteSelectedConnectionKeys = async () => {
     if (!activeConnectionsUpstream || selectedConnKeyIds.size === 0) return;
     const count = selectedConnKeyIds.size;
-    if (!confirm(`Are you sure you want to delete ${count} selected key(s)?`)) return;
+    const ok = await confirmDialog({
+      title: `Delete ${count} selected key(s)?`,
+      message: `Are you sure you want to delete ${count} selected key(s)?`,
+      tone: "danger",
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
 
     setDeletingBatch(true);
     try {
@@ -971,7 +998,7 @@ export const UpstreamKeysTab: React.FC = () => {
       setSelectedConnKeyIds(new Set());
       await loadUpstreams();
     } catch (e: any) {
-      alert(e.message || "Failed to delete selected keys");
+      toast.push(e.message || "Failed to delete selected keys", "error");
     } finally {
       setDeletingBatch(false);
     }

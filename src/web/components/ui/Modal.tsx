@@ -83,6 +83,7 @@ export const Modal: React.FC<ModalProps> = ({
   if (!open) return null;
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click-to-close is a pointer convenience; keyboard users have Escape and the close button.
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-xs"
       onMouseDown={(event) => {

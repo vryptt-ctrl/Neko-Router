@@ -13,6 +13,7 @@ export const SkeletonRows: React.FC<{ rows?: number; className?: string }> = ({
   <div className={cn("space-y-2", className)}>
     {Array.from({ length: rows }, (_, index) => (
       <div
+        // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
         key={index}
         className="flex items-center gap-3 rounded-control border border-line-subtle p-3"
       >

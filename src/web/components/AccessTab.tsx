@@ -8,11 +8,13 @@ import { InvitesHistoryCard } from "./access/InvitesHistoryCard";
 import { MyAccountCard } from "./access/MyAccountCard";
 import { AccessStatusBanner } from "./access/StatusBanner";
 import { UsersCard } from "./access/UsersCard";
+import { useConfirm } from "./ui/ConfirmDialog";
 
 interface AccessTabProps {
   currentUser: AuthUser;
 }
 export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
+  const askConfirm = useConfirm();
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [invites, setInvites] = useState<InviteItem[]>([]);
   const [_loading, setLoading] = useState(true);
@@ -105,7 +107,13 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
   };
 
   const deleteUser = async (id: string, username: string) => {
-    if (!confirm(`Delete user "${username}"? This cannot be undone.`)) return;
+    const ok = await askConfirm({
+      title: "Delete user?",
+      message: `Delete user "${username}"? This cannot be undone.`,
+      tone: "danger",
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
     try {
       await apiRequest(`/api/users/${id}`, { method: "DELETE" });
       await loadAll();
@@ -161,7 +169,13 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
   };
 
   const logoutAll = async () => {
-    if (!confirm("Sign out from every device? You will need to log in again.")) return;
+    const ok = await askConfirm({
+      title: "Sign out everywhere?",
+      message: "Sign out from every device? You will need to log in again.",
+      tone: "danger",
+      confirmLabel: "Sign out",
+    });
+    if (!ok) return;
     try {
       await apiRequest("/api/auth/logout-all", { method: "POST" });
       window.location.href = "/";
