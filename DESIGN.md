@@ -131,7 +131,7 @@ general accents.
 | 2 | UI primitives in `src/web/components/ui/`: Button, IconButton, Input, Select, Textarea, Badge, Card, Modal, Toggle, Table shells, Skeleton, EmptyState, Toast | Consistency + speed |
 | 3 | Replace native confirm/alert with `ConfirmDialog` + toast system (**done**, PR #8) | UX |
 | 4 | Modal upgrade: shared `ui/Modal` (focus trap, Escape, focus return, aria, stack-aware) migrated across all tabs | A11y/UX |
-| 5 | Skeleton loading for Models, Telemetry, Client Keys, Upstreams, Dashboard | Perceived speed |
-| 6 | Migrate tabs to primitives, one tab per PR, verified with `tsc` + `bun test` + bundle | Consistency |
-| 7 | Motion + reduced-motion pass | Polish |
+| 5 | Skeleton loading for Models, Telemetry, Client Keys, Upstreams, Dashboard (**done**, PR #10) | Perceived speed |
+| 6 | Migrate tabs to primitives (in progress), verified with `tsc` + `bun test` + bundle | Consistency |
+| 7 | Motion + reduced-motion pass (reduced-motion **done** in PR #10) | Polish |
 | 8 | Typography/font decision: **Geist + Geist Mono self-hosted** (done: `src/web/public/fonts`, variable woff2) | Identity |

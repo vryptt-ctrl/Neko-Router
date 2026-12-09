@@ -1,6 +1,7 @@
 import { Check, Copy, Globe } from "lucide-react";
 import type React from "react";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { Badge, Button, Card } from "../ui";
 
 interface BaseUrlBarProps {
   openAiBaseUrl: string;
@@ -11,7 +12,7 @@ export const BaseUrlBar: React.FC<BaseUrlBarProps> = ({ openAiBaseUrl, anthropic
   const { copied: copiedType, copy: copyBaseUrl } = useCopyToClipboard<"v1" | "root">();
 
   return (
-    <div className="skeuo-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-line bg-gradient-to-r from-surface-2 via-surface-2 to-surface-2">
+    <Card className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-surface-2 via-surface-2 to-surface-2">
       <div className="flex items-center space-x-3.5">
         <div className="w-9 h-9 rounded-lg bg-warning-bg border border-warning-border flex items-center justify-center text-warning-fg shadow-sm">
           <Globe className="w-4 h-4" />
@@ -19,9 +20,9 @@ export const BaseUrlBar: React.FC<BaseUrlBarProps> = ({ openAiBaseUrl, anthropic
         <div>
           <div className="flex items-center space-x-2">
             <span className="text-xs font-semibold text-fg">Router Base URL</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-medium bg-success-bg text-success-fg border border-success-border">
+            <Badge tone="success" className="font-mono">
               ACTIVE
-            </span>
+            </Badge>
           </div>
           <div className="text-xs font-mono text-fg-subtle mt-0.5 truncate max-w-md sm:max-w-xl">
             {openAiBaseUrl}
@@ -31,10 +32,11 @@ export const BaseUrlBar: React.FC<BaseUrlBarProps> = ({ openAiBaseUrl, anthropic
 
       {/* Copy Buttons for OpenAI and Anthropic */}
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => copyBaseUrl(openAiBaseUrl, "v1")}
-          className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-medium flex items-center space-x-1.5 text-fg cursor-pointer shadow-sm hover:border-warning-border"
+          className="hover:border-warning-border"
           title="Copy OpenAI Compatible Base URL"
         >
           {copiedType === "v1" ? (
@@ -50,12 +52,13 @@ export const BaseUrlBar: React.FC<BaseUrlBarProps> = ({ openAiBaseUrl, anthropic
               </span>
             </>
           )}
-        </button>
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => copyBaseUrl(anthropicBaseUrl, "root")}
-          className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-medium flex items-center space-x-1.5 text-fg cursor-pointer shadow-sm hover:border-warning-border"
+          className="hover:border-warning-border"
           title="Copy Anthropic Base URL"
         >
           {copiedType === "root" ? (
@@ -69,8 +72,8 @@ export const BaseUrlBar: React.FC<BaseUrlBarProps> = ({ openAiBaseUrl, anthropic
               <span>Copy Root URL (Anthropic)</span>
             </>
           )}
-        </button>
+        </Button>
       </div>
-    </div>
+    </Card>
   );
 };

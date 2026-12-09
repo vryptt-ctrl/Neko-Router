@@ -1,15 +1,8 @@
-import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  Copy,
-  RefreshCw,
-  RotateCw,
-  Shuffle,
-} from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Copy, RotateCw, Shuffle } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 import { type ApiKeyItem, apiRequest } from "../../lib/api";
+import { Button, Input } from "../ui";
 import { Modal } from "../ui/Modal";
 import { generateRandomApiKey } from "./utils";
 
@@ -107,52 +100,50 @@ export const RotateRouterKeyModal: React.FC<RotateRouterKeyModalProps> = ({
               <label htmlFor="rotate-router-key-custom" className="font-medium text-fg-muted">
                 Custom New Key (optional)
               </label>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setCustomRotateApiKey(generateRandomApiKey())}
-                className="text-[11px] font-mono text-fg-subtle hover:text-fg flex items-center space-x-1 cursor-pointer transition-colors"
+                className="h-auto gap-1 px-0 py-0 font-mono text-[11px] text-fg-subtle hover:bg-transparent hover:text-fg"
               >
                 <Shuffle className="w-3 h-3" />
                 <span>Random nr-api-</span>
-              </button>
+              </Button>
             </div>
-            <input
+            <Input
               id="rotate-router-key-custom"
               type="text"
               value={customRotateApiKey}
               onChange={(e) => setCustomRotateApiKey(e.target.value)}
               placeholder="Leave blank to auto-generate nr-api-..."
-              className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring"
+              className="font-mono"
             />
           </div>
 
           <div className="flex items-center justify-end space-x-2 pt-3 border-t border-line">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={() => onClose()}
               disabled={rotatingApiKeyLoading}
-              className="skeuo-btn px-3.5 py-2 rounded-md text-xs font-medium cursor-pointer"
+              className="h-auto px-3.5 py-2 text-xs font-medium"
             >
               Cancel
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
               onClick={handleRotateApiKey}
-              disabled={rotatingApiKeyLoading}
-              className="skeuo-btn px-4 py-2 rounded-md text-xs font-semibold bg-warning-solid text-fg-inverse hover:bg-warning-solid border border-warning-border cursor-pointer flex items-center space-x-1.5"
+              loading={rotatingApiKeyLoading}
+              className="h-auto gap-1.5 border-warning-border bg-warning-solid px-4 py-2 text-xs font-semibold text-fg-inverse hover:bg-warning-solid"
             >
               {rotatingApiKeyLoading ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Rotating...</span>
-                </>
+                <span>Rotating...</span>
               ) : (
                 <>
                   <RotateCw className="w-3.5 h-3.5" />
                   <span>Confirm & Rotate Key</span>
                 </>
               )}
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
@@ -171,10 +162,10 @@ export const RotateRouterKeyModal: React.FC<RotateRouterKeyModalProps> = ({
             <span className="block font-medium text-fg-muted mb-1">New Integration API Key:</span>
             <div className="flex items-center space-x-2 p-2.5 rounded-lg skeuo-inset bg-surface-2 border border-line font-mono text-xs text-fg break-all">
               <span className="flex-1 select-all">{rotatedApiKeyResult.key}</span>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => copyToClipboard(rotatedApiKeyResult.key, "rotated-ak")}
-                className="skeuo-btn px-3 py-1.5 rounded-md font-semibold text-xs text-success-fg flex items-center space-x-1 shrink-0 cursor-pointer"
+                className="h-auto shrink-0 gap-1 rounded-md px-3 py-1.5 text-xs font-semibold text-success-fg"
               >
                 {copiedId === "rotated-ak" ? (
                   <>
@@ -187,18 +178,18 @@ export const RotateRouterKeyModal: React.FC<RotateRouterKeyModalProps> = ({
                     <span>Copy Key</span>
                   </>
                 )}
-              </button>
+              </Button>
             </div>
           </div>
 
           <div className="flex items-center justify-end pt-3 border-t border-line">
-            <button
-              type="button"
+            <Button
+              variant="primary"
               onClick={() => onClose()}
-              className="skeuo-btn-primary px-4 py-2 rounded-md text-xs font-semibold cursor-pointer"
+              className="h-auto rounded-md px-4 py-2 text-xs font-semibold"
             >
               Done
-            </button>
+            </Button>
           </div>
         </div>
       )}

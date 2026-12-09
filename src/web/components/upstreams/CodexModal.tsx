@@ -1,5 +1,6 @@
 import { AlertCircle, Check, CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
 import type React from "react";
+import { Badge, Button, Textarea } from "../ui";
 import { Modal } from "../ui/Modal";
 import { OpenAIIcon } from "./icons";
 
@@ -47,14 +48,12 @@ export const CodexModal: React.FC<CodexModalProps> = ({
         <div>
           <h3 className="text-sm font-bold text-fg flex items-center space-x-1.5">
             <span>Connect OpenAI Codex</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded bg-success-bg text-success-fg font-semibold border border-success-border">
-              OAuth PKCE
-            </span>
+            <Badge tone="success">OAuth PKCE</Badge>
           </h3>
           <p className="text-[11px] text-fg-subtle">ChatGPT Codex CLI Authorization</p>
         </div>
       </div>
-      <button
+      <Button
         type="button"
         onClick={onClose}
         className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
@@ -73,13 +72,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
       <div className="p-4 rounded-xl bg-danger-bg border border-danger-border text-danger-fg text-xs space-y-3 text-center">
         <AlertCircle className="w-6 h-6 mx-auto text-danger-fg" />
         <p className="font-semibold">{error}</p>
-        <button
-          type="button"
-          onClick={() => onStartOAuth()}
-          className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
-        >
+        <Button type="button" variant="secondary" size="sm" onClick={() => onStartOAuth()}>
           Try Again
-        </button>
+        </Button>
       </div>
     ) : (
       <div className="space-y-4">
@@ -118,35 +113,34 @@ export const CodexModal: React.FC<CodexModalProps> = ({
             Step 2: Manual Fallback (Paste URL, Code, or Token)
           </span>
           <div className="space-y-1.5">
-            <textarea
+            <Textarea
               value={code}
               onChange={(e) => {
                 onCodeChange(e.target.value);
                 onClearError();
               }}
               placeholder="Paste redirected callback URL (http://localhost:1455/auth/callback?code=...), code parameter, or active ChatGPT session token"
-              className="w-full h-20 px-3 py-2 text-xs font-mono rounded-lg border border-line bg-surface-2 text-fg focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-20 font-mono"
             />
             {error && <p className="text-[11px] text-danger-fg font-medium">{error}</p>}
           </div>
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={onExchangeCode}
             disabled={loading || !code.trim()}
-            className="w-full py-2 px-4 rounded-lg bg-surface-2 text-fg hover:bg-surface-4 font-bold text-xs flex items-center justify-center space-x-2 cursor-pointer transition-all disabled:opacity-50"
+            loading={loading}
+            className="w-full font-bold"
           >
             {loading ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Verifying & Exchanging...</span>
-              </>
+              <span>Verifying & Exchanging...</span>
             ) : (
               <>
                 <Check className="w-3.5 h-3.5" />
                 <span>Confirm & Add Account</span>
               </>
             )}
-          </button>
+          </Button>
         </div>
 
         {/* Status indicator */}
@@ -162,13 +156,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
     )}
 
     <div className="flex justify-end pt-2">
-      <button
-        type="button"
-        onClick={onClose}
-        className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
-      >
+      <Button type="button" variant="secondary" onClick={onClose}>
         Close
-      </button>
+      </Button>
     </div>
   </Modal>
 );

@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, Database, Download, Trash2, Upload } from "lucide-react";
 import type React from "react";
 import type { RefObject } from "react";
+import { Button, Card, CardTitle } from "../ui";
 
 interface DatabaseCardProps {
   importStatus: { success?: boolean; message?: string } | null;
@@ -23,10 +24,10 @@ export const DatabaseCard: React.FC<DatabaseCardProps> = ({
   errorClearStatus,
   onClearErrorLogs,
 }) => (
-  <div className="skeuo-card p-6 space-y-5">
+  <Card className="p-6 space-y-5">
     <div className="flex items-center space-x-2 pb-2 border-b border-line">
       <Database className="w-5 h-5 text-brand-400" />
-      <h3 className="text-sm font-semibold text-fg">Database Persistence & WAL</h3>
+      <CardTitle>Database Persistence & WAL</CardTitle>
     </div>
 
     <p className="text-xs text-fg-subtle leading-relaxed">
@@ -50,10 +51,11 @@ export const DatabaseCard: React.FC<DatabaseCardProps> = ({
 
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
       {/* Export Button */}
-      <button
+      <Button
         type="button"
+        variant="secondary"
         onClick={onExport}
-        className="skeuo-card-subtle p-4 rounded-md text-left transition-all group"
+        className="h-auto flex-col items-stretch justify-start gap-0 p-4 text-left group"
       >
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-fg">Export Database</span>
@@ -63,7 +65,7 @@ export const DatabaseCard: React.FC<DatabaseCardProps> = ({
           Checkpoints WAL and downloads a full <code className="font-mono">.sqlite</code> binary
           snapshot.
         </p>
-      </button>
+      </Button>
 
       {/* Import Button */}
       <div>
@@ -74,11 +76,12 @@ export const DatabaseCard: React.FC<DatabaseCardProps> = ({
           onChange={onImportFileChange}
           className="hidden"
         />
-        <button
+        <Button
           type="button"
+          variant="secondary"
           onClick={() => fileInputRef.current?.click()}
           disabled={importing}
-          className="w-full h-full skeuo-card-subtle p-4 rounded-md text-left transition-all group disabled:opacity-50"
+          className="w-full h-full flex-col items-stretch justify-start gap-0 p-4 text-left group"
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-fg">
@@ -89,17 +92,18 @@ export const DatabaseCard: React.FC<DatabaseCardProps> = ({
           <p className="text-[11px] text-fg-subtle">
             Upload an existing database with schema and integrity verification.
           </p>
-        </button>
+        </Button>
       </div>
     </div>
 
     {/* Model health reset */}
     <div className="pt-2 border-t border-line space-y-2">
-      <button
+      <Button
         type="button"
+        variant="secondary"
         onClick={onClearErrorLogs}
         disabled={clearingErrorLogs}
-        className="w-full skeuo-card-subtle p-4 rounded-md text-left transition-all group border border-danger-border disabled:opacity-50"
+        className="w-full h-auto flex-col items-stretch justify-start gap-0 p-4 text-left group border-danger-border"
       >
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-danger-fg">
@@ -111,7 +115,7 @@ export const DatabaseCard: React.FC<DatabaseCardProps> = ({
           Deletes all failed/error telemetry records so model success rates recalculate back to
           100%. HTTP 400 (bad request) responses are no longer counted in model health metrics.
         </p>
-      </button>
+      </Button>
 
       {errorClearStatus && (
         <div
@@ -126,5 +130,5 @@ export const DatabaseCard: React.FC<DatabaseCardProps> = ({
         </div>
       )}
     </div>
-  </div>
+  </Card>
 );

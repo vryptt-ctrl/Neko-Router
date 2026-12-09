@@ -1,6 +1,7 @@
 import { Activity, Radio, Sparkles } from "lucide-react";
 import type React from "react";
 import type { TelemetryLogItem } from "../../lib/api";
+import { Badge, Card, EmptyState, TableBody, TableHead, TableShell, Td, Th, Tr } from "../ui";
 
 interface RequestLogsTableProps {
   logs: TelemetryLogItem[];
@@ -8,107 +9,104 @@ interface RequestLogsTableProps {
 }
 
 export const RequestLogsTable: React.FC<RequestLogsTableProps> = ({ logs, onSelectLog }) => (
-  <div className="skeuo-card overflow-hidden">
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs">
-        <thead className="border-b border-line bg-surface-2 text-fg-subtle font-medium">
-          <tr>
-            <th className="px-4 py-3">Timestamp</th>
-            <th className="px-4 py-3">Client Key</th>
-            <th className="px-4 py-3">Provider & Model</th>
-            <th className="px-4 py-3">Mode</th>
-            <th className="px-4 py-3">Prompt</th>
-            <th className="px-4 py-3">Cached</th>
-            <th className="px-4 py-3">Completion</th>
-            <th className="px-4 py-3">Total Tokens</th>
-            <th className="px-4 py-3">Latency</th>
-            <th className="px-4 py-3 text-right">Status</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line-subtle text-fg-muted">
-          {logs.length === 0 ? (
-            <tr>
-              <td colSpan={10} className="px-4 py-12 text-center text-fg-subtle">
-                <Activity className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                <p className="font-medium">No request telemetry recorded yet</p>
-                <p className="text-[11px] mt-1">
-                  Send a request to{" "}
-                  <code className="font-mono text-fg-muted">/v1/chat/completions</code> or{" "}
-                  <code className="font-mono text-fg-muted">/v1/messages</code> to see logs here.
-                </p>
-              </td>
-            </tr>
-          ) : (
-            logs.map((log) => {
-              const isOk = log.statusCode >= 200 && log.statusCode < 300;
-              const isWarning = log.statusCode >= 400 && log.statusCode < 500;
-              return (
-                <tr
-                  key={log.id}
-                  onClick={() => onSelectLog(log)}
-                  className="hover:bg-surface-3 transition-colors cursor-pointer"
-                >
-                  <td className="px-4 py-3 text-fg-subtle whitespace-nowrap text-[11px]">
-                    {new Date(log.createdAt).toLocaleTimeString()}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-fg">
-                    {log.clientKeyName || <span className="text-fg-subtle italic">Anonymous</span>}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center space-x-1.5">
-                      <span
-                        className={`text-[9px] px-1 py-0.2 rounded font-bold uppercase ${log.provider === "openai" ? "bg-success-bg text-success-fg" : "bg-warning-bg text-warning-fg"}`}
-                      >
-                        {log.provider}
-                      </span>
-                      <span className="font-mono text-[11px] text-fg">{log.model}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    {log.isStreaming ? (
-                      <span className="inline-flex items-center text-[10px] font-medium text-info-fg">
-                        <Radio className="w-3 h-3 mr-1" />
-                        Stream
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-fg-subtle">JSON</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-fg-subtle">
-                    {log.promptTokens.toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3 font-mono">
-                    {(log.cachedTokens || 0) > 0 ? (
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold text-success-fg bg-success-bg">
-                        <Sparkles className="w-3 h-3 mr-1 shrink-0" />
-                        {log.cachedTokens.toLocaleString()}
-                      </span>
-                    ) : (
-                      <span className="text-fg-muted text-[11px]">-</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-fg-subtle">
-                    {log.completionTokens.toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3 font-mono font-semibold text-fg">
-                    {log.totalTokens.toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3 text-fg-subtle font-mono text-[11px]">
-                    {log.durationMs}ms
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${isOk ? "bg-success-bg text-success-fg border border-success-border" : isWarning ? "bg-warning-bg text-warning-fg border border-warning-border" : "bg-danger-bg text-danger-fg border border-danger-border"}`}
+  <Card className="overflow-hidden">
+    <TableShell>
+      <TableHead>
+        <Tr className="hover:bg-transparent">
+          <Th className="py-3">Timestamp</Th>
+          <Th className="py-3">Client Key</Th>
+          <Th className="py-3">Provider & Model</Th>
+          <Th className="py-3">Mode</Th>
+          <Th className="py-3">Prompt</Th>
+          <Th className="py-3">Cached</Th>
+          <Th className="py-3">Completion</Th>
+          <Th className="py-3">Total Tokens</Th>
+          <Th className="py-3">Latency</Th>
+          <Th className="py-3 text-right">Status</Th>
+        </Tr>
+      </TableHead>
+      <TableBody>
+        {logs.length === 0 ? (
+          <Tr className="hover:bg-transparent">
+            <Td colSpan={10} className="px-4 py-12 text-center text-fg-subtle">
+              <EmptyState
+                className="py-0"
+                icon={<Activity className="w-8 h-8" />}
+                title="No request telemetry recorded yet"
+                action={
+                  <p className="text-[11px]">
+                    Send a request to{" "}
+                    <code className="font-mono text-fg-muted">/v1/chat/completions</code> or{" "}
+                    <code className="font-mono text-fg-muted">/v1/messages</code> to see logs here.
+                  </p>
+                }
+              />
+            </Td>
+          </Tr>
+        ) : (
+          logs.map((log) => {
+            const isOk = log.statusCode >= 200 && log.statusCode < 300;
+            const isWarning = log.statusCode >= 400 && log.statusCode < 500;
+            return (
+              <Tr key={log.id} onClick={() => onSelectLog(log)} className="cursor-pointer">
+                <Td className="text-fg-subtle whitespace-nowrap text-[11px]">
+                  {new Date(log.createdAt).toLocaleTimeString()}
+                </Td>
+                <Td className="font-medium text-fg">
+                  {log.clientKeyName || <span className="text-fg-subtle italic">Anonymous</span>}
+                </Td>
+                <Td>
+                  <div className="flex items-center space-x-1.5">
+                    <Badge
+                      tone={log.provider === "openai" ? "success" : "warning"}
+                      className="uppercase"
                     >
-                      {log.statusCode}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })
-          )}
-        </tbody>
-      </table>
-    </div>
-  </div>
+                      {log.provider}
+                    </Badge>
+                    <span className="font-mono text-[11px] text-fg">{log.model}</span>
+                  </div>
+                </Td>
+                <Td>
+                  {log.isStreaming ? (
+                    <Badge
+                      tone="info"
+                      className="border-transparent bg-transparent px-0 font-medium"
+                    >
+                      <Radio className="w-3 h-3" />
+                      Stream
+                    </Badge>
+                  ) : (
+                    <span className="text-[10px] text-fg-subtle">JSON</span>
+                  )}
+                </Td>
+                <Td className="font-mono text-fg-subtle">{log.promptTokens.toLocaleString()}</Td>
+                <Td className="font-mono">
+                  {(log.cachedTokens || 0) > 0 ? (
+                    <Badge tone="success" className="text-[11px]">
+                      <Sparkles className="w-3 h-3 shrink-0" />
+                      {log.cachedTokens.toLocaleString()}
+                    </Badge>
+                  ) : (
+                    <span className="text-fg-muted text-[11px]">-</span>
+                  )}
+                </Td>
+                <Td className="font-mono text-fg-subtle">
+                  {log.completionTokens.toLocaleString()}
+                </Td>
+                <Td className="font-mono font-semibold text-fg">
+                  {log.totalTokens.toLocaleString()}
+                </Td>
+                <Td className="text-fg-subtle font-mono text-[11px]">{log.durationMs}ms</Td>
+                <Td className="text-right">
+                  <Badge tone={isOk ? "success" : isWarning ? "warning" : "danger"}>
+                    {log.statusCode}
+                  </Badge>
+                </Td>
+              </Tr>
+            );
+          })
+        )}
+      </TableBody>
+    </TableShell>
+  </Card>
 );

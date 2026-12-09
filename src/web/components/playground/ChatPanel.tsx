@@ -2,6 +2,7 @@ import { Send, Sparkles, Square } from "lucide-react";
 import type React from "react";
 import type { RouterModelItem } from "../../lib/api";
 import { formatCost } from "../../lib/api";
+import { Button, Card, EmptyState, Textarea } from "../ui";
 import type { ChatMessage } from "./types";
 
 function renderContent(content: string): React.ReactNode {
@@ -47,15 +48,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   busy,
   canSend,
 }) => (
-  <div className="skeuo-card flex flex-col h-[52vh] min-h-[320px]">
+  <Card className="flex flex-col h-[52vh] min-h-[320px]">
     <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
       {messages.length === 0 ? (
-        <div className="h-full flex flex-col items-center justify-center text-center gap-2 text-fg-muted">
-          <Sparkles className="w-7 h-7" />
-          <p className="text-xs">
-            Send a message to start testing {selectedModel?.id || "a model"}.
-          </p>
-        </div>
+        <EmptyState
+          className="h-full"
+          icon={<Sparkles className="w-7 h-7" />}
+          title={`Send a message to start testing ${selectedModel?.id || "a model"}.`}
+        />
       ) : (
         messages.map((m) => (
           <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
@@ -87,7 +87,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     </div>
 
     <div className="p-3 border-t border-line flex items-end gap-2">
-      <textarea
+      <Textarea
         value={input}
         onChange={(e) => onInputChange(e.target.value)}
         onKeyDown={(e) => {
@@ -98,28 +98,24 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         }}
         rows={2}
         placeholder="Type a message... (Enter to send, Shift+Enter for newline)"
-        className="flex-1 px-3 py-2 rounded-md skeuo-inset text-xs text-fg resize-none"
+        className="flex-1 resize-none"
       />
       {busy ? (
-        <button
+        <Button
           type="button"
+          variant="secondary"
           onClick={onStop}
-          className="px-4 py-2 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs font-semibold flex items-center gap-1.5"
+          className="bg-danger-bg border-danger-border text-danger-fg hover:bg-danger-bg"
         >
           <Square className="w-3.5 h-3.5" />
           Stop
-        </button>
+        </Button>
       ) : (
-        <button
-          type="button"
-          onClick={onSend}
-          disabled={!canSend}
-          className="px-4 py-2 rounded-md skeuo-btn-primary text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
-        >
+        <Button type="button" variant="primary" onClick={onSend} disabled={!canSend}>
           <Send className="w-3.5 h-3.5" />
           Send
-        </button>
+        </Button>
       )}
     </div>
-  </div>
+  </Card>
 );

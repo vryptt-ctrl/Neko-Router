@@ -1,7 +1,8 @@
-import { Gauge, RefreshCw, RotateCcw, ToggleLeft, ToggleRight, Zap } from "lucide-react";
+import { Gauge, RotateCcw, Zap } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 import { type ApiKeyItem, apiRequest, type ClientKeyItem } from "../../lib/api";
+import { Button, Card, Field, Input, Select, Toggle } from "../ui";
 import { Modal } from "../ui/Modal";
 
 interface EditSecretKeyModalProps {
@@ -137,49 +138,42 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
         {/* Key Label & Active Status */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2">
-            <label htmlFor="edit-secret-name" className="block font-medium text-fg-muted mb-1">
-              Label / Application Name *
-            </label>
-            <input
-              id="edit-secret-name"
-              type="text"
-              required
-              value={editSecretName}
-              onChange={(e) => setEditSecretName(e.target.value)}
-              className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
-            />
+            <Field label="Label / Application Name *" htmlFor="edit-secret-name">
+              <Input
+                id="edit-secret-name"
+                type="text"
+                required
+                value={editSecretName}
+                onChange={(e) => setEditSecretName(e.target.value)}
+              />
+            </Field>
           </div>
 
           <div>
-            <label htmlFor="edit-secret-status" className="block font-medium text-fg-muted mb-1">
-              Status
-            </label>
-            <button
-              id="edit-secret-status"
-              type="button"
-              onClick={() => setEditSecretIsActive(!editSecretIsActive)}
-              className={`w-full px-3 py-2 rounded-md border flex items-center justify-between font-semibold transition-colors cursor-pointer ${editSecretIsActive ? "bg-success-bg border-success-border text-success-fg" : "bg-surface-3 border-line text-fg-subtle"}`}
+            <span className="block font-medium text-fg-muted mb-1">Status</span>
+            <div
+              className={`w-full px-3 py-2 rounded-md border flex items-center justify-between font-semibold transition-colors ${editSecretIsActive ? "bg-success-bg border-success-border text-success-fg" : "bg-surface-3 border-line text-fg-subtle"}`}
             >
               <span>{editSecretIsActive ? "Active" : "Disabled"}</span>
-              {editSecretIsActive ? (
-                <ToggleRight className="w-5 h-5 text-success-fg" />
-              ) : (
-                <ToggleLeft className="w-5 h-5 text-fg-subtle" />
-              )}
-            </button>
+              <Toggle
+                checked={editSecretIsActive}
+                onChange={setEditSecretIsActive}
+                label="Status"
+              />
+            </div>
           </div>
         </div>
 
         {/* Owner Router API Key */}
-        <div>
-          <label htmlFor="edit-secret-owner-key" className="block font-medium text-fg-muted mb-1">
-            Parent Router API Key (Owner)
-          </label>
-          <select
+        <Field
+          label="Parent Router API Key (Owner)"
+          htmlFor="edit-secret-owner-key"
+          hint="Select which router management key owns and administers this AI client key."
+        >
+          <Select
             id="edit-secret-owner-key"
             value={editSecretApiKeyId}
             onChange={(e) => setEditSecretApiKeyId(e.target.value)}
-            className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
           >
             <option value="">Unassigned</option>
             {routerApiKeys.map((ak) => (
@@ -187,14 +181,11 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                 {ak.name} ({ak.displayKey})
               </option>
             ))}
-          </select>
-          <p className="mt-1 text-[10px] text-fg-subtle">
-            Select which router management key owns and administers this AI client key.
-          </p>
-        </div>
+          </Select>
+        </Field>
 
         {/* SECTION: Token Quota Limiter */}
-        <div className="p-3.5 rounded-xl border border-line bg-surface-2 space-y-3">
+        <Card className="p-3.5 rounded-xl bg-surface-2 space-y-3 shadow-none">
           <div className="flex items-center justify-between">
             <div>
               <span className="font-semibold text-fg flex items-center space-x-1.5">
@@ -208,20 +199,30 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
 
             {/* Mode Selector Pill */}
             <div className="flex items-center p-0.5 rounded-md bg-surface-3 border border-line text-[11px]">
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setEditSecretTokenLimitType("unlimited")}
-                className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretTokenLimitType === "unlimited" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-muted hover:text-fg"}`}
+                className={`h-auto rounded px-2.5 py-0.5 font-medium transition-colors ${
+                  editSecretTokenLimitType === "unlimited"
+                    ? "bg-surface-2 text-fg shadow-xs hover:bg-surface-2"
+                    : "text-fg-muted hover:bg-transparent hover:text-fg"
+                }`}
               >
                 Unlimited
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setEditSecretTokenLimitType("custom")}
-                className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretTokenLimitType === "custom" ? "bg-surface-2 text-brand-300 font-semibold shadow-xs" : "text-fg-muted hover:text-fg"}`}
+                className={`h-auto rounded px-2.5 py-0.5 font-medium transition-colors ${
+                  editSecretTokenLimitType === "custom"
+                    ? "bg-surface-2 text-brand-300 font-semibold shadow-xs hover:bg-surface-2"
+                    : "text-fg-muted hover:bg-transparent hover:text-fg"
+                }`}
               >
                 Custom Limit
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -236,7 +237,7 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                     </span>
                   )}
                 </div>
-                <input
+                <Input
                   type="number"
                   min={1}
                   required
@@ -245,7 +246,7 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                     setEditSecretTokenLimit(e.target.value ? Number(e.target.value) : "")
                   }
                   placeholder="e.g. 1000000"
-                  className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring"
+                  className="font-mono"
                 />
               </div>
 
@@ -255,48 +256,54 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                   Quick Adjust Token Quota (Add / Subtract):
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => adjustEditTokenLimit(100000)}
-                    className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-mono text-success-fg cursor-pointer"
+                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] text-success-fg"
                   >
                     +100K
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => adjustEditTokenLimit(500000)}
-                    className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-mono text-success-fg cursor-pointer"
+                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] text-success-fg"
                   >
                     +500K
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => adjustEditTokenLimit(1000000)}
-                    className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-mono text-success-fg cursor-pointer font-bold"
+                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] font-bold text-success-fg"
                   >
                     +1M
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => adjustEditTokenLimit(5000000)}
-                    className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-mono text-success-fg cursor-pointer font-bold"
+                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] font-bold text-success-fg"
                   >
                     +5M
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => adjustEditTokenLimit(-100000)}
-                    className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-mono text-danger-fg cursor-pointer"
+                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] text-danger-fg"
                   >
                     -100K
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => adjustEditTokenLimit(-500000)}
-                    className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-mono text-danger-fg cursor-pointer"
+                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] text-danger-fg"
                   >
                     -500K
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -310,15 +317,16 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                 <span className="font-mono font-bold text-fg">
                   {editSecretUsedTokens.toLocaleString()} tokens
                 </span>
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setEditSecretUsedTokens(0)}
-                  className="text-[10px] px-2 py-0.5 rounded skeuo-btn text-brand-300 cursor-pointer flex items-center space-x-1"
+                  className="h-auto gap-1 rounded px-2 py-0.5 text-[10px] text-brand-300"
                   title="Reset consumed tokens counter back to 0"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Reset to 0</span>
-                </button>
+                </Button>
               </div>
             </div>
             {editSecretTokenLimitType === "custom" && Number(editSecretTokenLimit) > 0 && (
@@ -335,10 +343,10 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
               </div>
             )}
           </div>
-        </div>
+        </Card>
 
         {/* SECTION: Rate Limit (req/min) */}
-        <div className="p-3.5 rounded-xl border border-line bg-surface-2 space-y-3">
+        <Card className="p-3.5 rounded-xl bg-surface-2 space-y-3 shadow-none">
           <div className="flex items-center justify-between">
             <div>
               <span className="font-semibold text-fg flex items-center space-x-1.5">
@@ -352,29 +360,39 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
 
             {/* Mode Selector Pill */}
             <div className="flex items-center p-0.5 rounded-md bg-surface-3 border border-line text-[11px]">
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setRateLimitPreset("unlimited")}
-                className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretRateLimitType === "unlimited" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-muted hover:text-fg"}`}
+                className={`h-auto rounded px-2.5 py-0.5 font-medium transition-colors ${
+                  editSecretRateLimitType === "unlimited"
+                    ? "bg-surface-2 text-fg shadow-xs hover:bg-surface-2"
+                    : "text-fg-muted hover:bg-transparent hover:text-fg"
+                }`}
               >
                 Unlimited
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   setEditSecretRateLimitType("custom");
                   if (!editSecretRateLimit) setEditSecretRateLimit(60);
                 }}
-                className={`px-2.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${editSecretRateLimitType === "custom" ? "bg-surface-2 text-success-fg font-semibold shadow-xs" : "text-fg-muted hover:text-fg"}`}
+                className={`h-auto rounded px-2.5 py-0.5 font-medium transition-colors ${
+                  editSecretRateLimitType === "custom"
+                    ? "bg-surface-2 text-success-fg font-semibold shadow-xs hover:bg-surface-2"
+                    : "text-fg-muted hover:bg-transparent hover:text-fg"
+                }`}
               >
                 Custom Limit
-              </button>
+              </Button>
             </div>
           </div>
 
           {editSecretRateLimitType === "custom" && (
             <div className="space-y-2 pt-1">
-              <input
+              <Input
                 type="number"
                 min={1}
                 required
@@ -383,50 +401,49 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                   setEditSecretRateLimit(e.target.value ? Number(e.target.value) : "")
                 }
                 placeholder="e.g. 60"
-                className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring"
+                className="font-mono"
               />
 
               {/* Presets */}
               <div className="flex items-center space-x-1.5">
                 <span className="text-[10px] text-fg-subtle">Presets:</span>
                 {[15, 30, 60, 120, 300].map((preset) => (
-                  <button
+                  <Button
                     key={preset}
-                    type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setRateLimitPreset(preset)}
-                    className={`skeuo-btn px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors ${editSecretRateLimit === preset ? "border-success-border text-success-fg font-bold" : "text-fg-muted"}`}
+                    className={`h-auto rounded px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                      editSecretRateLimit === preset
+                        ? "border-success-border text-success-fg font-bold"
+                        : "text-fg-muted"
+                    }`}
                   >
                     {preset}/m
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Modal Buttons */}
         <div className="flex items-center justify-end space-x-2 pt-3 border-t border-line">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => onClose()}
-            className="skeuo-btn px-3.5 py-2 rounded-md text-xs font-medium cursor-pointer"
+            className="h-auto px-3.5 py-2 text-xs font-medium"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            disabled={savingSecretEdit}
-            className="skeuo-btn-primary px-4 py-2 rounded-md text-xs font-semibold cursor-pointer flex items-center space-x-1.5"
+            variant="primary"
+            loading={savingSecretEdit}
+            className="h-auto gap-1.5 px-4 py-2 text-xs font-semibold"
           >
-            {savingSecretEdit ? (
-              <>
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Saving...</span>
-              </>
-            ) : (
-              <span>Save Changes</span>
-            )}
-          </button>
+            {savingSecretEdit ? <span>Saving...</span> : <span>Save Changes</span>}
+          </Button>
         </div>
       </form>
     </Modal>

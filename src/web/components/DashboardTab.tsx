@@ -13,7 +13,7 @@ import { MetricsCards } from "./dashboard/MetricsCards";
 import { ModelBreakdown } from "./dashboard/ModelBreakdown";
 import { RouterTopology } from "./dashboard/RouterTopology";
 import type { TimeFilter } from "./dashboard/utils";
-import { Skeleton } from "./ui/Skeleton";
+import { Button, Skeleton } from "./ui";
 
 const TIME_FILTERS: TimeFilter[] = ["Today", "24h", "7D", "30D", "All"];
 
@@ -246,14 +246,14 @@ export const DashboardTab: React.FC = () => {
             {/* Time Filter Pills (Today, 24h, 7D, 30D, All) */}
             <div className="flex items-center p-0.5 rounded-md skeuo-inset text-xs">
               {TIME_FILTERS.map((t) => (
-                <button
+                <Button
                   key={t}
-                  type="button"
+                  size="sm"
+                  variant={timeFilter === t ? "secondary" : "ghost"}
                   onClick={() => setTimeFilter(t)}
-                  className={`px-2.5 py-1 rounded transition-all font-medium cursor-pointer ${timeFilter === t ? "skeuo-btn text-fg font-semibold shadow-xs" : "text-fg-muted hover:text-fg"}`}
                 >
                   {t === "All" ? "All Time" : t}
-                </button>
+                </Button>
               ))}
             </div>
           </div>

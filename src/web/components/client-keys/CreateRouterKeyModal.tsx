@@ -2,6 +2,7 @@ import { Shuffle } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 import { apiRequest } from "../../lib/api";
+import { Button, Field, IconButton, Input, Textarea } from "../ui";
 import { Modal } from "../ui/Modal";
 import { generateRandomApiKey } from "./utils";
 
@@ -67,71 +68,61 @@ export const CreateRouterKeyModal: React.FC<CreateRouterKeyModalProps> = ({
       )}
 
       <form onSubmit={handleCreateApiKey} className="space-y-4 text-xs">
-        <div>
-          <label htmlFor="create-router-key-name" className="block font-medium text-fg-muted mb-1">
-            API Key Name / Purpose *
-          </label>
-          <input
+        <Field label="API Key Name / Purpose *" htmlFor="create-router-key-name">
+          <Input
             id="create-router-key-name"
             type="text"
             required
             value={newApiKeyName}
             onChange={(e) => setNewApiKeyName(e.target.value)}
             placeholder="e.g. Master Backend, CI/CD Pipeline, Admin Integration"
-            className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
           />
-        </div>
+        </Field>
 
-        <div>
-          <label
-            htmlFor="create-router-key-description"
-            className="block font-medium text-fg-muted mb-1"
-          >
-            Description / Note (optional)
-          </label>
-          <textarea
+        <Field label="Description / Note (optional)" htmlFor="create-router-key-description">
+          <Textarea
             id="create-router-key-description"
             rows={2}
             value={newApiKeyDesc}
             onChange={(e) => setNewApiKeyDesc(e.target.value)}
             placeholder="e.g. Key for external management script that creates and monitors client keys"
-            className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
           />
-        </div>
+        </Field>
 
         <div>
           <div className="flex items-center justify-between mb-1">
             <label htmlFor="create-router-key-custom" className="font-medium text-fg-muted">
               Custom Key String (optional)
             </label>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => setNewCustomApiKey(generateRandomApiKey())}
-              className="text-[11px] font-mono text-fg-subtle hover:text-fg flex items-center space-x-1 cursor-pointer transition-colors"
+              className="h-auto gap-1 px-0 py-0 font-mono text-[11px] text-fg-subtle hover:bg-transparent hover:text-fg"
               title="Generate random nr-api- key"
             >
               <Shuffle className="w-3 h-3" />
               <span>Random nr-api-</span>
-            </button>
+            </Button>
           </div>
           <div className="relative">
-            <input
+            <Input
               id="create-router-key-custom"
               type="text"
               value={newCustomApiKey}
               onChange={(e) => setNewCustomApiKey(e.target.value)}
               placeholder="Leave blank to auto-generate nr-api-..."
-              className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring pr-9"
+              className="pr-9 font-mono"
             />
             {newCustomApiKey && (
-              <button
-                type="button"
+              <IconButton
+                label="Clear"
+                icon={<span aria-hidden="true">✕</span>}
+                variant="ghost"
+                size="sm"
                 onClick={() => setNewCustomApiKey("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-fg text-xs cursor-pointer"
-                title="Clear"
-              >
-                ✕
-              </button>
+                className="absolute right-2.5 top-1/2 h-auto w-auto -translate-y-1/2 p-0 text-xs text-fg-subtle hover:text-fg"
+              />
             )}
           </div>
           <p className="mt-1 text-[10px] text-fg-subtle">
@@ -141,20 +132,21 @@ export const CreateRouterKeyModal: React.FC<CreateRouterKeyModalProps> = ({
         </div>
 
         <div className="flex items-center justify-end space-x-2 pt-3 border-t border-line">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => onClose()}
-            className="skeuo-btn px-3.5 py-2 rounded-md text-xs font-medium cursor-pointer"
+            className="h-auto px-3.5 py-2 text-xs font-medium"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            disabled={creatingApiKey}
-            className="skeuo-btn-primary px-4 py-2 rounded-md text-xs font-semibold cursor-pointer"
+            variant="primary"
+            loading={creatingApiKey}
+            className="h-auto px-4 py-2 text-xs font-semibold"
           >
             {creatingApiKey ? "Creating..." : "Create API Key"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

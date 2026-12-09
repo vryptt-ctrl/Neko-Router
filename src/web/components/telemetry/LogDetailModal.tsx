@@ -1,7 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import type React from "react";
 import type { TelemetryLogItem } from "../../lib/api";
-import { Modal } from "../ui/Modal";
+import { Badge, Button, Card, IconButton, Modal } from "../ui";
 
 interface LogDetailModalProps {
   log: TelemetryLogItem;
@@ -38,7 +38,7 @@ export const LogDetailModal: React.FC<LogDetailModalProps> = ({
     </div>
 
     <div className="space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-md skeuo-card-subtle">
+      <Card className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-md bg-surface-2 border-line-subtle">
         <div className="min-w-0">
           <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
             Log ID
@@ -47,18 +47,19 @@ export const LogDetailModal: React.FC<LogDetailModalProps> = ({
             <span className="font-mono text-fg break-all select-all text-xs font-semibold">
               {selectedLog.id}
             </span>
-            <button
-              type="button"
+            <IconButton
+              label="Copy Log ID"
+              variant="ghost"
+              size="sm"
+              icon={
+                copiedId ? (
+                  <Check className="w-3 h-3 text-success-fg" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )
+              }
               onClick={() => onCopyLogId(selectedLog.id)}
-              className="text-fg-subtle hover:text-fg shrink-0 p-1 rounded hover:bg-surface-3 transition-colors cursor-pointer"
-              title="Copy Log ID"
-            >
-              {copiedId ? (
-                <Check className="w-3 h-3 text-success-fg" />
-              ) : (
-                <Copy className="w-3 h-3" />
-              )}
-            </button>
+            />
           </div>
         </div>
         <div className="min-w-0 sm:text-right">
@@ -69,9 +70,9 @@ export const LogDetailModal: React.FC<LogDetailModalProps> = ({
             {new Date(selectedLog.createdAt).toLocaleString()}
           </span>
         </div>
-      </div>
+      </Card>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-md skeuo-card-subtle">
+      <Card className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-md bg-surface-2 border-line-subtle">
         <div className="min-w-0">
           <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
             Endpoint
@@ -85,17 +86,18 @@ export const LogDetailModal: React.FC<LogDetailModalProps> = ({
             Model & Provider
           </span>
           <div className="flex items-center space-x-1.5 mt-0.5 flex-wrap">
-            <span
-              className={`text-[9px] px-1.5 py-0.2 rounded font-bold uppercase ${selectedLog.provider === "openai" ? "bg-success-bg text-success-fg" : "bg-warning-bg text-warning-fg"}`}
+            <Badge
+              tone={selectedLog.provider === "openai" ? "success" : "warning"}
+              className="uppercase"
             >
               {selectedLog.provider}
-            </span>
+            </Badge>
             <span className="font-mono text-fg break-all">{selectedLog.model}</span>
           </div>
         </div>
-      </div>
+      </Card>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-md skeuo-card-subtle text-center">
+      <Card className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-md bg-surface-2 border-line-subtle text-center">
         <div className="min-w-0">
           <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
             Prompt
@@ -128,9 +130,9 @@ export const LogDetailModal: React.FC<LogDetailModalProps> = ({
             {selectedLog.totalTokens.toLocaleString()}
           </span>
         </div>
-      </div>
+      </Card>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-md skeuo-card-subtle">
+      <Card className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-md bg-surface-2 border-line-subtle">
         <div className="min-w-0">
           <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
             Client Key
@@ -145,7 +147,7 @@ export const LogDetailModal: React.FC<LogDetailModalProps> = ({
           </span>
           <span className="font-mono text-fg block mt-0.5">{selectedLog.durationMs} ms</span>
         </div>
-      </div>
+      </Card>
 
       {selectedLog.errorMessage && (
         <div className="p-3 rounded-md bg-danger-bg border border-danger-border text-danger-fg">
@@ -158,13 +160,9 @@ export const LogDetailModal: React.FC<LogDetailModalProps> = ({
     </div>
 
     <div className="mt-5 flex justify-end">
-      <button
-        type="button"
-        onClick={() => onClose()}
-        className="skeuo-btn-primary px-4 py-2 rounded-md"
-      >
+      <Button variant="primary" onClick={() => onClose()}>
         Close
-      </button>
+      </Button>
     </div>
   </Modal>
 );

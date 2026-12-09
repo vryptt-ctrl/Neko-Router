@@ -7,6 +7,7 @@ import {
   type TelemetryLogItem,
   type UpstreamKeyItem,
 } from "../../lib/api";
+import { Badge, Button, Card, EmptyState, IconButton } from "../ui";
 import { GithubIcon, GoogleIcon, OpenAIIcon } from "../upstreams/icons";
 import { formatTimeAgo, getProviderTag } from "./utils";
 
@@ -350,38 +351,36 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
   }, [activeUpstreams]);
 
   return (
-    <div className="rounded-xl border border-line bg-canvas shadow-popover overflow-hidden relative">
+    <Card className="rounded-xl bg-canvas shadow-popover overflow-hidden relative">
       {/* Top Bar inside Visualization Box */}
       <div className="p-3.5 px-4 flex items-center justify-between border-b border-line bg-subtle">
         {/* Subtab Switcher: Overview / Details */}
         <div className="flex items-center p-0.5 rounded-lg bg-surface-3 border border-line text-xs">
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant={activeSubtab === "overview" ? "secondary" : "ghost"}
             onClick={() => setActiveSubtab("overview")}
-            className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "overview" ? "bg-surface-4 text-fg font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
           >
             Overview
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            size="sm"
+            variant={activeSubtab === "details" ? "secondary" : "ghost"}
             onClick={() => setActiveSubtab("details")}
-            className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "details" ? "bg-surface-4 text-fg font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
           >
             Details
-          </button>
+          </Button>
         </div>
 
         <div className="flex items-center space-x-3 text-xs text-fg-subtle">
-          <div className="flex items-center space-x-1.5">
+          <Badge tone="neutral" className="font-mono text-[11px]">
             <span
               className={`w-2 h-2 rounded-full inline-block ${activeUpstreamIds.length > 0 ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
             />
-            <span className="text-[11px] font-mono text-fg-muted">
-              {activeUpstreamIds.length > 0
-                ? `${activeUpstreamIds.length} Active Routing`
-                : `${activeUpstreams.length} Connected Nodes (Idle)`}
-            </span>
-          </div>
+            {activeUpstreamIds.length > 0
+              ? `${activeUpstreamIds.length} Active Routing`
+              : `${activeUpstreams.length} Connected Nodes (Idle)`}
+          </Badge>
         </div>
       </div>
 
@@ -418,30 +417,27 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
             role="toolbar"
             aria-label="Zoom controls"
           >
-            <button
-              type="button"
+            <IconButton
+              label="Zoom In"
+              variant="ghost"
+              size="sm"
+              icon={<Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
               onClick={handleZoomIn}
-              className="p-2 sm:p-1.5 text-fg-subtle hover:text-fg hover:bg-surface-3 rounded transition-colors"
-              title="Zoom In"
-            >
-              <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            </button>
-            <button
-              type="button"
+            />
+            <IconButton
+              label="Zoom Out"
+              variant="ghost"
+              size="sm"
+              icon={<Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
               onClick={handleZoomOut}
-              className="p-2 sm:p-1.5 text-fg-subtle hover:text-fg hover:bg-surface-3 rounded transition-colors"
-              title="Zoom Out"
-            >
-              <Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            </button>
-            <button
-              type="button"
+            />
+            <IconButton
+              label="Reset View"
+              variant="ghost"
+              size="sm"
+              icon={<Maximize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
               onClick={handleResetView}
-              className="p-2 sm:p-1.5 text-fg-subtle hover:text-fg hover:bg-surface-3 rounded transition-colors"
-              title="Reset View"
-            >
-              <Maximize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            </button>
+            />
           </div>
 
           {/* Transformable Canvas Stage: Origin (0,0) is anchored at exact 50% / 50% center of the canvas */}
@@ -581,13 +577,11 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
           {/* Request Rows */}
           <div className="flex-1 overflow-y-auto space-y-1 mt-1 pr-1 max-h-[360px]">
             {recentLogs.length === 0 ? (
-              <div className="py-12 text-center text-xs text-fg-muted">
-                <Clock className="w-5 h-5 text-fg-muted mx-auto mb-2" />
-                <span>No recent requests logged yet</span>
-                <p className="mt-1 text-[11px] text-fg-muted">
-                  Requests sent through your client key will appear here live.
-                </p>
-              </div>
+              <EmptyState
+                icon={<Clock className="w-5 h-5" />}
+                title="No recent requests logged yet"
+                description="Requests sent through your client key will appear here live."
+              />
             ) : (
               recentLogs.map((log) => {
                 const isOk = log.statusCode >= 200 && log.statusCode < 300;
@@ -647,20 +641,30 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
       {/* Bottom Bar: Metric Filter Toggles (Tokens / Cost) */}
       <div className="p-3 px-4 border-t border-line bg-subtle flex items-center justify-between">
         <div className="flex items-center space-x-1 p-0.5 rounded-md bg-surface-3 border border-line text-xs">
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={() => setGraphMetricView("tokens")}
-            className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "tokens" ? "bg-warning-solid text-fg-inverse font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
+            className={
+              graphMetricView === "tokens"
+                ? "bg-warning-solid text-fg-inverse font-semibold hover:bg-warning-solid"
+                : undefined
+            }
           >
             Tokens
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={() => setGraphMetricView("cost")}
-            className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "cost" ? "bg-warning-solid text-fg-inverse font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
+            className={
+              graphMetricView === "cost"
+                ? "bg-warning-solid text-fg-inverse font-semibold hover:bg-warning-solid"
+                : undefined
+            }
           >
             Cost
-          </button>
+          </Button>
         </div>
 
         <div className="text-[11px] text-fg-muted hidden sm:block">
@@ -670,6 +674,6 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
           Drag to pan canvas • Pinch to zoom
         </div>
       </div>
-    </div>
+    </Card>
   );
 };

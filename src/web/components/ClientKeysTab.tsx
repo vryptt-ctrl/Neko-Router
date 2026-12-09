@@ -13,6 +13,7 @@ import { RotateRouterKeyModal } from "./client-keys/RotateRouterKeyModal";
 import { RotateSecretKeyModal } from "./client-keys/RotateSecretKeyModal";
 import { RouterKeysTable } from "./client-keys/RouterKeysTable";
 import { SecretKeysTable } from "./client-keys/SecretKeysTable";
+import { Card } from "./ui/Card";
 import { useConfirm } from "./ui/ConfirmDialog";
 import { Skeleton, SkeletonRows } from "./ui/Skeleton";
 import { useToast } from "./ui/Toast";
@@ -245,7 +246,7 @@ export const ClientKeysTab: React.FC = () => {
         </div>
 
         {/* Conceptual separation explainer card */}
-        <div className="p-3.5 rounded-xl border border-line bg-surface-2">
+        <Card className="p-3.5 rounded-xl bg-surface-2 shadow-none">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {["secret", "router"].map((slot) => (
               <div key={slot} className="flex items-start space-x-2.5">
@@ -258,7 +259,7 @@ export const ClientKeysTab: React.FC = () => {
               </div>
             ))}
           </div>
-        </div>
+        </Card>
 
         {/* Key table: section header, toolbar, table header, rows */}
         <div className="space-y-4">
@@ -269,7 +270,7 @@ export const ClientKeysTab: React.FC = () => {
             </div>
             <Skeleton className="h-8 w-32" />
           </div>
-          <div className="skeuo-card overflow-hidden">
+          <Card className="overflow-hidden">
             <div className="flex items-center gap-6 border-b border-line bg-surface-2 px-5 py-3">
               <Skeleton className="h-3 w-3 rounded" />
               <Skeleton className="h-3 w-20" />
@@ -284,7 +285,7 @@ export const ClientKeysTab: React.FC = () => {
             <div className="p-4">
               <SkeletonRows rows={5} />
             </div>
-          </div>
+          </Card>
         </div>
       </div>
     );
