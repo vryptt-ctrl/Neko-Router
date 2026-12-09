@@ -6,7 +6,7 @@ import { apiRequest, type TelemetryLogItem } from "../lib/api";
 import { ToolLogsSection } from "./ToolLogsSection";
 import { LogDetailModal } from "./telemetry/LogDetailModal";
 import { RequestLogsTable } from "./telemetry/RequestLogsTable";
-import { Skeleton, SkeletonRows } from "./ui/Skeleton";
+import { Button, Skeleton, SkeletonRows } from "./ui";
 
 export const TelemetryTab: React.FC = () => {
   const [logs, setLogs] = useState<TelemetryLogItem[]>([]);
@@ -88,19 +88,19 @@ export const TelemetryTab: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <div className="flex items-center p-0.5 rounded-md skeuo-inset text-xs">
             {(["requests", "tools"] as const).map((section) => (
-              <button
+              <Button
                 key={section}
-                type="button"
+                size="sm"
+                variant={activeSection === section ? "secondary" : "ghost"}
                 onClick={() => setActiveSectionPersisted(section)}
-                className={`inline-flex items-center px-2.5 py-1 rounded transition-all font-medium cursor-pointer ${activeSection === section ? "skeuo-btn text-fg font-semibold shadow-xs" : "text-fg-muted hover:text-fg"}`}
               >
                 {section === "requests" ? (
-                  <Activity className="w-3 h-3 mr-1" />
+                  <Activity className="w-3 h-3" />
                 ) : (
-                  <Search className="w-3 h-3 mr-1" />
+                  <Search className="w-3 h-3" />
                 )}
                 {section === "requests" ? "Request Logs" : "Search & Fetch"}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
