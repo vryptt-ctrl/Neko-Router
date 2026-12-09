@@ -1,5 +1,6 @@
 import { Layers, LayoutGrid, Plus, Search, Table } from "lucide-react";
 import type React from "react";
+import { Button, IconButton, Input } from "../ui";
 
 interface ProviderHeaderProps {
   searchQuery: string;
@@ -33,52 +34,49 @@ export const ProviderHeader: React.FC<ProviderHeaderProps> = ({
       {/* Search Input */}
       <div className="relative">
         <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-2.5" />
-        <input
+        <Input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search providers..."
-          className="pl-8 pr-3 py-1.5 rounded-md skeuo-inset text-xs text-fg focus:outline-none focus:ring-1 focus:ring-ring w-40 sm:w-48"
+          className="w-40 pl-8 sm:w-48"
         />
       </div>
 
       {/* View Toggle */}
       <div className="flex items-center rounded-md border border-line p-0.5 bg-surface-2">
-        <button
-          type="button"
+        <IconButton
+          label="Card Grid View (9Router style)"
+          icon={<LayoutGrid className="w-3.5 h-3.5" />}
+          variant="ghost"
+          size="sm"
           onClick={() => setViewMode("grid")}
-          className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "grid" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
-          title="Card Grid View (9Router style)"
-        >
-          <LayoutGrid className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
+          className={`p-1.5 rounded text-xs ${viewMode === "grid" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
+        />
+        <IconButton
+          label="Table View"
+          icon={<Table className="w-3.5 h-3.5" />}
+          variant="ghost"
+          size="sm"
           onClick={() => setViewMode("table")}
-          className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "table" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
-          title="Table View"
-        >
-          <Table className="w-3.5 h-3.5" />
-        </button>
+          className={`p-1.5 rounded text-xs ${viewMode === "table" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
+        />
       </div>
 
-      <button
+      <Button
         type="button"
+        variant="secondary"
         onClick={() => openCreateModal("anthropic")}
-        className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-semibold text-warning-fg hover:border-warning-border inline-flex items-center space-x-1.5 cursor-pointer"
+        className="text-warning-fg hover:border-warning-border"
       >
         <Plus className="w-3.5 h-3.5" />
         <span>Add Anthropic Compatible</span>
-      </button>
+      </Button>
 
-      <button
-        type="button"
-        onClick={() => openCreateModal("openai")}
-        className="skeuo-btn-primary px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer"
-      >
+      <Button type="button" variant="primary" onClick={() => openCreateModal("openai")}>
         <Plus className="w-3.5 h-3.5" />
         <span>Add OpenAI Compatible</span>
-      </button>
+      </Button>
     </div>
   </div>
 );

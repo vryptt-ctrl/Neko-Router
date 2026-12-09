@@ -8,6 +8,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import type React from "react";
+import { Badge, Button, Card } from "../ui";
 import { Modal } from "../ui/Modal";
 import { GithubIcon } from "./icons";
 
@@ -61,14 +62,12 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
         <div>
           <h3 className="text-sm font-bold text-fg flex items-center space-x-1.5">
             <span>Connect GitHub Copilot</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-3 text-fg-muted font-semibold border border-line">
-              OAuth 2.0
-            </span>
+            <Badge tone="neutral">OAuth 2.0</Badge>
           </h3>
           <p className="text-[11px] text-fg-subtle">Device Code Authorization Flow</p>
         </div>
       </div>
-      <button
+      <Button
         type="button"
         onClick={onClose}
         className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
@@ -86,34 +85,28 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
         <AlertCircle className="w-6 h-6 mx-auto text-danger-fg" />
         <p className="font-semibold">{error}</p>
         <div className="flex items-center justify-center space-x-2 pt-1">
-          <button
-            type="button"
-            onClick={() => onRetry()}
-            className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
-          >
+          <Button type="button" variant="secondary" size="sm" onClick={() => onRetry()}>
             Try Again
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-1.5 rounded-md text-xs text-fg-subtle hover:text-fg cursor-pointer"
-          >
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Cancel
-          </button>
+          </Button>
         </div>
       </div>
     ) : deviceInfo ? (
       <div className="space-y-4">
         {/* Step 1: User Code */}
-        <div className="p-4 rounded-xl bg-surface-2 border border-line text-center space-y-2">
+        <Card className="rounded-xl bg-surface-2 p-4 text-center space-y-2">
           <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
             Step 1: Copy Verification Code
           </span>
           <div className="text-2xl font-mono font-extrabold tracking-widest text-fg select-all">
             {deviceInfo.user_code}
           </div>
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(deviceInfo.user_code);
@@ -121,7 +114,9 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
                 setTimeout(() => onCopiedChange(false), 3000);
               } catch (_e) {}
             }}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer transition-colors shadow-xs ${copied ? "bg-success-solid text-fg-inverse" : "bg-surface-3 text-fg hover:bg-surface-4 border border-line"}`}
+            className={
+              copied ? "bg-success-solid text-fg-inverse hover:bg-success-solid gap-1.5" : "gap-1.5"
+            }
           >
             {copied ? (
               <>
@@ -134,8 +129,8 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
                 <span>Copy Code</span>
               </>
             )}
-          </button>
-        </div>
+          </Button>
+        </Card>
 
         {/* Step 2: Open GitHub link */}
         <div className="space-y-2">
@@ -168,18 +163,20 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
                 <span className="w-2 h-2 rounded-full bg-success-solid animate-ping" />
                 <span className="text-[11px]">{statusText}</span>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => onCheckNow()}
                 disabled={checking}
-                className="skeuo-btn px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+                className="gap-1.5"
                 title="Click to check right away if you just approved on GitHub"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${checking ? "animate-spin text-success-fg" : ""}`}
                 />
                 <span>{checking ? "Checking authorization..." : "Check Authorization Now"}</span>
-              </button>
+              </Button>
             </div>
           )}
           {status === "success" && (
@@ -193,13 +190,9 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
     ) : null}
 
     <div className="flex justify-end pt-2">
-      <button
-        type="button"
-        onClick={onClose}
-        className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
-      >
+      <Button type="button" variant="secondary" onClick={onClose}>
         Close
-      </button>
+      </Button>
     </div>
   </Modal>
 );

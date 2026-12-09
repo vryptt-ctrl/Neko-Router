@@ -1,6 +1,7 @@
 import { ChevronRight, Cpu, KeyRound, Radio, Rocket, RotateCw, Sparkles } from "lucide-react";
 import type React from "react";
 import type { UpstreamKeyItem } from "../../lib/api";
+import { Badge, Button, Card } from "../ui";
 import { GithubIcon, OpenAIIcon } from "./icons";
 import { PRESET_PROVIDERS, type ProviderPreset } from "./presets";
 
@@ -54,12 +55,13 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
             const totalKeysCount = connected?.totalKeysCount ?? connected?.keyEntries?.length ?? 0;
 
             return (
-              <div
+              <Card
                 key={preset.id}
-                className="relative p-4 rounded-xl skeuo-card hover:border-line transition-all flex flex-col justify-between group"
+                className="relative p-4 hover:border-line transition-all flex flex-col justify-between group"
               >
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   onClick={() => {
                     if (connected) {
                       openConnectionsModal(connected);
@@ -67,7 +69,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                       openCreateModal(preset);
                     }
                   }}
-                  className="absolute inset-0 rounded-xl cursor-pointer"
+                  className="absolute inset-0 h-auto rounded-xl p-0 hover:bg-transparent"
                   aria-label={isConnected ? `Manage ${preset.name}` : `Set up ${preset.name}`}
                 />
                 <div className="pointer-events-none">
@@ -102,9 +104,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center space-x-1.5">
                           <h4 className="font-bold text-sm text-fg truncate">{preset.name}</h4>
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-4 text-fg-muted font-semibold border border-line-strong">
-                            {preset.badge || "OAuth Flow"}
-                          </span>
+                          <Badge tone="neutral">{preset.badge || "OAuth Flow"}</Badge>
                         </div>
                         <div className="flex items-center space-x-1.5 text-[11px] mt-0.5">
                           {isConnected ? (
@@ -129,18 +129,20 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
 
                 <div className="pointer-events-none mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
                   <div className="flex items-center space-x-2">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-4 text-fg-subtle font-mono flex items-center space-x-1">
+                    <Badge tone="neutral" className="gap-1 font-mono">
                       <RotateCw className="w-2.5 h-2.5" />
                       <span>Round-Robin</span>
-                    </span>
+                    </Badge>
                     {isConnected && connected && (
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={(e) => {
                           e.stopPropagation();
                           openModelsModal(connected);
                         }}
-                        className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer text-fg-muted hover:border-brand-500 pointer-events-auto"
+                        className="pointer-events-auto px-2 py-0.5 gap-1 text-[10px] font-medium text-fg-muted hover:border-brand-500"
                         title="Manage & toggle active models"
                       >
                         <Cpu className="w-3 h-3 text-brand-300" />
@@ -152,7 +154,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                         ) : (
                           <span className="text-fg-subtle italic">None</span>
                         )}
-                      </button>
+                      </Button>
                     )}
                   </div>
                   <span className="text-fg font-semibold group-hover:underline flex items-center space-x-1">
@@ -168,7 +170,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                     <ChevronRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
-              </div>
+              </Card>
             );
           })}
       </div>
@@ -209,12 +211,13 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                 0);
 
             return (
-              <div
+              <Card
                 key={preset.id}
-                className="relative p-4 rounded-xl skeuo-card hover:border-line transition-all flex flex-col justify-between group"
+                className="relative p-4 hover:border-line transition-all flex flex-col justify-between group"
               >
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   onClick={() => {
                     if (isFollow) {
                       openPassThroughModal(connected || null);
@@ -226,7 +229,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                       }
                     }
                   }}
-                  className="absolute inset-0 rounded-xl cursor-pointer"
+                  className="absolute inset-0 h-auto rounded-xl p-0 hover:bg-transparent"
                   aria-label={
                     isFollow
                       ? `Configure ${preset.name} pass-through`
@@ -261,9 +264,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center space-x-1.5">
                           <h4 className="font-bold text-sm text-fg truncate">{preset.name}</h4>
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface-4 text-fg-muted font-semibold border border-line-strong">
-                            {preset.badge || "API Provider"}
-                          </span>
+                          <Badge tone="neutral">{preset.badge || "API Provider"}</Badge>
                         </div>
                         <div className="flex items-center space-x-1.5 text-[11px] mt-0.5">
                           {isFollow ? (
@@ -307,22 +308,24 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
 
                 <div className="pointer-events-none mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
                   <div className="flex items-center space-x-2">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-4 text-fg-subtle font-mono flex items-center space-x-1">
+                    <Badge tone="neutral" className="gap-1 font-mono">
                       {isFollow ? (
                         <Radio className="w-2.5 h-2.5 text-brand-300" />
                       ) : (
                         <RotateCw className="w-2.5 h-2.5" />
                       )}
                       <span>{isFollow ? "Pass-Through Mode" : "Round-Robin"}</span>
-                    </span>
+                    </Badge>
                     {isConnected && connected && !isFollow && (
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={(e) => {
                           e.stopPropagation();
                           openModelsModal(connected);
                         }}
-                        className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer text-fg-muted hover:border-brand-500 pointer-events-auto"
+                        className="pointer-events-auto px-2 py-0.5 gap-1 text-[10px] font-medium text-fg-muted hover:border-brand-500"
                         title="Manage & view models"
                       >
                         <Cpu className="w-3 h-3 text-brand-300" />
@@ -334,7 +337,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                         ) : (
                           <span className="text-fg-subtle italic">None</span>
                         )}
-                      </button>
+                      </Button>
                     )}
                   </div>
                   <span className="text-fg font-semibold group-hover:underline flex items-center space-x-1">
@@ -350,7 +353,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                     <ChevronRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
-              </div>
+              </Card>
             );
           })}
       </div>

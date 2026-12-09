@@ -3,11 +3,8 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Loader2,
   Plus,
   Rocket,
-  ToggleLeft,
-  ToggleRight,
   Trash2,
   UploadCloud,
   Wifi,
@@ -15,6 +12,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import type { UpstreamKeyItem } from "../../lib/api";
+import { Badge, Button, Field, IconButton, Input, Select, Textarea, Toggle } from "../ui";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { Modal } from "../ui/Modal";
 import { GithubIcon, GoogleIcon, OpenAIIcon } from "./icons";
@@ -123,7 +121,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
       {/* Window Top Controls style matching 9Router */}
       <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
         <div className="flex items-center space-x-1.5">
-          <button
+          <Button
             type="button"
             onClick={onClose}
             className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
@@ -167,14 +165,16 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                   <Rocket className="w-4 h-4 text-brand-300 shrink-0" />
                   <span>Antigravity</span>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="primary"
+                  size="sm"
                   onClick={() => onStartAntigravityOAuth()}
-                  className="px-2.5 py-1 rounded bg-brand hover:bg-brand-hover text-fg font-semibold text-[11px] inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                  className="gap-1.5 font-semibold"
                 >
                   <GoogleIcon className="w-3.5 h-3.5" />
                   <span>+ Login via Google</span>
-                </button>
+                </Button>
               </div>
               <p className="text-[11px] text-fg-subtle leading-relaxed">
                 Connect your Google accounts via Cloud Code OAuth. Store multiple accounts below and
@@ -204,14 +204,16 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                   <OpenAIIcon className="w-4 h-4 text-success-fg shrink-0" />
                   <span>OpenAI Codex</span>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="primary"
+                  size="sm"
                   onClick={() => onStartCodexOAuth()}
-                  className="px-2.5 py-1 rounded bg-success-solid hover:bg-success-solid text-fg-inverse font-semibold text-[11px] inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                  className="gap-1.5 bg-success-solid font-semibold text-fg-inverse hover:bg-success-solid"
                 >
                   <OpenAIIcon className="w-3.5 h-3.5 text-fg" />
                   <span>+ Login via OpenAI</span>
-                </button>
+                </Button>
               </div>
               <p className="text-[11px] text-fg-subtle leading-relaxed">
                 Connect your OpenAI accounts via Codex CLI OAuth. Store multiple ChatGPT accounts
@@ -241,14 +243,16 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                   <GithubIcon className="w-4 h-4 text-fg shrink-0" />
                   <span>GitHub Copilot</span>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onStartCopilotOAuth()}
-                  className="px-2.5 py-1 rounded bg-surface-2 text-fg hover:bg-surface-3 font-semibold text-[11px] inline-flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                  className="gap-1.5 font-semibold"
                 >
                   <GithubIcon className="w-3.5 h-3.5 text-fg" />
                   <span>+ Login via GitHub</span>
-                </button>
+                </Button>
               </div>
               <p className="text-[11px] text-fg-subtle leading-relaxed">
                 Connect your GitHub account via Device Code OAuth. Store multiple GitHub Copilot
@@ -308,25 +312,22 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
               <div>
                 <div className="font-bold text-sm text-fg flex items-center space-x-2">
                   <span>{activePreset.name}</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-brand-subtle text-brand-300 font-semibold border border-brand-500">
-                    {activePreset.badge || "Template Provider"}
-                  </span>
+                  <Badge tone="brand">{activePreset.badge || "Template Provider"}</Badge>
                 </div>
                 <div className="font-mono text-[11px] text-fg-subtle mt-0.5">{baseUrl}</div>
               </div>
             </div>
-            <span className="text-[10px] text-success-fg font-semibold px-2 py-0.5 rounded bg-success-bg border border-success-border">
-              Template Preconfigured
-            </span>
+            <Badge tone="success">Template Preconfigured</Badge>
           </div>
         ) : !isAccountMode ? (
           <>
             {/* Name */}
-            <div>
-              <label htmlFor="provider-form-name" className="block font-medium text-fg-muted mb-1">
-                Name *
-              </label>
-              <input
+            <Field
+              label="Name *"
+              htmlFor="provider-form-name"
+              hint="Required. A friendly label for this node."
+            >
+              <Input
                 id="provider-form-name"
                 type="text"
                 required
@@ -335,63 +336,45 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                 placeholder={
                   provider === "openai" ? "OpenAI Compatible (Prod)" : "Anthropic Compatible"
                 }
-                className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
               />
-              <p className="mt-1 text-[10px] text-fg-subtle">
-                Required. A friendly label for this node.
-              </p>
-            </div>
+            </Field>
 
             {/* Prefix */}
-            <div>
-              <label
-                htmlFor="provider-form-prefix"
-                className="block font-medium text-fg-muted mb-1"
-              >
-                Prefix (optional)
-              </label>
-              <input
+            <Field
+              label="Prefix (optional)"
+              htmlFor="provider-form-prefix"
+              hint="Optional. Used as the provider prefix for model IDs (e.g. codex/gpt-5.4)."
+            >
+              <Input
                 id="provider-form-prefix"
                 type="text"
                 value={prefix}
                 onChange={(e) => setPrefix(e.target.value)}
                 placeholder="e.g. oc-prod"
-                className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring"
+                className="font-mono"
               />
-              <p className="mt-1 text-[10px] text-fg-subtle">
-                Optional. Used as the provider prefix for model IDs (e.g. codex/gpt-5.4).
-              </p>
-            </div>
+            </Field>
 
             {/* API Type */}
-            <div>
-              <label
-                htmlFor="provider-form-api-type"
-                className="block font-medium text-fg-muted mb-1"
-              >
-                API Type
-              </label>
-              <select
+            <Field label="API Type" htmlFor="provider-form-api-type">
+              <Select
                 id="provider-form-api-type"
                 value={apiType}
                 onChange={(e) => setApiType(e.target.value)}
-                className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
               >
                 <option value="Chat Completions">Chat Completions</option>
                 <option value="Anthropic Messages">Messages API</option>
                 <option value="Completions">Completions</option>
-              </select>
-            </div>
+              </Select>
+            </Field>
 
             {/* Base URL */}
-            <div>
-              <label
-                htmlFor="provider-form-base-url"
-                className="block font-medium text-fg-muted mb-1"
-              >
-                Base URL *
-              </label>
-              <input
+            <Field
+              label="Base URL *"
+              htmlFor="provider-form-base-url"
+              hint="Use the base URL (ending in /v1 for OpenAI compatible)."
+            >
+              <Input
                 id="provider-form-base-url"
                 type="url"
                 required
@@ -400,12 +383,9 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                 placeholder={
                   provider === "openai" ? "https://api.openai.com/v1" : "https://api.anthropic.com"
                 }
-                className="w-full px-3 py-2 rounded-md skeuo-inset font-mono text-fg focus:outline-none focus:ring-1 focus:ring-ring"
+                className="font-mono"
               />
-              <p className="mt-1 text-[10px] text-fg-subtle">
-                Use the base URL (ending in /v1 for OpenAI compatible).
-              </p>
-            </div>
+            </Field>
           </>
         ) : null}
 
@@ -445,18 +425,9 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
             {/* Round Robin toggle */}
             <div className="flex items-center space-x-1.5">
               <span className="text-[11px] font-medium text-fg-subtle">Round Robin</span>
-              <button
-                type="button"
-                onClick={() => setRoundRobin(!roundRobin)}
-                className="p-1 cursor-pointer"
-                title="Rotate requests across active accounts/keys in this pool"
-              >
-                {roundRobin ? (
-                  <ToggleRight className="w-5 h-5 text-success-fg" />
-                ) : (
-                  <ToggleLeft className="w-5 h-5 text-fg-subtle" />
-                )}
-              </button>
+              <span title="Rotate requests across active accounts/keys in this pool">
+                <Toggle checked={roundRobin} onChange={setRoundRobin} label="Round Robin" />
+              </span>
             </div>
           </div>
 
@@ -467,7 +438,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                 className={`p-2.5 rounded-lg border transition-all ${k.isActive ? "skeuo-card-subtle border-line" : "bg-surface-2 border-dashed border-line opacity-60"}`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <input
+                  <Input
                     type="text"
                     value={k.name}
                     onChange={(e) => onKeyNameChange(idx, e.target.value)}
@@ -480,35 +451,30 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                             : `@github-account-${idx + 1}`
                         : `Key #${idx + 1}`
                     }
-                    className="text-xs font-semibold px-2 py-0.5 rounded bg-surface-3 border border-line text-fg flex-1 max-w-[200px]"
+                    className="h-auto max-w-[200px] flex-1 bg-surface-3 px-2 py-0.5 text-xs font-semibold"
                   />
 
                   <div className="flex items-center space-x-1">
-                    <button
-                      type="button"
-                      onClick={() => onToggleKeyActive(idx)}
-                      className="p-0.5 cursor-pointer"
-                      title={k.isActive ? "Disable account" : "Enable account"}
-                    >
-                      {k.isActive ? (
-                        <ToggleRight className="w-5 h-5 text-success-fg" />
-                      ) : (
-                        <ToggleLeft className="w-5 h-5 text-fg-subtle" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
+                    <span title={k.isActive ? "Disable account" : "Enable account"}>
+                      <Toggle
+                        checked={k.isActive}
+                        onChange={() => onToggleKeyActive(idx)}
+                        label={k.isActive ? "Disable account" : "Enable account"}
+                      />
+                    </span>
+                    <IconButton
+                      label={formKeys.length > 1 ? "Remove this key" : "Clear this key"}
+                      icon={<Trash2 className="w-3.5 h-3.5" />}
+                      variant="ghost"
+                      size="sm"
                       onClick={() => onRemoveKey(idx)}
-                      className="p-1 text-fg-subtle hover:text-danger-fg cursor-pointer transition-colors"
-                      title={formKeys.length > 1 ? "Remove this key" : "Clear this key"}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                      className="text-fg-subtle hover:text-danger-fg"
+                    />
                   </div>
                 </div>
 
                 <div className="relative">
-                  <input
+                  <Input
                     type={k.showSecret ? "text" : "password"}
                     required
                     value={k.key}
@@ -526,7 +492,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                           ? "sk-proj-... (or paste multiple keys)"
                           : "sk-ant-..."
                     }
-                    className="w-full px-3 py-1.5 pr-8 pl-7 rounded-md skeuo-inset font-mono text-xs text-fg"
+                    className="pl-7 pr-8 font-mono"
                   />
                   {isAccountMode ? (
                     isCurrentAntigravityPreset ? (
@@ -541,17 +507,20 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                   ) : (
                     <KeyRound className="w-3.5 h-3.5 text-fg-subtle absolute left-2 top-2" />
                   )}
-                  <button
-                    type="button"
+                  <IconButton
+                    label={k.showSecret ? "Hide secret" : "Show secret"}
+                    icon={
+                      k.showSecret ? (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5" />
+                      )
+                    }
+                    variant="ghost"
+                    size="sm"
                     onClick={() => onToggleShowSecret(idx)}
-                    className="absolute right-2 top-1.5 text-fg-subtle hover:text-fg-muted cursor-pointer"
-                  >
-                    {k.showSecret ? (
-                      <EyeOff className="w-3.5 h-3.5" />
-                    ) : (
-                      <Eye className="w-3.5 h-3.5" />
-                    )}
-                  </button>
+                    className="absolute right-2 top-1.5 h-auto w-auto p-0.5 text-fg-subtle hover:text-fg-muted"
+                  />
                 </div>
               </div>
             ))}
@@ -561,49 +530,59 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
             <div className="flex items-center space-x-3">
               {isAccountMode &&
                 (isCurrentAntigravityPreset ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="sm"
                     onClick={() => onStartAntigravityOAuth()}
-                    className="inline-flex items-center space-x-1 text-[11px] font-semibold text-fg bg-brand px-2.5 py-0.5 rounded hover:bg-brand-hover cursor-pointer shadow-xs"
+                    className="h-auto gap-1 px-2.5 py-0.5 text-[11px] font-semibold"
                   >
                     <GoogleIcon className="w-3 h-3" />
                     <span>+ Login via Google</span>
-                  </button>
+                  </Button>
                 ) : isCurrentCodexPreset ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="sm"
                     onClick={() => onStartCodexOAuth()}
-                    className="inline-flex items-center space-x-1 text-[11px] font-semibold text-fg-inverse bg-success-solid px-2.5 py-0.5 rounded hover:bg-success-solid cursor-pointer shadow-xs"
+                    className="h-auto gap-1 bg-success-solid px-2.5 py-0.5 text-[11px] font-semibold text-fg-inverse hover:bg-success-solid"
                   >
                     <OpenAIIcon className="w-3 h-3" />
                     <span>+ Login via OpenAI</span>
-                  </button>
+                  </Button>
                 ) : isCurrentCopilotPreset ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => onStartCopilotOAuth()}
-                    className="inline-flex items-center space-x-1 text-[11px] font-semibold text-fg bg-surface-3 px-2 py-0.5 rounded hover:bg-surface-4 cursor-pointer"
+                    className="h-auto gap-1 px-2 py-0.5 text-[11px] font-semibold"
                   >
                     <GithubIcon className="w-3 h-3" />
                     <span>+ Login via GitHub</span>
-                  </button>
+                  </Button>
                 ) : null)}
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={onAddKey}
-                className="inline-flex items-center space-x-1 text-[11px] font-medium text-brand-300 hover:underline cursor-pointer"
+                className="h-auto gap-1 p-0 text-[11px] font-medium text-brand-300 hover:bg-transparent hover:underline"
               >
                 <Plus className="w-3 h-3" />
                 <span>{isAccountMode ? "Add Manual Token Row" : "Add Key Row"}</span>
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setIsBulkPasteOpen(!isBulkPasteOpen)}
-                className="inline-flex items-center space-x-1 text-[11px] font-medium text-fg-subtle hover:underline cursor-pointer"
+                className="h-auto gap-1 p-0 text-[11px] font-medium text-fg-subtle hover:bg-transparent hover:underline"
               >
                 <UploadCloud className="w-3 h-3" />
                 <span>{isAccountMode ? "Bulk Paste Multiple Accounts" : "Bulk Paste Keys"}</span>
-              </button>
+              </Button>
             </div>
             <span className="text-[10px] text-fg-subtle italic">
               {isAccountMode
@@ -625,15 +604,17 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                     {isAccountMode ? "Bulk Paste Multiple Accounts" : "Paste Multiple Keys"}
                   </span>
                 </span>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setIsBulkPasteOpen(false)}
-                  className="text-fg-subtle hover:text-fg-muted text-xs cursor-pointer"
+                  className="h-auto p-0 text-xs text-fg-subtle hover:bg-transparent hover:text-fg-muted"
                 >
                   Close
-                </button>
+                </Button>
               </div>
-              <textarea
+              <Textarea
                 rows={4}
                 value={bulkPasteText}
                 onChange={(e) => setBulkPasteText(e.target.value)}
@@ -646,16 +627,12 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                         : "@user1:ghu_xxxx...\n@user2:ghu_yyyy...\nor paste tokens directly one per line..."
                     : "Paste keys here (one per line, comma separated, or Label: Key)..."
                 }
-                className="w-full px-2.5 py-1.5 rounded bg-surface-3 border border-line text-xs font-mono text-fg"
+                className="bg-surface-3 font-mono"
               />
               <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={onBulkPasteIntoForm}
-                  className="skeuo-btn-primary px-3 py-1 rounded text-xs font-medium cursor-pointer"
-                >
+                <Button type="button" variant="primary" size="sm" onClick={onBulkPasteIntoForm}>
                   {isAccountMode ? "Add to Account List" : "Append to Form"}
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -663,19 +640,17 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
 
         {/* Check button & result (matching 9Router screenshot 3) */}
         <div className="pt-2">
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={onCheckConnection}
             disabled={checkingConnection}
-            className="skeuo-btn px-4 py-1.5 rounded-md text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
+            loading={checkingConnection}
+            className="gap-1.5 font-semibold"
           >
-            {checkingConnection ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-400" />
-            ) : (
-              <Wifi className="w-3.5 h-3.5 text-fg-subtle" />
-            )}
+            {!checkingConnection && <Wifi className="w-3.5 h-3.5 text-fg-subtle" />}
             <span>{checkingConnection ? "Checking..." : "Check"}</span>
-          </button>
+          </Button>
 
           {checkStatus && (
             <div
@@ -698,8 +673,9 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
         {/* Modal Actions */}
         <div className="flex items-center justify-between pt-3 border-t border-line">
           {editingUpstream ? (
-            <button
+            <Button
               type="button"
+              variant="secondary"
               onClick={async () => {
                 const ok = await confirmDialog({
                   title: "Delete provider?",
@@ -712,29 +688,21 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                   onClose();
                 }
               }}
-              className="px-3 py-2 rounded-md text-xs font-semibold text-danger-fg hover:bg-danger-bg border border-danger-border cursor-pointer flex items-center space-x-1"
+              className="gap-1 text-danger-fg hover:bg-danger-bg border-danger-border"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Delete Provider</span>
-            </button>
+            </Button>
           ) : (
             <div />
           )}
           <div className="flex items-center space-x-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="skeuo-btn px-4 py-2 rounded-md text-xs font-medium cursor-pointer"
-            >
+            <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="skeuo-btn-primary px-5 py-2 rounded-md text-xs font-semibold cursor-pointer"
-            >
+            </Button>
+            <Button type="submit" variant="primary" disabled={saving}>
               {saving ? "Saving..." : editingUpstream ? "Save Changes" : "Create"}
-            </button>
+            </Button>
           </div>
         </div>
       </form>

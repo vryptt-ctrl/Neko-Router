@@ -1,6 +1,7 @@
 import { AlertCircle, Cpu, RefreshCw, Search } from "lucide-react";
 import type React from "react";
 import type { UpstreamKeyItem, UpstreamModelItem } from "../../lib/api";
+import { Badge, Button, Card, EmptyState, Input, Toggle } from "../ui";
 import { Modal } from "../ui/Modal";
 
 interface ModelsModalProps {
@@ -43,7 +44,7 @@ export const ModelsModal: React.FC<ModelsModalProps> = ({
   >
     <div className="flex items-center space-x-3 pb-3 border-b border-line">
       <div className="flex items-center space-x-1.5">
-        <button
+        <Button
           type="button"
           onClick={onClose}
           className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
@@ -79,63 +80,64 @@ export const ModelsModal: React.FC<ModelsModalProps> = ({
     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 mb-3">
       <div className="relative flex-1">
         <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-3 top-2.5" />
-        <input
+        <Input
           type="text"
           value={modelsSearch}
           onChange={(e) => onModelsSearchChange(e.target.value)}
           placeholder="Filter models (e.g. 4o, sonnet)..."
-          className="w-full pl-8 pr-3 py-1.5 rounded-md skeuo-inset text-xs text-fg focus:outline-none focus:ring-1 focus:ring-ring"
+          className="pl-8"
         />
       </div>
 
       <div className="flex items-center space-x-2">
-        <button
+        <Button
           type="button"
+          variant="primary"
+          size="sm"
           onClick={onFetchModels}
           disabled={fetchingModels}
-          className="skeuo-btn-primary px-3 py-1.5 rounded-md text-xs font-medium flex items-center space-x-1.5 shrink-0 cursor-pointer"
+          className="gap-1.5 shrink-0"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${fetchingModels ? "animate-spin" : ""}`} />
           <span>{fetchingModels ? "Fetching..." : "Fetch Models from Provider"}</span>
-        </button>
+        </Button>
 
         {modelsList.length > 0 && (
           <div className="flex items-center space-x-1">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => onToggleAllModels(true)}
-              className="skeuo-btn px-2 py-1.5 rounded-md text-[11px] font-medium cursor-pointer"
+              className="px-2 text-[11px]"
               title="Turn ON all models"
             >
               Enable All
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => onToggleAllModels(false)}
-              className="skeuo-btn px-2 py-1.5 rounded-md text-[11px] font-medium text-danger-fg cursor-pointer"
+              className="px-2 text-[11px] text-danger-fg"
               title="Turn OFF all models"
             >
               Disable All
-            </button>
+            </Button>
           </div>
         )}
       </div>
     </div>
 
-    <div className="flex-1 overflow-y-auto min-h-[220px] max-h-[360px] border border-line rounded-md p-1 divide-y divide-line-subtle">
+    <Card className="flex-1 overflow-y-auto min-h-[220px] max-h-[360px] rounded-md p-1 divide-y divide-line-subtle shadow-none">
       {modelsList.length === 0 ? (
-        <div className="py-12 text-center text-xs text-fg-muted">
-          <Cpu className="w-8 h-8 mx-auto mb-2 opacity-30" />
-          <p className="font-semibold text-fg-muted">No models discovered yet</p>
-          <p className="mt-1 text-[11px]">
-            Click <strong>"Fetch Models from Provider"</strong> above to auto-discover all models
-            supported by this upstream.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Cpu className="w-8 h-8" />}
+          title="No models discovered yet"
+          description='Click "Fetch Models from Provider" above to auto-discover all models supported by this upstream.'
+        />
       ) : filteredModels.length === 0 ? (
-        <div className="py-8 text-center text-xs text-fg-subtle">
-          No models matching "{modelsSearch}"
-        </div>
+        <EmptyState title={`No models matching "${modelsSearch}"`} className="py-8" />
       ) : (
         filteredModels.map((m) => (
           <div
@@ -154,41 +156,29 @@ export const ModelsModal: React.FC<ModelsModalProps> = ({
             </div>
 
             <div className="flex items-center space-x-3 shrink-0">
-              <span
-                className={`text-[10px] font-semibold px-2 py-0.5 rounded ${m.enabled ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-3 text-fg-subtle"}`}
-              >
+              <Badge tone={m.enabled ? "success" : "neutral"}>
                 {m.enabled ? "ENABLED" : "OFF"}
-              </span>
+              </Badge>
 
-              <button
-                type="button"
-                role="switch"
-                aria-checked={m.enabled}
+              <Toggle
+                checked={m.enabled}
+                onChange={() => onToggleModel(m.id, m.enabled)}
                 disabled={togglingModelId === m.id}
-                onClick={() => onToggleModel(m.id, m.enabled)}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-150 ease-in-out focus:outline-none ${m.enabled ? "bg-success-solid shadow-[var(--highlight-top)]" : "bg-surface-3"}`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-2 shadow-sm ring-0 transition duration-150 ease-in-out ${m.enabled ? "translate-x-4" : "translate-x-0"}`}
-                />
-              </button>
+                label={`${m.enabled ? "Disable" : "Enable"} ${m.id}`}
+              />
             </div>
           </div>
         ))
       )}
-    </div>
+    </Card>
 
     <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
       <span className="text-fg-subtle text-[11px]">
         Showing {filteredModels.length} of {modelsList.length} models
       </span>
-      <button
-        type="button"
-        onClick={onClose}
-        className="skeuo-btn-primary px-4 py-1.5 rounded-md font-semibold text-xs cursor-pointer"
-      >
+      <Button type="button" variant="primary" onClick={onClose}>
         Done
-      </button>
+      </Button>
     </div>
   </Modal>
 );
