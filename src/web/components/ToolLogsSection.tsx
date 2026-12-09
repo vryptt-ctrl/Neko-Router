@@ -1,6 +1,7 @@
 import { Activity, Check, Copy, Globe, Loader2, Search, X } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
+import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type ToolLogItem } from "../lib/api";
 
 function formatCount(value: number): string {
@@ -13,7 +14,6 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
   const [logs, setLogs] = useState<ToolLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState<ToolLogItem | null>(null);
-  const [copiedId, setCopiedId] = useState(false);
 
   const loadLogs = async () => {
     setLoading(true);
@@ -33,11 +33,8 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
     return () => clearInterval(interval);
   }, [refreshKey]);
 
-  const handleCopyLogId = (id: string) => {
-    navigator.clipboard.writeText(id);
-    setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
-  };
+  const { copied: copiedLogId, copy: copyLogId } = useCopyToClipboard<boolean>();
+  const handleCopyLogId = (id: string) => copyLogId(id, true);
 
   return (
     <div className="space-y-4">
@@ -191,7 +188,7 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
                       className="text-fg-subtle hover:text-fg shrink-0 p-1 rounded hover:bg-surface-3 transition-colors cursor-pointer"
                       title="Copy Log ID"
                     >
-                      {copiedId ? (
+                      {copiedLogId ? (
                         <Check className="w-3 h-3 text-success-fg" />
                       ) : (
                         <Copy className="w-3 h-3" />

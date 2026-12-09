@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import {
   apiRequest,
   type UpstreamKeyEntryItem,
@@ -86,7 +87,6 @@ export const UpstreamKeysTab: React.FC = () => {
   const [addingConnError, setAddingConnError] = useState("");
   const [editingKeyId, setEditingKeyId] = useState<string | null>(null);
   const [editingKeyName, setEditingKeyName] = useState("");
-  const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
   const [revealedKeyIds, setRevealedKeyIds] = useState<Record<string, boolean>>({});
   const [selectedConnKeyIds, setSelectedConnKeyIds] = useState<Set<string>>(new Set());
   const [deletingBatch, setDeletingBatch] = useState(false);
@@ -1717,11 +1717,11 @@ export const UpstreamKeysTab: React.FC = () => {
     }
   };
 
+  const { copied: copiedKeyId, copy: copyKeyToClipboard } = useCopyToClipboard(1800);
+
   const handleCopyKey = (keyId: string, keyVal?: string) => {
     if (!keyVal) return;
-    navigator.clipboard.writeText(keyVal);
-    setCopiedKeyId(keyId);
-    setTimeout(() => setCopiedKeyId(null), 1800);
+    void copyKeyToClipboard(keyVal, keyId);
   };
 
   const toggleRevealKey = (keyId: string) => {
