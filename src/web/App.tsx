@@ -14,6 +14,7 @@ import { Sidebar } from "./components/Sidebar";
 import { TelemetryTab } from "./components/TelemetryTab";
 import { Topbar } from "./components/Topbar";
 import { UpstreamKeysTab } from "./components/UpstreamKeysTab";
+import { ConfirmProvider } from "./components/ui/ConfirmDialog";
 import { ToastProvider } from "./components/ui/Toast";
 import { type AuthStatus, apiRequest } from "./lib/api";
 
@@ -309,48 +310,50 @@ export const App: React.FC = () => {
 
   return (
     <ToastProvider>
-      <div className="h-screen flex bg-canvas text-fg overflow-hidden">
-        <Sidebar
-          activeTab={activeTab}
-          setActiveTab={handleTabChange}
-          isOpen={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
-          currentUser={authStatus?.user}
-          collapsed={sidebarCollapsed}
-        />
-
-        <div
-          className={`flex-1 flex flex-col min-w-0 min-h-0 h-screen transition-[padding-left] duration-200 ${
-            sidebarCollapsed ? "lg:pl-[72px]" : "lg:pl-64"
-          }`}
-        >
-          <Topbar
-            group={currentMeta.group}
-            title={currentMeta.title}
-            onOpenSidebar={() => setSidebarOpen(true)}
-            collapsed={sidebarCollapsed}
-            onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
+      <ConfirmProvider>
+        <div className="h-screen flex bg-canvas text-fg overflow-hidden">
+          <Sidebar
+            activeTab={activeTab}
+            setActiveTab={handleTabChange}
+            isOpen={sidebarOpen}
+            onClose={() => setSidebarOpen(false)}
             currentUser={authStatus?.user}
-            onLogout={handleLogout}
-            onNavigate={handleTabChange}
+            collapsed={sidebarCollapsed}
           />
 
-          <main className="flex-1 min-h-0 overflow-y-auto">
-            <div className="max-w-[1440px] mx-auto w-full p-4 sm:p-6 lg:p-8">
-              {activeTab === "dashboard" && <DashboardTab />}
-              {activeTab === "client-keys" && <ClientKeysTab />}
-              {activeTab === "upstream-keys" && <UpstreamKeysTab />}
-              {activeTab === "model-list" && <ModelsTab />}
-              {activeTab === "telemetry" && <TelemetryTab />}
-              {activeTab === "database" && <DatabaseSettingsTab />}
-              {activeTab === "playground" && <PlaygroundTab />}
-              {activeTab === "access" && authStatus?.user && (
-                <AccessTab currentUser={authStatus.user} />
-              )}
-            </div>
-          </main>
+          <div
+            className={`flex-1 flex flex-col min-w-0 min-h-0 h-screen transition-[padding-left] duration-200 ${
+              sidebarCollapsed ? "lg:pl-[72px]" : "lg:pl-64"
+            }`}
+          >
+            <Topbar
+              group={currentMeta.group}
+              title={currentMeta.title}
+              onOpenSidebar={() => setSidebarOpen(true)}
+              collapsed={sidebarCollapsed}
+              onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
+              currentUser={authStatus?.user}
+              onLogout={handleLogout}
+              onNavigate={handleTabChange}
+            />
+
+            <main className="flex-1 min-h-0 overflow-y-auto">
+              <div className="max-w-[1440px] mx-auto w-full p-4 sm:p-6 lg:p-8">
+                {activeTab === "dashboard" && <DashboardTab />}
+                {activeTab === "client-keys" && <ClientKeysTab />}
+                {activeTab === "upstream-keys" && <UpstreamKeysTab />}
+                {activeTab === "model-list" && <ModelsTab />}
+                {activeTab === "telemetry" && <TelemetryTab />}
+                {activeTab === "database" && <DatabaseSettingsTab />}
+                {activeTab === "playground" && <PlaygroundTab />}
+                {activeTab === "access" && authStatus?.user && (
+                  <AccessTab currentUser={authStatus.user} />
+                )}
+              </div>
+            </main>
+          </div>
         </div>
-      </div>
+      </ConfirmProvider>
     </ToastProvider>
   );
 };

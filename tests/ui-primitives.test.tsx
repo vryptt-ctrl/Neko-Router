@@ -3,7 +3,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Badge } from "../src/web/components/ui/Badge";
 import { Button } from "../src/web/components/ui/Button";
-import { ConfirmDialog } from "../src/web/components/ui/ConfirmDialog";
+import { ConfirmDialog, ConfirmProvider, useConfirm } from "../src/web/components/ui/ConfirmDialog";
 import { EmptyState } from "../src/web/components/ui/EmptyState";
 import { Field, Input } from "../src/web/components/ui/Input";
 import { Modal } from "../src/web/components/ui/Modal";
@@ -103,6 +103,26 @@ describe("ConfirmDialog", () => {
     expect(html).toContain("This cannot be undone.");
     expect(html).toContain("Delete");
     expect(html).toContain("Cancel");
+  });
+});
+
+describe("ConfirmProvider", () => {
+  test("renders children and nothing else while idle", () => {
+    const html = renderToStaticMarkup(
+      <ConfirmProvider>
+        <span>app</span>
+      </ConfirmProvider>
+    );
+    expect(html).toContain("app");
+    expect(html).not.toContain('role="dialog"');
+  });
+
+  test("useConfirm outside a provider throws", () => {
+    const Probe = () => {
+      useConfirm();
+      return null;
+    };
+    expect(() => renderToStaticMarkup(<Probe />)).toThrow("ConfirmProvider");
   });
 });
 
