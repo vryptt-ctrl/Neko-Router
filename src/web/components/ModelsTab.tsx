@@ -1,14 +1,4 @@
-import {
-  Activity,
-  AlertTriangle,
-  Boxes,
-  Check,
-  Copy,
-  Gauge,
-  Hash,
-  Loader2,
-  Zap,
-} from "lucide-react";
+import { Activity, AlertTriangle, Boxes, Check, Copy, Gauge, Hash, Zap } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
@@ -19,6 +9,7 @@ import { ModelAliasesCard } from "./models/ModelAliasesCard";
 import { ModelsFilters } from "./models/ModelsFilters";
 import { ModelsListView } from "./models/ModelsListView";
 import { normalizeModelForView } from "./models/normalize";
+import { Skeleton } from "./ui/Skeleton";
 
 function StatCard({
   label,
@@ -270,8 +261,48 @@ export const ModelsTab: React.FC = () => {
 
       {/* Loading */}
       {loading && !data ? (
-        <div className="flex items-center justify-center py-20 text-fg-subtle">
-          <Loader2 className="w-7 h-7 animate-spin" />
+        <div aria-busy="true" className="space-y-5">
+          {/* Stat cards */}
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+            {Array.from({ length: 5 }, (_, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
+              <div key={index} className="skeuo-card p-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <Skeleton className="h-2.5 w-1/2" />
+                  <Skeleton className="h-7 w-7" />
+                </div>
+                <Skeleton className="h-6 w-2/3" />
+                <Skeleton className="h-2.5 w-3/4" />
+              </div>
+            ))}
+          </div>
+
+          {/* Models table */}
+          <div className="skeuo-card overflow-hidden">
+            <div className="flex items-center gap-4 px-4 py-3 border-b border-line bg-surface-2">
+              {Array.from({ length: 10 }, (_, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
+                <Skeleton key={index} className="h-2.5 flex-1" />
+              ))}
+            </div>
+            <div className="divide-y divide-line-subtle">
+              {Array.from({ length: 8 }, (_, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
+                <div key={index} className="flex items-center gap-4 px-4 py-3.5">
+                  <Skeleton className="h-3 w-40" />
+                  <Skeleton className="h-4 w-16" />
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-3 w-12" />
+                  <Skeleton className="h-4 w-14" />
+                  <Skeleton className="h-3 w-10 ml-auto" />
+                  <Skeleton className="h-3 w-10" />
+                  <Skeleton className="h-3 w-10" />
+                  <Skeleton className="h-3 w-12" />
+                  <Skeleton className="h-6 w-24" />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       ) : (
         <ModelsListView
