@@ -45,6 +45,7 @@ export const ProviderHeader: React.FC<ProviderHeaderProps> = ({
       {/* View Toggle */}
       <div className="flex items-center rounded-md border border-line p-0.5 bg-surface-2">
         <button
+          type="button"
           onClick={() => setViewMode("grid")}
           className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "grid" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
           title="Card Grid View (9Router style)"
@@ -52,6 +53,7 @@ export const ProviderHeader: React.FC<ProviderHeaderProps> = ({
           <LayoutGrid className="w-3.5 h-3.5" />
         </button>
         <button
+          type="button"
           onClick={() => setViewMode("table")}
           className={`p-1.5 rounded text-xs cursor-pointer ${viewMode === "table" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
           title="Table View"
@@ -61,6 +63,7 @@ export const ProviderHeader: React.FC<ProviderHeaderProps> = ({
       </div>
 
       <button
+        type="button"
         onClick={() => openCreateModal("anthropic")}
         className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-semibold text-warning-fg hover:border-warning-border inline-flex items-center space-x-1.5 cursor-pointer"
       >
@@ -69,6 +72,7 @@ export const ProviderHeader: React.FC<ProviderHeaderProps> = ({
       </button>
 
       <button
+        type="button"
         onClick={() => openCreateModal("openai")}
         className="skeuo-btn-primary px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center space-x-1.5 cursor-pointer"
       >

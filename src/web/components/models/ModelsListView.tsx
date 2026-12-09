@@ -208,6 +208,7 @@ export const ModelsListView: React.FC<ModelsListViewProps> = ({
                       <td className="px-4 py-3 align-top">
                         <div className="flex items-start space-x-2">
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               onCopy(model.id, model.id);
@@ -280,6 +281,7 @@ export const ModelsListView: React.FC<ModelsListViewProps> = ({
                       <td className="px-4 py-3 align-top text-right">
                         <div className="inline-flex items-center space-x-1">
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               onCopy(model.id, `row-${model.id}`);
@@ -290,6 +292,7 @@ export const ModelsListView: React.FC<ModelsListViewProps> = ({
                             {copiedId === `row-${model.id}` ? "Copied" : "Copy ID"}
                           </button>
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               onToggleExpand(model.id);

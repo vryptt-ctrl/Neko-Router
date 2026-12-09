@@ -3,7 +3,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { apiRequest, type UpstreamKeyEntryItem, type UpstreamKeyItem } from "../../lib/api";
-import { PRESET_PROVIDERS, type FormKeyEntry, type ProviderPreset } from "./presets";
+import { type FormKeyEntry, PRESET_PROVIDERS, type ProviderPreset } from "./presets";
 
 interface UseOAuthFlowsOptions {
   loadUpstreams: (silent?: boolean) => Promise<void>;
@@ -78,6 +78,7 @@ export function useOAuthFlows({
   const [codexTargetUpstream, setCodexTargetUpstream] = useState<UpstreamKeyItem | null>(null);
   const [codexLocalPort, setCodexLocalPort] = useState(1455);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run once on mount; loadUpstreams is recreated every render and must not restart polling
   useEffect(() => {
     loadUpstreams();
     return () => {

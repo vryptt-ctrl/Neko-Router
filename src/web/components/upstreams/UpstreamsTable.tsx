@@ -103,6 +103,7 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
                       </button>
                     ) : (
                       <button
+                        type="button"
                         onClick={() => openConnectionsModal(item)}
                         className="skeuo-card-subtle px-2.5 py-1 rounded inline-flex items-center space-x-2 text-[11px] hover:border-brand-500 transition-colors cursor-pointer"
                         title="Manage connection pool, toggle individual keys, and test connections"
@@ -155,6 +156,7 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
                           <span>Pass-Through</span>
                         </span>
                         <button
+                          type="button"
                           onClick={() => openModelsModal(item)}
                           className="skeuo-btn px-2 py-0.5 rounded-md inline-flex items-center space-x-1 text-[10px] font-medium cursor-pointer"
                           title="View Upstream Models"
@@ -170,6 +172,7 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
                       </div>
                     ) : (
                       <button
+                        type="button"
                         onClick={() => openModelsModal(item)}
                         className="skeuo-btn px-2.5 py-1 rounded-md inline-flex items-center space-x-1.5 text-[11px] font-medium cursor-pointer"
                       >
@@ -187,6 +190,7 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
                   </td>
                   <td className="px-5 py-3.5">
                     <button
+                      type="button"
                       onClick={() => handleToggleActive(item)}
                       className="flex items-center space-x-1.5 focus:outline-none cursor-pointer"
                     >
@@ -206,6 +210,7 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
                   <td className="px-5 py-3.5 text-right">
                     <div className="inline-flex items-center space-x-1.5">
                       <button
+                        type="button"
                         onClick={() => handleTestConnection(item.id)}
                         disabled={testingId === item.id}
                         className="skeuo-btn px-2.5 py-1 rounded-md text-fg-muted flex items-center space-x-1 text-[11px] cursor-pointer"
@@ -216,6 +221,7 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
                         <span>{testingId === item.id ? "Testing..." : "Test"}</span>
                       </button>
                       <button
+                        type="button"
                         onClick={() =>
                           item.followUpstream
                             ? openPassThroughModal(item)
@@ -233,6 +239,7 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
                         )}
                       </button>
                       <button
+                        type="button"
                         onClick={() => openEditModal(item)}
                         className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-brand-400 cursor-pointer"
                         title="Edit Provider Settings"
@@ -240,6 +247,7 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
                       <button
+                        type="button"
                         onClick={() => handleDelete(item.id, item.name)}
                         className="p-1.5 rounded-md text-fg-subtle hover:text-danger-fg hover:bg-danger-bg cursor-pointer"
                         title="Delete Entire Provider (All Keys & Settings)"

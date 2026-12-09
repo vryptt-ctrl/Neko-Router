@@ -77,18 +77,22 @@ export const CustomProvidersSection: React.FC<CustomProvidersSectionProps> = ({
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center space-x-3 min-w-0">
-                    <div
+                    <button
+                      type="button"
                       onClick={() => openConnectionsModal(item)}
                       className="w-10 h-10 rounded-lg bg-gradient-to-b from-surface-2 to-surface-2 border border-line flex items-center justify-center shrink-0 cursor-pointer shadow-sm group-hover:scale-105 transition-transform"
                     >
                       <Bot className="w-5 h-5 text-brand-300" />
-                    </div>
+                    </button>
                     <div className="min-w-0">
-                      <h4
-                        onClick={() => openConnectionsModal(item)}
-                        className="font-bold text-sm text-fg truncate cursor-pointer hover:text-brand-300"
-                      >
-                        {item.name}
+                      <h4 className="font-bold text-sm text-fg truncate">
+                        <button
+                          type="button"
+                          onClick={() => openConnectionsModal(item)}
+                          className="max-w-full truncate cursor-pointer hover:text-brand-300"
+                        >
+                          {item.name}
+                        </button>
                       </h4>
                       <div className="flex items-center space-x-1.5 mt-0.5">
                         <button
@@ -113,6 +117,7 @@ export const CustomProvidersSection: React.FC<CustomProvidersSectionProps> = ({
                   {/* Action controls */}
                   <div className="flex items-center space-x-1 shrink-0">
                     <button
+                      type="button"
                       onClick={() => openConnectionsModal(item)}
                       className="p-1.5 rounded-md skeuo-btn text-brand-300 hover:bg-brand-subtle cursor-pointer"
                       title="Manage & Delete Keys"
@@ -120,6 +125,7 @@ export const CustomProvidersSection: React.FC<CustomProvidersSectionProps> = ({
                       <KeyRound className="w-3.5 h-3.5" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => openEditModal(item)}
                       className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-brand-400 cursor-pointer"
                       title="Edit Provider Settings"
@@ -127,6 +133,7 @@ export const CustomProvidersSection: React.FC<CustomProvidersSectionProps> = ({
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleDelete(item.id, item.name)}
                       className="p-1.5 rounded-md text-fg-subtle hover:text-danger-fg hover:bg-danger-bg cursor-pointer"
                       title="Delete Entire Provider (All Keys & Settings)"
@@ -215,6 +222,7 @@ export const CustomProvidersSection: React.FC<CustomProvidersSectionProps> = ({
               <div className="mt-4 pt-2.5 border-t border-line flex items-center justify-between text-xs">
                 {/* Models pill */}
                 <button
+                  type="button"
                   onClick={() => openModelsModal(item)}
                   className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer"
                 >
@@ -247,6 +255,7 @@ export const CustomProvidersSection: React.FC<CustomProvidersSectionProps> = ({
 
                   {/* Test connection */}
                   <button
+                    type="button"
                     onClick={() => handleTestConnection(item.id)}
                     disabled={testingId === item.id}
                     className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer"

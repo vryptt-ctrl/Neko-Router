@@ -45,10 +45,23 @@ export const EditRouterKeyModal: React.FC<EditRouterKeyModalProps> = ({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4 animate-fadeIn"
       onClick={() => onClose()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      tabIndex={-1}
     >
       <div
         className="w-full max-w-lg skeuo-modal rounded-lg p-6"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+        role="document"
       >
         <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
           <div className="flex items-center space-x-1.5">
@@ -72,8 +85,11 @@ export const EditRouterKeyModal: React.FC<EditRouterKeyModalProps> = ({
 
         <form onSubmit={handleSaveApiKeyEdit} className="space-y-4 text-xs">
           <div>
-            <label className="block font-medium text-fg-muted mb-1">API Key Name / Purpose *</label>
+            <label htmlFor="edit-router-key-name" className="block font-medium text-fg-muted mb-1">
+              API Key Name / Purpose *
+            </label>
             <input
+              id="edit-router-key-name"
               type="text"
               required
               value={editApiKeyName}
@@ -83,8 +99,14 @@ export const EditRouterKeyModal: React.FC<EditRouterKeyModalProps> = ({
           </div>
 
           <div>
-            <label className="block font-medium text-fg-muted mb-1">Description / Note</label>
+            <label
+              htmlFor="edit-router-key-description"
+              className="block font-medium text-fg-muted mb-1"
+            >
+              Description / Note
+            </label>
             <textarea
+              id="edit-router-key-description"
               rows={2}
               value={editApiKeyDesc}
               onChange={(e) => setEditApiKeyDesc(e.target.value)}

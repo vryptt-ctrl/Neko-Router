@@ -112,10 +112,23 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
   <div
     className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4"
     onClick={onClose}
+    onKeyDown={(e) => {
+      if (e.key === "Escape") onClose();
+    }}
+    role="dialog"
+    aria-modal="true"
+    tabIndex={-1}
   >
     <div
       className="w-full max-w-lg skeuo-modal rounded-lg p-6 max-h-[92vh] overflow-y-auto"
       onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+      role="document"
     >
       {/* Window Top Controls style matching 9Router */}
       <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
@@ -320,8 +333,11 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
           <>
             {/* Name */}
             <div>
-              <label className="block font-medium text-fg-muted mb-1">Name *</label>
+              <label htmlFor="provider-form-name" className="block font-medium text-fg-muted mb-1">
+                Name *
+              </label>
               <input
+                id="provider-form-name"
                 type="text"
                 required
                 value={alias}
@@ -338,8 +354,14 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
 
             {/* Prefix */}
             <div>
-              <label className="block font-medium text-fg-muted mb-1">Prefix (optional)</label>
+              <label
+                htmlFor="provider-form-prefix"
+                className="block font-medium text-fg-muted mb-1"
+              >
+                Prefix (optional)
+              </label>
               <input
+                id="provider-form-prefix"
                 type="text"
                 value={prefix}
                 onChange={(e) => setPrefix(e.target.value)}
@@ -353,8 +375,14 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
 
             {/* API Type */}
             <div>
-              <label className="block font-medium text-fg-muted mb-1">API Type</label>
+              <label
+                htmlFor="provider-form-api-type"
+                className="block font-medium text-fg-muted mb-1"
+              >
+                API Type
+              </label>
               <select
+                id="provider-form-api-type"
                 value={apiType}
                 onChange={(e) => setApiType(e.target.value)}
                 className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
@@ -367,8 +395,14 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
 
             {/* Base URL */}
             <div>
-              <label className="block font-medium text-fg-muted mb-1">Base URL *</label>
+              <label
+                htmlFor="provider-form-base-url"
+                className="block font-medium text-fg-muted mb-1"
+              >
+                Base URL *
+              </label>
               <input
+                id="provider-form-base-url"
                 type="url"
                 required
                 value={baseUrl}
@@ -389,7 +423,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
         <div className="pt-2 border-t border-line">
           <div className="flex items-center justify-between mb-2">
             <div>
-              <label className="font-semibold text-fg text-xs flex items-center space-x-1.5">
+              <span className="font-semibold text-fg text-xs flex items-center space-x-1.5">
                 {isAccountMode ? (
                   isCurrentAntigravityPreset ? (
                     <Rocket className="w-3.5 h-3.5 text-brand-300" />
@@ -410,7 +444,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                         : `GitHub Copilot Account Pool (${formKeys.length} accounts) *`
                     : `API Key Pool (${formKeys.length} keys) *`}
                 </span>
-              </label>
+              </span>
               <p className="text-[10px] text-fg-subtle">
                 {isAccountMode
                   ? "Store multiple OAuth accounts. Neko-Router automatically round-robins requests across active accounts."

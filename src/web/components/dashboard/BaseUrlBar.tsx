@@ -32,6 +32,7 @@ export const BaseUrlBar: React.FC<BaseUrlBarProps> = ({ openAiBaseUrl, anthropic
       {/* Copy Buttons for OpenAI and Anthropic */}
       <div className="flex flex-wrap items-center gap-2">
         <button
+          type="button"
           onClick={() => copyBaseUrl(openAiBaseUrl, "v1")}
           className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-medium flex items-center space-x-1.5 text-fg cursor-pointer shadow-sm hover:border-warning-border"
           title="Copy OpenAI Compatible Base URL"
@@ -52,6 +53,7 @@ export const BaseUrlBar: React.FC<BaseUrlBarProps> = ({ openAiBaseUrl, anthropic
         </button>
 
         <button
+          type="button"
           onClick={() => copyBaseUrl(anthropicBaseUrl, "root")}
           className="skeuo-btn px-3 py-1.5 rounded-md text-xs font-medium flex items-center space-x-1.5 text-fg cursor-pointer shadow-sm hover:border-warning-border"
           title="Copy Anthropic Base URL"

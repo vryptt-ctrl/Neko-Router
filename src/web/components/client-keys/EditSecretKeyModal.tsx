@@ -104,10 +104,23 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4 animate-fadeIn"
       onClick={() => onClose()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      tabIndex={-1}
     >
       <div
         className="w-full max-w-lg skeuo-modal rounded-lg p-6 max-h-[92vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+        role="document"
       >
         {/* macOS Dot Header */}
         <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
@@ -137,10 +150,11 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
           {/* Key Label & Active Status */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block font-medium text-fg-muted mb-1">
+              <label htmlFor="edit-secret-name" className="block font-medium text-fg-muted mb-1">
                 Label / Application Name *
               </label>
               <input
+                id="edit-secret-name"
                 type="text"
                 required
                 value={editSecretName}
@@ -150,8 +164,11 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-medium text-fg-muted mb-1">Status</label>
+              <label htmlFor="edit-secret-status" className="block font-medium text-fg-muted mb-1">
+                Status
+              </label>
               <button
+                id="edit-secret-status"
                 type="button"
                 onClick={() => setEditSecretIsActive(!editSecretIsActive)}
                 className={`w-full px-3 py-2 rounded-md border flex items-center justify-between font-semibold transition-colors cursor-pointer ${editSecretIsActive ? "bg-success-bg border-success-border text-success-fg" : "bg-surface-3 border-line text-fg-subtle"}`}
@@ -168,10 +185,11 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
 
           {/* Owner Router API Key */}
           <div>
-            <label className="block font-medium text-fg-muted mb-1">
+            <label htmlFor="edit-secret-owner-key" className="block font-medium text-fg-muted mb-1">
               Parent Router API Key (Owner)
             </label>
             <select
+              id="edit-secret-owner-key"
               value={editSecretApiKeyId}
               onChange={(e) => setEditSecretApiKeyId(e.target.value)}
               className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
@@ -192,10 +210,10 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
           <div className="p-3.5 rounded-xl border border-line bg-surface-2 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <label className="font-semibold text-fg flex items-center space-x-1.5">
+                <span className="font-semibold text-fg flex items-center space-x-1.5">
                   <Zap className="w-4 h-4 text-brand-400" />
                   <span>Token Quota Limit</span>
-                </label>
+                </span>
                 <p className="text-[10px] text-fg-subtle mt-0.5">
                   Enforces maximum cumulative token consumption across all models.
                 </p>
@@ -338,10 +356,10 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
           <div className="p-3.5 rounded-xl border border-line bg-surface-2 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <label className="font-semibold text-fg flex items-center space-x-1.5">
+                <span className="font-semibold text-fg flex items-center space-x-1.5">
                   <Gauge className="w-4 h-4 text-success-fg" />
                   <span>Rate Limit (req/min)</span>
-                </label>
+                </span>
                 <p className="text-[10px] text-fg-subtle mt-0.5">
                   Sliding 60-second window maximum request frequency limit.
                 </p>

@@ -50,12 +50,14 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex rounded-md overflow-hidden border border-line">
         <button
+          type="button"
           onClick={() => onProtocolChange("openai")}
           className={`px-3 py-1.5 text-xs font-medium transition-colors ${protocol === "openai" ? "bg-surface-3 text-fg" : "text-fg-muted hover:bg-surface-3"}`}
         >
           OpenAI Chat
         </button>
         <button
+          type="button"
           onClick={() => onProtocolChange("anthropic")}
           className={`px-3 py-1.5 text-xs font-medium transition-colors ${protocol === "anthropic" ? "bg-surface-3 text-fg" : "text-fg-muted hover:bg-surface-3"}`}
         >
@@ -94,8 +96,14 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({
 
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
       <div className="lg:col-span-2">
-        <label className="block text-[11px] font-medium text-fg-subtle mb-1">System prompt</label>
+        <label
+          htmlFor="playground-system-prompt"
+          className="block text-[11px] font-medium text-fg-subtle mb-1"
+        >
+          System prompt
+        </label>
         <textarea
+          id="playground-system-prompt"
           value={system}
           onChange={(e) => onSystemChange(e.target.value)}
           rows={2}
@@ -105,10 +113,14 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-[11px] font-medium text-fg-subtle mb-1">
+          <label
+            htmlFor="playground-temperature"
+            className="block text-[11px] font-medium text-fg-subtle mb-1"
+          >
             Temperature ({temperature})
           </label>
           <input
+            id="playground-temperature"
             type="range"
             min={0}
             max={2}
@@ -119,8 +131,14 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({
           />
         </div>
         <div>
-          <label className="block text-[11px] font-medium text-fg-subtle mb-1">Max tokens</label>
+          <label
+            htmlFor="playground-max-tokens"
+            className="block text-[11px] font-medium text-fg-subtle mb-1"
+          >
+            Max tokens
+          </label>
           <input
+            id="playground-max-tokens"
             type="number"
             min={1}
             max={200000}

@@ -86,6 +86,7 @@ export const UsersCard: React.FC<UsersCardProps> = ({
               </select>
 
               <button
+                type="button"
                 onClick={() => onUpdateUser(u.id, { isActive: !u.isActive })}
                 className="skeuo-btn p-1.5 rounded-md"
                 title={u.isActive ? "Disable user" : "Enable user"}
@@ -96,6 +97,7 @@ export const UsersCard: React.FC<UsersCardProps> = ({
               </button>
 
               <button
+                type="button"
                 onClick={() => {
                   onResetTargetChange(resetTarget === u.id ? null : u.id);
                   onResetPasswordChange("");
@@ -107,6 +109,7 @@ export const UsersCard: React.FC<UsersCardProps> = ({
               </button>
 
               <button
+                type="button"
                 onClick={() => onDeleteUser(u.id, u.username)}
                 className="skeuo-btn p-1.5 rounded-md text-danger-fg"
                 title="Delete user"
@@ -126,6 +129,7 @@ export const UsersCard: React.FC<UsersCardProps> = ({
                 className="flex-1 px-3 py-1.5 rounded-md skeuo-inset text-fg"
               />
               <button
+                type="button"
                 onClick={() => onSubmitResetPassword(u.id)}
                 className="px-3 py-1.5 rounded-md skeuo-btn-primary font-semibold"
               >

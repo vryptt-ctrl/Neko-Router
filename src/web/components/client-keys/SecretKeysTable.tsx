@@ -66,6 +66,7 @@ export const SecretKeysTable: React.FC<SecretKeysTableProps> = ({
         </p>
       </div>
       <button
+        type="button"
         onClick={openCreateSecretModal}
         className="skeuo-btn-primary inline-flex items-center space-x-1.5 px-3.5 py-2 text-xs font-semibold rounded-md cursor-pointer"
       >
@@ -221,6 +222,7 @@ export const SecretKeysTable: React.FC<SecretKeysTableProps> = ({
                             {k.displayKey}
                           </span>
                           <button
+                            type="button"
                             onClick={() => copyToClipboard(k.key, k.id)}
                             className="p-1 rounded text-fg-subtle hover:text-fg transition-colors cursor-pointer"
                             title="Copy secret key"
@@ -245,6 +247,7 @@ export const SecretKeysTable: React.FC<SecretKeysTableProps> = ({
 
                     <td className="px-5 py-3.5">
                       <button
+                        type="button"
                         onClick={() => handleToggleSecretKey(k)}
                         className="flex items-center space-x-1.5 focus:outline-none cursor-pointer"
                       >
@@ -265,6 +268,7 @@ export const SecretKeysTable: React.FC<SecretKeysTableProps> = ({
                     {/* Permitted Providers & Round Robin */}
                     <td className="px-5 py-3.5">
                       <button
+                        type="button"
                         onClick={() => setActivePermKey(k)}
                         className="skeuo-card-subtle px-2.5 py-1 rounded inline-flex items-center space-x-2 text-[11px] hover:border-brand-500 transition-colors cursor-pointer"
                         title="Configure permitted upstream providers and round-robin for this secret key"
@@ -303,55 +307,65 @@ export const SecretKeysTable: React.FC<SecretKeysTableProps> = ({
 
                     <td
                       className="px-5 py-3.5 min-w-40 cursor-pointer hover:bg-surface-3 rounded transition-colors group"
-                      onClick={() => openEditSecretModal(k)}
                       title="Click to edit token quota"
                     >
-                      {hasTokenLimit ? (
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="font-semibold text-fg font-mono">
-                              {(k.usedTokens || 0).toLocaleString()}
-                            </span>
-                            <span className="text-fg-subtle group-hover:text-brand-400 transition-colors">
-                              / {k.tokenLimit?.toLocaleString()}
-                            </span>
+                      <button
+                        type="button"
+                        onClick={() => openEditSecretModal(k)}
+                        className="w-full text-left cursor-pointer"
+                      >
+                        {hasTokenLimit ? (
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-semibold text-fg font-mono">
+                                {(k.usedTokens || 0).toLocaleString()}
+                              </span>
+                              <span className="text-fg-subtle group-hover:text-brand-400 transition-colors">
+                                / {k.tokenLimit?.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-sm bg-surface-3 overflow-hidden">
+                              <div
+                                className={`h-full rounded-sm transition-all ${isExceeded ? "bg-danger-solid" : percentage > 80 ? "bg-warning-solid" : "bg-brand"}`}
+                                style={{ width: `${percentage}%` }}
+                              />
+                            </div>
+                            {isExceeded && (
+                              <span className="inline-flex items-center text-[10px] font-bold text-danger-fg">
+                                <AlertTriangle className="w-3 h-3 mr-1" />
+                                Quota Exceeded
+                              </span>
+                            )}
                           </div>
-                          <div className="w-full h-1.5 rounded-sm bg-surface-3 overflow-hidden">
-                            <div
-                              className={`h-full rounded-sm transition-all ${isExceeded ? "bg-danger-solid" : percentage > 80 ? "bg-warning-solid" : "bg-brand"}`}
-                              style={{ width: `${percentage}%` }}
-                            />
-                          </div>
-                          {isExceeded && (
-                            <span className="inline-flex items-center text-[10px] font-bold text-danger-fg">
-                              <AlertTriangle className="w-3 h-3 mr-1" />
-                              Quota Exceeded
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="inline-flex items-center text-[11px] text-fg-subtle group-hover:text-brand-400 transition-colors">
-                          <Zap className="w-3 h-3 mr-1 text-fg-subtle" />
-                          Unlimited
-                        </span>
-                      )}
+                        ) : (
+                          <span className="inline-flex items-center text-[11px] text-fg-subtle group-hover:text-brand-400 transition-colors">
+                            <Zap className="w-3 h-3 mr-1 text-fg-subtle" />
+                            Unlimited
+                          </span>
+                        )}
+                      </button>
                     </td>
 
                     <td
                       className="px-5 py-3.5 text-[11px] cursor-pointer hover:bg-surface-3 rounded transition-colors group"
-                      onClick={() => openEditSecretModal(k)}
                       title="Click to edit rate limit"
                     >
-                      {k.rateLimit ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded bg-surface-3 text-fg-muted font-medium group-hover:border group-hover:border-brand-500">
-                          <Gauge className="w-3 h-3 mr-1 text-fg-subtle" />
-                          {k.rateLimit} req/m
-                        </span>
-                      ) : (
-                        <span className="text-fg-subtle group-hover:text-brand-400 transition-colors">
-                          Unlimited
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => openEditSecretModal(k)}
+                        className="w-full text-left cursor-pointer"
+                      >
+                        {k.rateLimit ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-surface-3 text-fg-muted font-medium group-hover:border group-hover:border-brand-500">
+                            <Gauge className="w-3 h-3 mr-1 text-fg-subtle" />
+                            {k.rateLimit} req/m
+                          </span>
+                        ) : (
+                          <span className="text-fg-subtle group-hover:text-brand-400 transition-colors">
+                            Unlimited
+                          </span>
+                        )}
+                      </button>
                     </td>
 
                     <td className="px-5 py-3.5 font-semibold text-fg">
@@ -361,6 +375,7 @@ export const SecretKeysTable: React.FC<SecretKeysTableProps> = ({
                     <td className="px-5 py-3.5 text-right">
                       <div className="inline-flex items-center space-x-1.5">
                         <button
+                          type="button"
                           onClick={() => openEditSecretModal(k)}
                           className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-brand-300 cursor-pointer transition-colors"
                           title="Edit key limits, quotas & name"
@@ -369,6 +384,7 @@ export const SecretKeysTable: React.FC<SecretKeysTableProps> = ({
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => openRotateSecretModal(k)}
                           className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-warning-fg cursor-pointer transition-colors"
                           title="Rotate / Regenerate secret key string (sk-neko-...)"
@@ -377,6 +393,7 @@ export const SecretKeysTable: React.FC<SecretKeysTableProps> = ({
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => setActivePermKey(k)}
                           className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-brand-300 cursor-pointer transition-colors"
                           title="Manage allowed providers & routing for this key"
@@ -386,6 +403,7 @@ export const SecretKeysTable: React.FC<SecretKeysTableProps> = ({
 
                         {hasTokenLimit && (
                           <button
+                            type="button"
                             onClick={() => handleResetSecretQuota(k.id)}
                             className="p-1.5 rounded-md text-fg-subtle hover:text-brand-400 hover:bg-brand-subtle transition-colors cursor-pointer"
                             title="Reset used token quota back to 0"
@@ -395,6 +413,7 @@ export const SecretKeysTable: React.FC<SecretKeysTableProps> = ({
                         )}
 
                         <button
+                          type="button"
                           onClick={() => handleDeleteSecretKey(k.id)}
                           className="p-1.5 rounded-md text-fg-subtle hover:text-danger-fg hover:bg-danger-bg transition-colors cursor-pointer"
                           title="Delete secret key"

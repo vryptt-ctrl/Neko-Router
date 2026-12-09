@@ -32,8 +32,11 @@ export const InviteCard: React.FC<InviteCardProps> = ({
 
     <div className="flex flex-wrap items-end gap-3 text-xs">
       <div>
-        <label className="block font-medium text-fg-muted mb-1">Role granted</label>
+        <label htmlFor="invite-role" className="block font-medium text-fg-muted mb-1">
+          Role granted
+        </label>
         <select
+          id="invite-role"
           value={inviteRole}
           onChange={(e) => onInviteRoleChange(e.target.value as "admin" | "owner")}
           className="px-3 py-2 rounded-md skeuo-inset text-fg"
@@ -43,8 +46,11 @@ export const InviteCard: React.FC<InviteCardProps> = ({
         </select>
       </div>
       <div>
-        <label className="block font-medium text-fg-muted mb-1">Expires in (hours)</label>
+        <label htmlFor="invite-hours" className="block font-medium text-fg-muted mb-1">
+          Expires in (hours)
+        </label>
         <input
+          id="invite-hours"
           type="number"
           min={1}
           max={720}
@@ -54,6 +60,7 @@ export const InviteCard: React.FC<InviteCardProps> = ({
         />
       </div>
       <button
+        type="button"
         onClick={onCreateInvite}
         disabled={inviteBusy}
         className="px-4 py-2 rounded-md skeuo-btn-primary font-semibold disabled:opacity-50"
@@ -72,6 +79,7 @@ export const InviteCard: React.FC<InviteCardProps> = ({
             {createdCode}
           </code>
           <button
+            type="button"
             onClick={() => onCopyCode(createdCode)}
             className="skeuo-btn p-2 rounded-md shrink-0"
             title="Copy invite code"

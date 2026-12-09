@@ -102,6 +102,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       />
       {busy ? (
         <button
+          type="button"
           onClick={onStop}
           className="px-4 py-2 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs font-semibold flex items-center gap-1.5"
         >
@@ -110,6 +111,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </button>
       ) : (
         <button
+          type="button"
           onClick={onSend}
           disabled={!canSend}
           className="px-4 py-2 rounded-md skeuo-btn-primary text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"

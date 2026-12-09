@@ -31,6 +31,7 @@ export const MyAccountCard: React.FC<MyAccountCardProps> = ({
         <h3 className="text-sm font-semibold text-fg">My Account</h3>
       </div>
       <button
+        type="button"
         onClick={onLogoutAll}
         className="skeuo-btn px-3 py-1.5 rounded-md text-[11px] flex items-center space-x-1.5 text-danger-fg"
       >
@@ -41,8 +42,11 @@ export const MyAccountCard: React.FC<MyAccountCardProps> = ({
 
     <form onSubmit={onChangeOwnPassword} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
       <div>
-        <label className="block font-medium text-fg-muted mb-1">Current Password</label>
+        <label htmlFor="account-current-password" className="block font-medium text-fg-muted mb-1">
+          Current Password
+        </label>
         <input
+          id="account-current-password"
           type="password"
           required
           autoComplete="current-password"
@@ -53,8 +57,11 @@ export const MyAccountCard: React.FC<MyAccountCardProps> = ({
         />
       </div>
       <div>
-        <label className="block font-medium text-fg-muted mb-1">New Password</label>
+        <label htmlFor="account-new-password" className="block font-medium text-fg-muted mb-1">
+          New Password
+        </label>
         <input
+          id="account-new-password"
           type="password"
           required
           minLength={8}
@@ -66,8 +73,11 @@ export const MyAccountCard: React.FC<MyAccountCardProps> = ({
         />
       </div>
       <div>
-        <label className="block font-medium text-fg-muted mb-1">Confirm New Password</label>
+        <label htmlFor="account-confirm-password" className="block font-medium text-fg-muted mb-1">
+          Confirm New Password
+        </label>
         <input
+          id="account-confirm-password"
           type="password"
           required
           minLength={8}

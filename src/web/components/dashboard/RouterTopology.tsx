@@ -356,12 +356,14 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
         {/* Subtab Switcher: Overview / Details */}
         <div className="flex items-center p-0.5 rounded-lg bg-surface-3 border border-line text-xs">
           <button
+            type="button"
             onClick={() => setActiveSubtab("overview")}
             className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "overview" ? "bg-surface-4 text-fg font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
           >
             Overview
           </button>
           <button
+            type="button"
             onClick={() => setActiveSubtab("details")}
             className={`px-3 py-1 rounded-md transition-all font-medium ${activeSubtab === "details" ? "bg-surface-4 text-fg font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
           >
@@ -396,6 +398,12 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") handleResetView();
+          }}
+          role="application"
+          aria-label="Router topology canvas"
+          tabIndex={-1}
           style={{
             backgroundImage: "radial-gradient(circle, var(--chart-grid) 1px, transparent 1px)",
             backgroundSize: "24px 24px",
@@ -407,6 +415,8 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
             className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 flex flex-col space-y-1 bg-surface-2 backdrop-blur-md border border-line rounded-md p-1 shadow-lg pointer-events-auto"
             onMouseDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
+            role="toolbar"
+            aria-label="Zoom controls"
           >
             <button
               type="button"
@@ -444,7 +454,10 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
           >
             {/* Dynamic SVG Curves: connects center node (0,0) to active upstream nodes */}
             {providerPositions.length > 0 && (
-              <svg className="absolute left-0 top-0 overflow-visible pointer-events-none z-0">
+              <svg
+                aria-hidden="true"
+                className="absolute left-0 top-0 overflow-visible pointer-events-none z-0"
+              >
                 {providerPositions.map((node) => {
                   // Strictly only connect to the node if a request is actively routing through it
                   const isNodeActive = activeUpstreamIds.includes(node.id);
@@ -635,12 +648,14 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
       <div className="p-3 px-4 border-t border-line bg-subtle flex items-center justify-between">
         <div className="flex items-center space-x-1 p-0.5 rounded-md bg-surface-3 border border-line text-xs">
           <button
+            type="button"
             onClick={() => setGraphMetricView("tokens")}
             className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "tokens" ? "bg-warning-solid text-fg-inverse font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
           >
             Tokens
           </button>
           <button
+            type="button"
             onClick={() => setGraphMetricView("cost")}
             className={`px-3 py-1 rounded transition-all font-medium ${graphMetricView === "cost" ? "bg-warning-solid text-fg-inverse font-semibold shadow-xs" : "text-fg-subtle hover:text-fg"}`}
           >

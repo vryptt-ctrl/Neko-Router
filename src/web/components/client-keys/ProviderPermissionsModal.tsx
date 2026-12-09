@@ -108,10 +108,23 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4 animate-fadeIn"
       onClick={() => onClose()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      tabIndex={-1}
     >
       <div
         className="w-full max-w-lg skeuo-modal rounded-lg p-6 max-h-[88vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+        role="document"
       >
         {/* macOS Dot Header */}
         <div className="flex items-center space-x-3 pb-3 border-b border-line">

@@ -66,10 +66,23 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4 animate-fadeIn"
       onClick={() => onClose()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      tabIndex={-1}
     >
       <div
         className="w-full max-w-lg skeuo-modal rounded-lg p-6 max-h-[92vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+        role="document"
       >
         {/* macOS Dot Header: ONLY Red/Yellow/Green dots + title */}
         <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
@@ -95,11 +108,15 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
         <form onSubmit={handleCreateSecretKey} className="space-y-4 text-xs">
           {/* Parent Router API Key Selection */}
           <div>
-            <label className="block font-medium text-fg-muted mb-1">
+            <label
+              htmlFor="create-secret-owner-key"
+              className="block font-medium text-fg-muted mb-1"
+            >
               Parent Router API Key (Owner) *
             </label>
             {routerApiKeys.length > 0 ? (
               <select
+                id="create-secret-owner-key"
                 value={selectedApiKeyId}
                 onChange={(e) => setSelectedApiKeyId(e.target.value)}
                 className="w-full px-3 py-2 rounded-md skeuo-inset text-fg focus:outline-none focus:ring-1 focus:ring-ring"
@@ -122,10 +139,11 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
           </div>
 
           <div>
-            <label className="block font-medium text-fg-muted mb-1">
+            <label htmlFor="create-secret-name" className="block font-medium text-fg-muted mb-1">
               Key Label / Application Name *
             </label>
             <input
+              id="create-secret-name"
               type="text"
               required
               value={newSecretName}
@@ -149,7 +167,10 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
                 {!isPassThroughChecked && (
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="font-medium text-fg-muted">
+                      <label
+                        htmlFor="create-secret-custom-key"
+                        className="font-medium text-fg-muted"
+                      >
                         Custom Secret Key String (optional)
                       </label>
                       <button
@@ -164,6 +185,7 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
                     </div>
                     <div className="relative">
                       <input
+                        id="create-secret-custom-key"
                         type="text"
                         value={newCustomSecretKey}
                         onChange={(e) => setNewCustomSecretKey(e.target.value)}
@@ -193,10 +215,10 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
                 <div className="p-3.5 rounded-lg border border-line bg-surface-2 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div>
-                      <label className="font-semibold text-fg flex items-center space-x-1.5">
+                      <span className="font-semibold text-fg flex items-center space-x-1.5">
                         <Layers className="w-4 h-4 text-brand-400" />
                         <span>Allowed Providers (Default: OFF All)</span>
-                      </label>
+                      </span>
                       <p className="text-[10px] text-fg-subtle mt-0.5">
                         {isPassThroughChecked
                           ? "Pass-Through active: Non-pass-through providers hidden (cannot be mixed)."
@@ -344,10 +366,14 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
           {/* Limits & Quotas */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium text-fg-muted mb-1">
+              <label
+                htmlFor="create-secret-token-limit"
+                className="block font-medium text-fg-muted mb-1"
+              >
                 Token Quota Limit (optional)
               </label>
               <input
+                id="create-secret-token-limit"
                 type="number"
                 min={1}
                 value={newTokenLimit ?? ""}
@@ -363,8 +389,14 @@ export const CreateSecretKeyModal: React.FC<CreateSecretKeyModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-medium text-fg-muted mb-1">Rate Limit (req/min)</label>
+              <label
+                htmlFor="create-secret-rate-limit"
+                className="block font-medium text-fg-muted mb-1"
+              >
+                Rate Limit (req/min)
+              </label>
               <input
+                id="create-secret-rate-limit"
                 type="number"
                 min={1}
                 value={newRateLimit ?? ""}

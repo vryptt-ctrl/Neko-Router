@@ -18,10 +18,23 @@ export const LogDetailModal: React.FC<LogDetailModalProps> = ({
   <div
     className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4"
     onClick={() => onClose()}
+    onKeyDown={(e) => {
+      if (e.key === "Escape") onClose();
+    }}
+    role="dialog"
+    aria-modal="true"
+    tabIndex={-1}
   >
     <div
       className="w-full max-w-lg skeuo-modal rounded-lg p-5 sm:p-6 text-xs max-h-[90vh] overflow-y-auto"
       onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+      role="document"
     >
       <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
         <div className="flex items-center space-x-1.5">
@@ -158,7 +171,11 @@ export const LogDetailModal: React.FC<LogDetailModalProps> = ({
       </div>
 
       <div className="mt-5 flex justify-end">
-        <button onClick={() => onClose()} className="skeuo-btn-primary px-4 py-2 rounded-md">
+        <button
+          type="button"
+          onClick={() => onClose()}
+          className="skeuo-btn-primary px-4 py-2 rounded-md"
+        >
           Close
         </button>
       </div>

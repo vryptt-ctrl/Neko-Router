@@ -65,10 +65,23 @@ export const RotateSecretKeyModal: React.FC<RotateSecretKeyModalProps> = ({
       onClick={() => {
         if (!rotatingSecretLoading) onClose();
       }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !rotatingSecretLoading) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      tabIndex={-1}
     >
       <div
         className="w-full max-w-lg skeuo-modal rounded-lg p-6"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            if (!rotatingSecretLoading) onClose();
+          }
+        }}
+        role="document"
       >
         {/* macOS Dot Header */}
         <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
@@ -110,7 +123,9 @@ export const RotateSecretKeyModal: React.FC<RotateSecretKeyModalProps> = ({
             {/* Optional Custom Key string */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="font-medium text-fg-muted">Custom New Key (optional)</label>
+                <label htmlFor="rotate-secret-custom-key" className="font-medium text-fg-muted">
+                  Custom New Key (optional)
+                </label>
                 <button
                   type="button"
                   onClick={() => setCustomRotateSecretKey(generateRandomSecretKey())}
@@ -122,6 +137,7 @@ export const RotateSecretKeyModal: React.FC<RotateSecretKeyModalProps> = ({
               </div>
               <div className="relative">
                 <input
+                  id="rotate-secret-custom-key"
                   type="text"
                   value={customRotateSecretKey}
                   onChange={(e) => setCustomRotateSecretKey(e.target.value)}
@@ -188,7 +204,7 @@ export const RotateSecretKeyModal: React.FC<RotateSecretKeyModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-medium text-fg-muted mb-1">New Secret Key:</label>
+              <span className="block font-medium text-fg-muted mb-1">New Secret Key:</span>
               <div className="flex items-center space-x-2 p-2.5 rounded-lg skeuo-inset bg-surface-2 border border-line font-mono text-xs text-fg break-all">
                 <span className="flex-1 select-all">{rotatedSecretResult.key}</span>
                 <button

@@ -36,10 +36,23 @@ export const ModelsModal: React.FC<ModelsModalProps> = ({
   <div
     className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4"
     onClick={onClose}
+    onKeyDown={(e) => {
+      if (e.key === "Escape") onClose();
+    }}
+    role="dialog"
+    aria-modal="true"
+    tabIndex={-1}
   >
     <div
       className="w-full max-w-xl skeuo-modal rounded-lg p-6 flex flex-col max-h-[88vh]"
       onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+      role="document"
     >
       <div className="flex items-center space-x-3 pb-3 border-b border-line">
         <div className="flex items-center space-x-1.5">

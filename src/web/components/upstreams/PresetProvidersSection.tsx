@@ -56,16 +56,21 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
             return (
               <div
                 key={preset.id}
-                onClick={() => {
-                  if (connected) {
-                    openConnectionsModal(connected);
-                  } else {
-                    openCreateModal(preset);
-                  }
-                }}
-                className="p-4 rounded-xl skeuo-card hover:border-line transition-all cursor-pointer flex flex-col justify-between group"
+                className="relative p-4 rounded-xl skeuo-card hover:border-line transition-all flex flex-col justify-between group"
               >
-                <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (connected) {
+                      openConnectionsModal(connected);
+                    } else {
+                      openCreateModal(preset);
+                    }
+                  }}
+                  className="absolute inset-0 rounded-xl cursor-pointer"
+                  aria-label={isConnected ? `Manage ${preset.name}` : `Set up ${preset.name}`}
+                />
+                <div className="pointer-events-none">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center space-x-3">
                       <div
@@ -122,7 +127,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                   </p>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
+                <div className="pointer-events-none mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
                   <div className="flex items-center space-x-2">
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-4 text-fg-subtle font-mono flex items-center space-x-1">
                       <RotateCw className="w-2.5 h-2.5" />
@@ -135,7 +140,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                           e.stopPropagation();
                           openModelsModal(connected);
                         }}
-                        className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer text-fg-muted hover:border-brand-500"
+                        className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer text-fg-muted hover:border-brand-500 pointer-events-auto"
                         title="Manage & toggle active models"
                       >
                         <Cpu className="w-3 h-3 text-brand-300" />
@@ -206,20 +211,31 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
             return (
               <div
                 key={preset.id}
-                onClick={() => {
-                  if (isFollow) {
-                    openPassThroughModal(connected || null);
-                  } else {
-                    if (connected) {
-                      openConnectionsModal(connected);
-                    } else {
-                      openCreateModal(preset);
-                    }
-                  }
-                }}
-                className="p-4 rounded-xl skeuo-card hover:border-line transition-all cursor-pointer flex flex-col justify-between group"
+                className="relative p-4 rounded-xl skeuo-card hover:border-line transition-all flex flex-col justify-between group"
               >
-                <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isFollow) {
+                      openPassThroughModal(connected || null);
+                    } else {
+                      if (connected) {
+                        openConnectionsModal(connected);
+                      } else {
+                        openCreateModal(preset);
+                      }
+                    }
+                  }}
+                  className="absolute inset-0 rounded-xl cursor-pointer"
+                  aria-label={
+                    isFollow
+                      ? `Configure ${preset.name} pass-through`
+                      : isConnected
+                        ? `Manage ${preset.name}`
+                        : `Set up ${preset.name}`
+                  }
+                />
+                <div className="pointer-events-none">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center space-x-3">
                       <div
@@ -289,7 +305,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                   </p>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
+                <div className="pointer-events-none mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
                   <div className="flex items-center space-x-2">
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-4 text-fg-subtle font-mono flex items-center space-x-1">
                       {isFollow ? (
@@ -306,7 +322,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                           e.stopPropagation();
                           openModelsModal(connected);
                         }}
-                        className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer text-fg-muted hover:border-brand-500"
+                        className="skeuo-btn px-2 py-0.5 rounded text-[10px] font-medium flex items-center space-x-1 cursor-pointer text-fg-muted hover:border-brand-500 pointer-events-auto"
                         title="Manage & view models"
                       >
                         <Cpu className="w-3 h-3 text-brand-300" />

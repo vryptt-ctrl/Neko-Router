@@ -54,6 +54,7 @@ export const InvitesHistoryCard: React.FC<InvitesHistoryCardProps> = ({
             </span>
             {inv.status === "active" && (
               <button
+                type="button"
                 onClick={() => onRevokeInvite(inv.id)}
                 className="skeuo-btn p-1.5 rounded-md text-danger-fg"
                 title="Revoke invite"

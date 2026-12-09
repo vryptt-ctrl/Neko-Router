@@ -151,10 +151,23 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
   <div
     className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs p-4"
     onClick={onClose}
+    onKeyDown={(e) => {
+      if (e.key === "Escape") onClose();
+    }}
+    role="dialog"
+    aria-modal="true"
+    tabIndex={-1}
   >
     <div
       className="w-full max-w-3xl skeuo-modal rounded-lg p-5 sm:p-6 flex flex-col max-h-[88vh] shadow-2xl rounded-2xl border border-line"
       onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+      role="document"
     >
       {(() => {
         const isCopilotProvider =
@@ -412,8 +425,11 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
             <div>
-              <label className="text-[10px] text-fg-muted block mb-1">Prefix / Default Label</label>
+              <label htmlFor="mass-import-prefix" className="text-[10px] text-fg-muted block mb-1">
+                Prefix / Default Label
+              </label>
               <input
+                id="mass-import-prefix"
                 type="text"
                 value={massImportPrefix}
                 onChange={(e) => setMassImportPrefix(e.target.value)}
@@ -679,7 +695,6 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
                         <div className="flex items-center space-x-1.5 py-0.5">
                           <input
                             type="text"
-                            autoFocus
                             value={editingKeyName}
                             onChange={(e) => setEditingKeyName(e.target.value)}
                             onKeyDown={(e) => {

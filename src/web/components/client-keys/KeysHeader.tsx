@@ -29,6 +29,7 @@ export const KeysHeader: React.FC<KeysHeaderProps> = ({
       <div className="flex items-center space-x-2">
         <div className="flex items-center p-1 rounded-lg bg-surface-3 border border-line text-xs">
           <button
+            type="button"
             onClick={() => setActiveSubTab("secret-keys")}
             className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeSubTab === "secret-keys" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
           >
@@ -40,6 +41,7 @@ export const KeysHeader: React.FC<KeysHeaderProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveSubTab("router-keys")}
             className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeSubTab === "router-keys" ? "bg-surface-2 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
           >

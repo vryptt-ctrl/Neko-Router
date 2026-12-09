@@ -51,6 +51,7 @@ export const DatabaseCard: React.FC<DatabaseCardProps> = ({
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
       {/* Export Button */}
       <button
+        type="button"
         onClick={onExport}
         className="skeuo-card-subtle p-4 rounded-md text-left transition-all group"
       >
@@ -74,6 +75,7 @@ export const DatabaseCard: React.FC<DatabaseCardProps> = ({
           className="hidden"
         />
         <button
+          type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={importing}
           className="w-full h-full skeuo-card-subtle p-4 rounded-md text-left transition-all group disabled:opacity-50"

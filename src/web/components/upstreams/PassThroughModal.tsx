@@ -22,10 +22,23 @@ export const PassThroughModal: React.FC<PassThroughModalProps> = ({
   <div
     className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4"
     onClick={onClose}
+    onKeyDown={(e) => {
+      if (e.key === "Escape") onClose();
+    }}
+    role="dialog"
+    aria-modal="true"
+    tabIndex={-1}
   >
     <div
       className="skeuo-modal rounded-lg max-w-lg w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
       onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+      role="document"
     >
       {/* macOS Dot Header */}
       <div className="flex items-center justify-between pb-3 border-b border-line">

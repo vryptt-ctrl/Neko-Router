@@ -48,10 +48,23 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
   <div
     className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4"
     onClick={onClose}
+    onKeyDown={(e) => {
+      if (e.key === "Escape") onClose();
+    }}
+    role="dialog"
+    aria-modal="true"
+    tabIndex={-1}
   >
     <div
       className="skeuo-modal rounded-lg max-w-md w-full p-6 rounded-2xl border border-line shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150"
       onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+      role="document"
     >
       <div className="flex items-center justify-between pb-3 border-b border-line">
         <div className="flex items-center space-x-2.5">

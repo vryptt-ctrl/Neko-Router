@@ -65,10 +65,23 @@ export const RotateRouterKeyModal: React.FC<RotateRouterKeyModalProps> = ({
       onClick={() => {
         if (!rotatingApiKeyLoading) onClose();
       }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !rotatingApiKeyLoading) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      tabIndex={-1}
     >
       <div
         className="w-full max-w-lg skeuo-modal rounded-lg p-6"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            if (!rotatingApiKeyLoading) onClose();
+          }
+        }}
+        role="document"
       >
         <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
           <div className="flex items-center space-x-1.5">
@@ -106,7 +119,9 @@ export const RotateRouterKeyModal: React.FC<RotateRouterKeyModalProps> = ({
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="font-medium text-fg-muted">Custom New Key (optional)</label>
+                <label htmlFor="rotate-router-key-custom" className="font-medium text-fg-muted">
+                  Custom New Key (optional)
+                </label>
                 <button
                   type="button"
                   onClick={() => setCustomRotateApiKey(generateRandomApiKey())}
@@ -117,6 +132,7 @@ export const RotateRouterKeyModal: React.FC<RotateRouterKeyModalProps> = ({
                 </button>
               </div>
               <input
+                id="rotate-router-key-custom"
                 type="text"
                 value={customRotateApiKey}
                 onChange={(e) => setCustomRotateApiKey(e.target.value)}
@@ -167,9 +183,7 @@ export const RotateRouterKeyModal: React.FC<RotateRouterKeyModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-medium text-fg-muted mb-1">
-                New Integration API Key:
-              </label>
+              <span className="block font-medium text-fg-muted mb-1">New Integration API Key:</span>
               <div className="flex items-center space-x-2 p-2.5 rounded-lg skeuo-inset bg-surface-2 border border-line font-mono text-xs text-fg break-all">
                 <span className="flex-1 select-all">{rotatedApiKeyResult.key}</span>
                 <button

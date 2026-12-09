@@ -51,6 +51,7 @@ export const RouterKeysTable: React.FC<RouterKeysTableProps> = ({
         </p>
       </div>
       <button
+        type="button"
         onClick={openCreateApiKeyModal}
         className="skeuo-btn-primary inline-flex items-center space-x-1.5 px-3.5 py-2 text-xs font-semibold rounded-md cursor-pointer"
       >
@@ -161,6 +162,7 @@ export const RouterKeysTable: React.FC<RouterKeysTableProps> = ({
                           {ak.displayKey}
                         </span>
                         <button
+                          type="button"
                           onClick={() => copyToClipboard(ak.key, ak.id)}
                           className="p-1 rounded text-fg-subtle hover:text-fg transition-colors cursor-pointer"
                           title="Copy API key"
@@ -186,6 +188,7 @@ export const RouterKeysTable: React.FC<RouterKeysTableProps> = ({
                     </td>
                     <td className="px-5 py-3.5">
                       <button
+                        type="button"
                         onClick={() => handleToggleApiKey(ak)}
                         className="flex items-center space-x-1.5 focus:outline-none cursor-pointer"
                       >
@@ -211,6 +214,7 @@ export const RouterKeysTable: React.FC<RouterKeysTableProps> = ({
                     <td className="px-5 py-3.5 text-right">
                       <div className="inline-flex items-center space-x-1.5">
                         <button
+                          type="button"
                           onClick={() => openEditApiKeyModal(ak)}
                           className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-success-fg transition-colors cursor-pointer"
                           title="Edit Router API key details"
@@ -218,6 +222,7 @@ export const RouterKeysTable: React.FC<RouterKeysTableProps> = ({
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => openRotateApiKeyModal(ak)}
                           className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-warning-fg transition-colors cursor-pointer"
                           title="Rotate / Regenerate Router API key string (nr-api-...)"
@@ -225,6 +230,7 @@ export const RouterKeysTable: React.FC<RouterKeysTableProps> = ({
                           <RotateCw className="w-3.5 h-3.5" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => copyToClipboard(ak.key, ak.id)}
                           className="p-1.5 rounded-md skeuo-btn text-fg-muted hover:text-success-fg transition-colors cursor-pointer"
                           title="Copy API key string"
@@ -232,6 +238,7 @@ export const RouterKeysTable: React.FC<RouterKeysTableProps> = ({
                           <Copy className="w-3.5 h-3.5" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDeleteApiKey(ak.id, ak.name)}
                           className="p-1.5 rounded-md text-fg-subtle hover:text-danger-fg hover:bg-danger-bg transition-colors cursor-pointer"
                           title="Delete API key"
