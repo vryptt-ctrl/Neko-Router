@@ -1,14 +1,14 @@
-import { Elysia } from "elysia";
 import { jwt } from "@elysiajs/jwt";
-import { getJwtSecret, validateApiKey, findUserById } from "../services/auth";
+import { Elysia } from "elysia";
 import type { ApiKey, User } from "../db/schema";
+import { findUserById, getJwtSecret, validateApiKey } from "../services/auth";
 
 export const authMiddleware = new Elysia({ name: "auth-guard" })
   .use(
     jwt({
       name: "jwt",
       secret: getJwtSecret(),
-    })
+    }),
   )
   .derive({ as: "scoped" }, async ({ request, cookie, jwt }) => {
     let isAdmin = false;
@@ -20,16 +20,13 @@ export const authMiddleware = new Elysia({ name: "auth-guard" })
         const payload = (await jwt.verify(token)) as
           | { sub?: string; role?: string; tv?: number }
           | false;
-        if (!payload || !payload.sub) return null;
+        if (!payload) return null;
+        if (!payload.sub) return null;
         const user = findUserById(payload.sub);
-        if (
-          user &&
-          user.isActive &&
-          Number(payload.tv) === Number(user.tokenVersion)
-        ) {
+        if (user?.isActive && Number(payload.tv) === Number(user.tokenVersion)) {
           return user;
         }
-      } catch (e) {
+      } catch (_e) {
         // Invalid/expired token
       }
       return null;
@@ -59,8 +56,7 @@ export const authMiddleware = new Elysia({ name: "auth-guard" })
     }
 
     // 3. Check x-api-key or x-router-key Header
-    const xApiKey =
-      request.headers.get("x-api-key") || request.headers.get("x-router-key");
+    const xApiKey = request.headers.get("x-api-key") || request.headers.get("x-router-key");
     if (xApiKey && !apiKey && !isAdmin) {
       apiKey = await validateApiKey(xApiKey.trim());
     }

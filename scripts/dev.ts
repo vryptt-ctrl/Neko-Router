@@ -1,7 +1,10 @@
-import { spawn } from "child_process";
+import { spawn } from "node:child_process";
 
 console.log("\x1b[36m%s\x1b[0m", "🐱 [Neko-Router] Starting full-stack development environment...");
-console.log("\x1b[32m%s\x1b[0m", "• Server & Frontend (Elysia + Eden): http://localhost:3000 (auto-reloads on src/ changes)\n");
+console.log(
+  "\x1b[32m%s\x1b[0m",
+  "• Server & Frontend (Elysia + Eden): http://localhost:3000 (auto-reloads on src/ changes)\n",
+);
 
 const isWindows = process.platform === "win32";
 const bunCmd = isWindows ? "bun.exe" : "bun";
@@ -17,7 +20,7 @@ const startServer = () => {
     env: { ...process.env, NODE_ENV: "development" },
   });
 
-  server.on("exit", (code: number | null) => {
+  server.on("exit", (_code: number | null) => {
     if (!isShuttingDown) {
       console.log("\x1b[32m%s\x1b[0m", `[Server] Restarting server process...`);
       setTimeout(startServer, 500);
@@ -31,7 +34,7 @@ const cleanup = () => {
   isShuttingDown = true;
   try {
     if (server) server.kill();
-  } catch (e) {}
+  } catch (_e) {}
   process.exit(0);
 };
 

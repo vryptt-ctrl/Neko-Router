@@ -1,13 +1,14 @@
+import { existsSync } from "node:fs";
+import { join, resolve, sep } from "node:path";
 import { Elysia } from "elysia";
-import { join, resolve, sep } from "path";
-import { existsSync } from "fs";
+import { env } from "../config/env";
 
 // Static assets (favicon, icons, manifest) live in src/web/public
 const PUBLIC_DIR = join(import.meta.dir, "public");
 const servePublicAsset = (file: string) => () => {
-const filePath = join(PUBLIC_DIR, file);
-if (existsSync(filePath)) return Bun.file(filePath);
-return new Response(null, { status: 404 });
+  const filePath = join(PUBLIC_DIR, file);
+  if (existsSync(filePath)) return Bun.file(filePath);
+  return new Response(null, { status: 404 });
 };
 
 // Cache bundled frontend assets in memory
@@ -16,7 +17,7 @@ let cachedCss: Uint8Array | null = null;
 let lastBuildTime = 0;
 
 async function bundleFrontend(force = false) {
-  const isDev = process.env.NODE_ENV !== "production";
+  const isDev = !env.isProduction;
   const now = Date.now();
 
   // In dev mode, re-bundle if older than 1 second; in production cache forever
@@ -87,13 +88,11 @@ export const webHandler = new Elysia()
       return "Bundle error";
     }
     set.headers["Content-Type"] = "application/javascript; charset=utf-8";
-    set.headers["Cache-Control"] =
-      process.env.NODE_ENV === "production" ? "public, max-age=86400" : "no-cache";
+    set.headers["Cache-Control"] = env.isProduction ? "public, max-age=86400" : "no-cache";
     return new Response(js as unknown as BodyInit, {
       headers: {
         "Content-Type": "application/javascript; charset=utf-8",
-        "Cache-Control":
-          process.env.NODE_ENV === "production" ? "public, max-age=86400" : "no-cache",
+        "Cache-Control": env.isProduction ? "public, max-age=86400" : "no-cache",
       },
     });
   })
@@ -107,28 +106,27 @@ export const webHandler = new Elysia()
     return new Response(css as unknown as BodyInit, {
       headers: {
         "Content-Type": "text/css; charset=utf-8",
-        "Cache-Control":
-          process.env.NODE_ENV === "production" ? "public, max-age=86400" : "no-cache",
+        "Cache-Control": env.isProduction ? "public, max-age=86400" : "no-cache",
       },
     });
   })
-// Serve static public assets from src/web/public
-.get("/public/*", ({ params, set }) => {
-const publicPath = (params as Record<string, string>)["*"] || "";
-const filePath = resolve(PUBLIC_DIR, publicPath);
-if (publicPath && filePath.startsWith(PUBLIC_DIR + sep) && existsSync(filePath)) {
-return Bun.file(filePath);
-}
-set.status = 404;
-return "Not found";
-})
-// Serve favicon, icons and manifest from src/web/public
-.get("/favicon.ico", servePublicAsset("favicon.ico"))
-.get("/favicon-16x16.png", servePublicAsset("favicon-16x16.png"))
-.get("/favicon-32x32.png", servePublicAsset("favicon-32x32.png"))
-.get("/apple-touch-icon.png", servePublicAsset("apple-touch-icon.png"))
-.get("/android-chrome-192x192.png", servePublicAsset("android-chrome-192x192.png"))
-.get("/android-chrome-512x512.png", servePublicAsset("android-chrome-512x512.png"))
-.get("/site.webmanifest", servePublicAsset("site.webmanifest"));
+  // Serve static public assets from src/web/public
+  .get("/public/*", ({ params, set }) => {
+    const publicPath = (params as Record<string, string>)["*"] || "";
+    const filePath = resolve(PUBLIC_DIR, publicPath);
+    if (publicPath && filePath.startsWith(PUBLIC_DIR + sep) && existsSync(filePath)) {
+      return Bun.file(filePath);
+    }
+    set.status = 404;
+    return "Not found";
+  })
+  // Serve favicon, icons and manifest from src/web/public
+  .get("/favicon.ico", servePublicAsset("favicon.ico"))
+  .get("/favicon-16x16.png", servePublicAsset("favicon-16x16.png"))
+  .get("/favicon-32x32.png", servePublicAsset("favicon-32x32.png"))
+  .get("/apple-touch-icon.png", servePublicAsset("apple-touch-icon.png"))
+  .get("/android-chrome-192x192.png", servePublicAsset("android-chrome-192x192.png"))
+  .get("/android-chrome-512x512.png", servePublicAsset("android-chrome-512x512.png"))
+  .get("/site.webmanifest", servePublicAsset("site.webmanifest"));
 
 export { bundleFrontend, htmlTemplate };

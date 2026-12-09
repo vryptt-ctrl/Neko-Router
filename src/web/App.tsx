@@ -1,19 +1,20 @@
-import React, { useState, useEffect } from "react";
-import { Sidebar } from "./components/Sidebar";
-import { Topbar } from "./components/Topbar";
-import { SetupScreen } from "./components/SetupScreen";
-import { LoginScreen } from "./components/LoginScreen";
-import { RegisterScreen } from "./components/RegisterScreen";
-import { DashboardTab } from "./components/DashboardTab";
-import { ClientKeysTab } from "./components/ClientKeysTab";
-import { UpstreamKeysTab } from "./components/UpstreamKeysTab";
-import { ModelsTab } from "./components/ModelsTab";
-import { TelemetryTab } from "./components/TelemetryTab";
-import { DatabaseSettingsTab } from "./components/DatabaseSettingsTab";
-import { AccessTab } from "./components/AccessTab";
-import { PlaygroundTab } from "./components/PlaygroundTab";
-import { apiRequest, type AuthStatus } from "./lib/api";
 import { Loader2 } from "lucide-react";
+import type React from "react";
+import { useEffect, useState } from "react";
+import { AccessTab } from "./components/AccessTab";
+import { ClientKeysTab } from "./components/ClientKeysTab";
+import { DashboardTab } from "./components/DashboardTab";
+import { DatabaseSettingsTab } from "./components/DatabaseSettingsTab";
+import { LoginScreen } from "./components/LoginScreen";
+import { ModelsTab } from "./components/ModelsTab";
+import { PlaygroundTab } from "./components/PlaygroundTab";
+import { RegisterScreen } from "./components/RegisterScreen";
+import { SetupScreen } from "./components/SetupScreen";
+import { Sidebar } from "./components/Sidebar";
+import { TelemetryTab } from "./components/TelemetryTab";
+import { Topbar } from "./components/Topbar";
+import { UpstreamKeysTab } from "./components/UpstreamKeysTab";
+import { type AuthStatus, apiRequest } from "./lib/api";
 
 export const TAB_ROUTES: Record<string, string> = {
   dashboard: "/",
@@ -52,10 +53,7 @@ export const ROUTE_TO_TAB: Record<string, string> = {
   "/chat": "playground",
 };
 
-export const PAGE_META: Record<
-  string,
-  { group: string; title: string; description: string }
-> = {
+export const PAGE_META: Record<string, { group: string; title: string; description: string }> = {
   dashboard: {
     group: "Workspace",
     title: "Overview & Metrics",
@@ -112,7 +110,19 @@ export function getTabFromLocation(): string {
   if (hash && hashTab) {
     return hashTab;
   }
-  if (hash && ["dashboard", "client-keys", "upstream-keys", "model-list", "telemetry", "database", "access", "playground"].includes(hash)) {
+  if (
+    hash &&
+    [
+      "dashboard",
+      "client-keys",
+      "upstream-keys",
+      "model-list",
+      "telemetry",
+      "database",
+      "access",
+      "playground",
+    ].includes(hash)
+  ) {
     return hash;
   }
 
@@ -122,12 +132,38 @@ export function getTabFromLocation(): string {
   if (tabParam && queryTab) {
     return queryTab;
   }
-  if (tabParam && ["dashboard", "client-keys", "upstream-keys", "api-providers", "model-list", "telemetry", "database", "access", "playground"].includes(tabParam)) {
+  if (
+    tabParam &&
+    [
+      "dashboard",
+      "client-keys",
+      "upstream-keys",
+      "api-providers",
+      "model-list",
+      "telemetry",
+      "database",
+      "access",
+      "playground",
+    ].includes(tabParam)
+  ) {
     return tabParam;
   }
 
   const saved = localStorage.getItem("neko_active_tab");
-  if (saved && ["dashboard", "client-keys", "upstream-keys", "api-providers", "model-list", "telemetry", "database", "access", "playground"].includes(saved)) {
+  if (
+    saved &&
+    [
+      "dashboard",
+      "client-keys",
+      "upstream-keys",
+      "api-providers",
+      "model-list",
+      "telemetry",
+      "database",
+      "access",
+      "playground",
+    ].includes(saved)
+  ) {
     return saved;
   }
 
@@ -142,18 +178,15 @@ export const App: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem("neko_sidebar_collapsed") === "1";
-    } catch (e) {
+    } catch (_e) {
       return false;
     }
   });
 
   useEffect(() => {
     try {
-      localStorage.setItem(
-        "neko_sidebar_collapsed",
-        sidebarCollapsed ? "1" : "0"
-      );
-    } catch (e) {
+      localStorage.setItem("neko_sidebar_collapsed", sidebarCollapsed ? "1" : "0");
+    } catch (_e) {
       // ignore
     }
   }, [sidebarCollapsed]);
@@ -166,7 +199,7 @@ export const App: React.FC = () => {
       if (window.location.pathname !== targetPath) {
         window.history.pushState({ tab: tabId }, "", targetPath);
       }
-    } catch (e) {
+    } catch (_e) {
       // ignore
     }
   };
@@ -188,7 +221,7 @@ export const App: React.FC = () => {
       if (window.location.pathname === "/" && targetPath !== "/") {
         window.history.replaceState({ tab: activeTab }, "", targetPath);
       }
-    } catch (e) {
+    } catch (_e) {
       // ignore
     }
   }, [activeTab]);
@@ -212,7 +245,7 @@ export const App: React.FC = () => {
   const handleLogout = async () => {
     try {
       await apiRequest("/api/auth/logout", { method: "POST" });
-    } catch (e) {
+    } catch (_e) {
       // ignore
     }
     setAuthStatus((prev) => (prev ? { ...prev, authenticated: false } : null));

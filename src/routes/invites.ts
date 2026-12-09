@@ -1,11 +1,6 @@
 import { Elysia, t } from "elysia";
 import { authMiddleware } from "../middleware/auth";
-import {
-  createInvite,
-  listInvites,
-  revokeInvite,
-  findUserById,
-} from "../services/auth";
+import { createInvite, findUserById, listInvites, revokeInvite } from "../services/auth";
 
 function inviteStatus(invite: {
   usedAt: number | null;
@@ -65,7 +60,7 @@ export const invitesRoutes = new Elysia({ prefix: "/api/invites" })
       const { code, invite } = createInvite(
         currentUser.id,
         body.role ?? "admin",
-        body.expiresInHours ?? 48
+        body.expiresInHours ?? 48,
       );
 
       return {
@@ -79,9 +74,9 @@ export const invitesRoutes = new Elysia({ prefix: "/api/invites" })
         role: t.Optional(t.Union([t.Literal("owner"), t.Literal("admin")])),
         expiresInHours: t.Optional(t.Number({ minimum: 1, maximum: 720 })),
       }),
-    }
+    },
   )
-  .delete("/:id", ({ params, set }) => {
+  .delete("/:id", ({ params }) => {
     revokeInvite(params.id);
     return { success: true };
   });

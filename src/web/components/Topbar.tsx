@@ -1,12 +1,7 @@
-import React from "react";
-import {
-  Menu,
-  BookOpen,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
-import { UserMenu } from "./UserMenu";
+import { BookOpen, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import type React from "react";
 import type { AuthUser } from "../lib/api";
+import { UserMenu } from "./UserMenu";
 
 interface TopbarProps {
   group: string;
@@ -35,6 +30,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         {/* Left: sidebar toggles + breadcrumb */}
         <div className="flex items-center gap-2 min-w-0">
           <button
+            type="button"
             onClick={onOpenSidebar}
             className="lg:hidden p-1.5 rounded-md text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors"
             aria-label="Open sidebar"
@@ -43,6 +39,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={onToggleCollapsed}
             className="hidden lg:inline-flex p-1.5 rounded-md text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -77,11 +74,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           </a>
 
           {currentUser && (
-            <UserMenu
-              user={currentUser}
-              onLogout={onLogout}
-              onNavigate={onNavigate}
-            />
+            <UserMenu user={currentUser} onLogout={onLogout} onNavigate={onNavigate} />
           )}
         </div>
       </div>

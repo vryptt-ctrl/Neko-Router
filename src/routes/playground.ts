@@ -1,12 +1,9 @@
-import { Elysia, t } from "elysia";
 import { eq } from "drizzle-orm";
-import { authMiddleware } from "../middleware/auth";
+import { Elysia, t } from "elysia";
 import { db } from "../db";
-import { clientKeys, type ClientKey } from "../db/schema";
-import {
-  proxyOpenAIChatCompletions,
-  proxyAnthropicMessages,
-} from "../services/proxy";
+import { type ClientKey, clientKeys } from "../db/schema";
+import { authMiddleware } from "../middleware/auth";
+import { proxyAnthropicMessages, proxyOpenAIChatCompletions } from "../services/proxy";
 
 function loadClientKey(id: string): ClientKey | null {
   if (!id) return null;
@@ -60,7 +57,7 @@ export const playgroundRoutes = new Elysia({ prefix: "/api/playground" })
     "/chat",
     async ({ request, body, set }) => {
       const clientKey = loadClientKey(body.clientKeyId);
-      if (!clientKey || !clientKey.isActive) {
+      if (!clientKey?.isActive) {
         set.status = 400;
         return { error: "Selected client key is missing or inactive" };
       }
@@ -78,12 +75,7 @@ export const playgroundRoutes = new Elysia({ prefix: "/api/playground" })
       if (body.temperature !== undefined) payload.temperature = body.temperature;
       if (body.max_tokens !== undefined) payload.max_tokens = body.max_tokens;
 
-      return proxyOpenAIChatCompletions(
-        proxyHeaders(request),
-        payload,
-        clientKey,
-        request.signal
-      );
+      return proxyOpenAIChatCompletions(proxyHeaders(request), payload, clientKey, request.signal);
     },
     {
       body: t.Object({
@@ -95,13 +87,13 @@ export const playgroundRoutes = new Elysia({ prefix: "/api/playground" })
         max_tokens: t.Optional(t.Number()),
         stream: t.Optional(t.Boolean()),
       }),
-    }
+    },
   )
   .post(
     "/messages",
     async ({ request, body, set }) => {
       const clientKey = loadClientKey(body.clientKeyId);
-      if (!clientKey || !clientKey.isActive) {
+      if (!clientKey?.isActive) {
         set.status = 400;
         return { error: "Selected client key is missing or inactive" };
       }
@@ -120,12 +112,7 @@ export const playgroundRoutes = new Elysia({ prefix: "/api/playground" })
       if (body.system?.trim()) payload.system = body.system.trim();
       if (body.temperature !== undefined) payload.temperature = body.temperature;
 
-      return proxyAnthropicMessages(
-        headers,
-        payload,
-        clientKey,
-        request.signal
-      );
+      return proxyAnthropicMessages(headers, payload, clientKey, request.signal);
     },
     {
       body: t.Object({
@@ -137,5 +124,5 @@ export const playgroundRoutes = new Elysia({ prefix: "/api/playground" })
         temperature: t.Optional(t.Number()),
         stream: t.Optional(t.Boolean()),
       }),
-    }
+    },
   );

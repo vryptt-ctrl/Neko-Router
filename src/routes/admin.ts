@@ -1,18 +1,18 @@
-import { Elysia, t } from "elysia";
-import { DB_PATH, checkpointWal, initTablesSync, sqlite } from "../db";
-import { authMiddleware } from "../middleware/auth";
 import { Database } from "bun:sqlite";
-import { unlinkSync, copyFileSync, existsSync } from "fs";
-import { join, dirname } from "path";
+import { copyFileSync, existsSync, unlinkSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { Elysia, t } from "elysia";
+import { checkpointWal, DB_PATH, initTablesSync, sqlite } from "../db";
+import { authMiddleware } from "../middleware/auth";
 import {
+  clearResponseCache,
   getOptimizationSettings,
   updateOptimizationSettings,
-  clearResponseCache,
 } from "../services/optimizer";
 import {
- deleteErrorTelemetryLogs,
- backfillUsageStats,
- markUsageStatsBackfilled,
+  backfillUsageStats,
+  deleteErrorTelemetryLogs,
+  markUsageStatsBackfilled,
 } from "../services/telemetry";
 
 export const adminRoutes = new Elysia({ prefix: "/api/admin" })
@@ -42,7 +42,7 @@ export const adminRoutes = new Elysia({ prefix: "/api/admin" })
         requestTimeoutSeconds: t.Optional(t.Number()),
         modelPrefixEnabled: t.Optional(t.Boolean()),
       }),
-    }
+    },
   )
   .post("/cache/clear", () => {
     return clearResponseCache();
@@ -57,7 +57,7 @@ export const adminRoutes = new Elysia({ prefix: "/api/admin" })
     try {
       const file = Bun.file(DB_PATH);
       dbSize = file.size;
-    } catch (e) {
+    } catch (_e) {
       // ignore
     }
 
@@ -120,9 +120,9 @@ export const adminRoutes = new Elysia({ prefix: "/api/admin" })
         // Verify integrity and schema
         const testDb = new Database(tempPath, { readonly: true });
         try {
-          const integrity = testDb
-            .query("PRAGMA integrity_check;")
-            .get() as { integrity_check?: string } | null;
+          const integrity = testDb.query("PRAGMA integrity_check;").get() as {
+            integrity_check?: string;
+          } | null;
 
           if (integrity?.integrity_check !== "ok") {
             testDb.close();
@@ -178,25 +178,25 @@ export const adminRoutes = new Elysia({ prefix: "/api/admin" })
         // Attach imported DB and atomically synchronize tables
         // Avoids file locking (EBUSY) issues on Windows
         const normalizedTempPath = tempPath.replace(/\\/g, "/");
- sqlite.run("ATTACH DATABASE ? AS imported_db", [normalizedTempPath]);
- let importedHasUsageStats = false;
- try {
- const syncTx = sqlite.transaction(() => {
+        sqlite.run("ATTACH DATABASE ? AS imported_db", [normalizedTempPath]);
+        let importedHasUsageStats = false;
+        try {
+          const syncTx = sqlite.transaction(() => {
             sqlite.run("PRAGMA foreign_keys = OFF;");
 
             const importedTables = (
               sqlite
                 .query(
-                  "SELECT name FROM imported_db.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                  "SELECT name FROM imported_db.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
                 )
                 .all() as { name: string }[]
- ).map((r) => r.name);
- importedHasUsageStats = importedTables.includes("usage_stats");
+            ).map((r) => r.name);
+            importedHasUsageStats = importedTables.includes("usage_stats");
 
- const mainTables = (
+            const mainTables = (
               sqlite
                 .query(
-                  "SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                  "SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
                 )
                 .all() as { name: string }[]
             ).map((r) => r.name);
@@ -214,21 +214,19 @@ export const adminRoutes = new Elysia({ prefix: "/api/admin" })
                   .map((c) => c.name)
                   .filter((c) => SAFE_IDENT.test(c));
                 const importedCols = (
-                  sqlite
-                    .query(`PRAGMA imported_db.table_info("${table}")`)
-                    .all() as { name: string }[]
+                  sqlite.query(`PRAGMA imported_db.table_info("${table}")`).all() as {
+                    name: string;
+                  }[]
                 )
                   .map((c) => c.name)
                   .filter((c) => SAFE_IDENT.test(c));
-                const commonCols = mainCols.filter((c) =>
-                  importedCols.includes(c)
-                );
+                const commonCols = mainCols.filter((c) => importedCols.includes(c));
 
                 if (commonCols.length > 0) {
                   const colList = commonCols.map((c) => `"${c}"`).join(", ");
                   sqlite.run(`DELETE FROM main."${table}";`);
                   sqlite.run(
-                    `INSERT INTO main."${table}" (${colList}) SELECT ${colList} FROM imported_db."${table}";`
+                    `INSERT INTO main."${table}" (${colList}) SELECT ${colList} FROM imported_db."${table}";`,
                   );
                 }
               }
@@ -249,17 +247,17 @@ export const adminRoutes = new Elysia({ prefix: "/api/admin" })
           unlinkSync(tempPath);
         }
 
- // Rebuild lifetime aggregates when the imported DB predates usage_stats;
- // otherwise keep the aggregate that was imported alongside telemetry.
- if (importedHasUsageStats) {
- markUsageStatsBackfilled();
- } else {
- backfillUsageStats(true);
- }
+        // Rebuild lifetime aggregates when the imported DB predates usage_stats;
+        // otherwise keep the aggregate that was imported alongside telemetry.
+        if (importedHasUsageStats) {
+          markUsageStatsBackfilled();
+        } else {
+          backfillUsageStats(true);
+        }
 
- // Checkpoint WAL to flush imported data cleanly and verify schema
- initTablesSync();
- checkpointWal();
+        // Checkpoint WAL to flush imported data cleanly and verify schema
+        initTablesSync();
+        checkpointWal();
 
         return {
           success: true,
@@ -278,5 +276,5 @@ export const adminRoutes = new Elysia({ prefix: "/api/admin" })
       body: t.Object({
         file: t.File(),
       }),
-    }
+    },
   );

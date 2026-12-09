@@ -13,9 +13,10 @@ export interface OptimizationSettings {
 
 export function getOptimizationSettings(): OptimizationSettings {
   try {
-    const rows = sqlite
-      .query("SELECT key, value FROM settings WHERE key LIKE 'opt_%'")
-      .all() as { key: string; value: string }[];
+    const rows = sqlite.query("SELECT key, value FROM settings WHERE key LIKE 'opt_%'").all() as {
+      key: string;
+      value: string;
+    }[];
 
     const map = new Map(rows.map((r) => [r.key, r.value]));
     const timeoutVal = parseInt(map.get("opt_request_timeout") || "0", 10);
@@ -26,22 +27,22 @@ export function getOptimizationSettings(): OptimizationSettings {
       cavemanMode: map.get("opt_caveman_mode") === "1",
       minifyPrompt: map.get("opt_minify_prompt") === "1",
       cacheTtlSeconds: parseInt(map.get("opt_cache_ttl") || "3600", 10),
-    httpsOnly: map.get("opt_https_only") === "1",
-    requestTimeoutSeconds: isNaN(timeoutVal) || timeoutVal < 0 ? 0 : timeoutVal,
-    modelPrefixEnabled: map.get("opt_model_prefix_enabled") !== "0", // Default enabled (1)
-  };
-} catch (e) {
-  return {
-    cacheEnabled: true,
-    rtkCompression: false,
-    cavemanMode: false,
-    minifyPrompt: false,
-    cacheTtlSeconds: 3600,
-    httpsOnly: false,
-    requestTimeoutSeconds: 0,
-    modelPrefixEnabled: true,
-  };
-}
+      httpsOnly: map.get("opt_https_only") === "1",
+      requestTimeoutSeconds: Number.isNaN(timeoutVal) || timeoutVal < 0 ? 0 : timeoutVal,
+      modelPrefixEnabled: map.get("opt_model_prefix_enabled") !== "0", // Default enabled (1)
+    };
+  } catch (_e) {
+    return {
+      cacheEnabled: true,
+      rtkCompression: false,
+      cavemanMode: false,
+      minifyPrompt: false,
+      cacheTtlSeconds: 3600,
+      httpsOnly: false,
+      requestTimeoutSeconds: 0,
+      modelPrefixEnabled: true,
+    };
+  }
 }
 
 export function isHttpsRequest(request: Request): boolean {
@@ -56,7 +57,7 @@ export function isHttpsRequest(request: Request): boolean {
   try {
     const url = new URL(request.url);
     return url.protocol === "https:";
-  } catch (e) {
+  } catch (_e) {
     return false;
   }
 }
@@ -78,64 +79,64 @@ export function checkHttpsRequirement(request: Request): Response | null {
       {
         status: 403,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   }
   return null;
 }
 
 export function updateOptimizationSettings(
-  settings: Partial<OptimizationSettings>
+  settings: Partial<OptimizationSettings>,
 ): OptimizationSettings {
   const now = Date.now();
 
   if (settings.cacheEnabled !== undefined) {
     sqlite.run(
       "INSERT INTO settings (key, value, updated_at) VALUES ('opt_cache_enabled', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-      [settings.cacheEnabled ? "1" : "0", now]
+      [settings.cacheEnabled ? "1" : "0", now],
     );
   }
   if (settings.rtkCompression !== undefined) {
     sqlite.run(
       "INSERT INTO settings (key, value, updated_at) VALUES ('opt_rtk_compression', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-      [settings.rtkCompression ? "1" : "0", now]
+      [settings.rtkCompression ? "1" : "0", now],
     );
   }
   if (settings.cavemanMode !== undefined) {
     sqlite.run(
       "INSERT INTO settings (key, value, updated_at) VALUES ('opt_caveman_mode', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-      [settings.cavemanMode ? "1" : "0", now]
+      [settings.cavemanMode ? "1" : "0", now],
     );
   }
   if (settings.minifyPrompt !== undefined) {
     sqlite.run(
       "INSERT INTO settings (key, value, updated_at) VALUES ('opt_minify_prompt', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-      [settings.minifyPrompt ? "1" : "0", now]
+      [settings.minifyPrompt ? "1" : "0", now],
     );
   }
   if (settings.cacheTtlSeconds !== undefined) {
     sqlite.run(
       "INSERT INTO settings (key, value, updated_at) VALUES ('opt_cache_ttl', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-      [String(Math.max(60, settings.cacheTtlSeconds)), now]
+      [String(Math.max(60, settings.cacheTtlSeconds)), now],
     );
   }
   if (settings.httpsOnly !== undefined) {
     sqlite.run(
       "INSERT INTO settings (key, value, updated_at) VALUES ('opt_https_only', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-      [settings.httpsOnly ? "1" : "0", now]
+      [settings.httpsOnly ? "1" : "0", now],
     );
   }
   if (settings.requestTimeoutSeconds !== undefined) {
     const timeoutVal = Math.max(0, Math.floor(Number(settings.requestTimeoutSeconds) || 0));
     sqlite.run(
       "INSERT INTO settings (key, value, updated_at) VALUES ('opt_request_timeout', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-      [String(timeoutVal), now]
+      [String(timeoutVal), now],
     );
   }
   if (settings.modelPrefixEnabled !== undefined) {
     sqlite.run(
       "INSERT INTO settings (key, value, updated_at) VALUES ('opt_model_prefix_enabled', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-      [settings.modelPrefixEnabled ? "1" : "0", now]
+      [settings.modelPrefixEnabled ? "1" : "0", now],
     );
   }
 
@@ -150,7 +151,7 @@ export function applyRTKCompression(text: string): string {
   if (!text || text.length < 10) return text;
 
   // 1. Collapse multiple line breaks and trailing spaces
-  let cleaned = text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n");
+  const cleaned = text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n");
 
   // 2. Remove immediate duplicate consecutive lines
   const lines = cleaned.split("\n");
@@ -237,13 +238,10 @@ export async function computeCacheKey(
   provider: string,
   model: string,
   messages: any,
-  scope = ""
+  scope = "",
 ): Promise<string> {
   const payload = `${provider}:${model}:${scope}:${JSON.stringify(messages)}`;
-  const hashBuffer = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(payload)
-  );
+  const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
   return Array.from(new Uint8Array(hashBuffer))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
@@ -259,7 +257,7 @@ export function getCachedResponse(hash: string): {
     const now = Date.now();
     const row = sqlite
       .query(
-        "SELECT response_json, prompt_tokens, completion_tokens, total_tokens, expires_at FROM response_cache WHERE hash = ?"
+        "SELECT response_json, prompt_tokens, completion_tokens, total_tokens, expires_at FROM response_cache WHERE hash = ?",
       )
       .get(hash) as {
       response_json: string;
@@ -281,7 +279,7 @@ export function getCachedResponse(hash: string): {
       completionTokens: row.completion_tokens,
       totalTokens: row.total_tokens,
     };
-  } catch (e) {
+  } catch (_e) {
     return null;
   }
 }
@@ -293,7 +291,7 @@ export function setCachedResponse(
   responseObj: any,
   promptTokens: number,
   completionTokens: number,
-  ttlSeconds = 3600
+  ttlSeconds = 3600,
 ): void {
   try {
     const now = Date.now();
@@ -314,7 +312,7 @@ export function setCachedResponse(
         promptTokens + completionTokens,
         now,
         expiresAt,
-      ]
+      ],
     );
   } catch (e) {
     console.error("Failed to save response cache:", e);
@@ -324,14 +322,11 @@ export function setCachedResponse(
 export function clearResponseCache(): { cleared: number } {
   try {
     const count =
-      (
-        sqlite
-          .query("SELECT count(*) as count FROM response_cache")
-          .get() as { count: number }
-      )?.count || 0;
+      (sqlite.query("SELECT count(*) as count FROM response_cache").get() as { count: number })
+        ?.count || 0;
     sqlite.run("DELETE FROM response_cache;");
     return { cleared: count };
-  } catch (e) {
+  } catch (_e) {
     return { cleared: 0 };
   }
 }

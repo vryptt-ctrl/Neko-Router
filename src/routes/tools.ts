@@ -19,7 +19,7 @@ function errorResponse(
   status: number,
   message: string,
   code: string,
-  type = "invalid_request_error"
+  type = "invalid_request_error",
 ) {
   set.status = status;
   return { error: { message, type, code } };
@@ -33,7 +33,7 @@ async function authenticateRequest(request: Request, set: any) {
         set,
         401,
         "Missing API key. Pass your Neko-Router key via 'Authorization: Bearer <key>' or 'x-api-key: <key>'.",
-        "invalid_api_key"
+        "invalid_api_key",
       ),
     };
   }
@@ -41,12 +41,7 @@ async function authenticateRequest(request: Request, set: any) {
   const clientKey = await validateClientKey(key);
   if (!clientKey) {
     return {
-      error: errorResponse(
-        set,
-        401,
-        "Invalid or inactive Neko-Router API key.",
-        "invalid_api_key"
-      ),
+      error: errorResponse(set, 401, "Invalid or inactive Neko-Router API key.", "invalid_api_key"),
     };
   }
 
@@ -57,7 +52,7 @@ async function authenticateRequest(request: Request, set: any) {
         429,
         `Rate limit exceeded. Key is restricted to ${clientKey.rateLimit} requests per minute.`,
         "rate_limit_exceeded",
-        "rate_limit_error"
+        "rate_limit_error",
       ),
     };
   }
@@ -69,11 +64,11 @@ async function runSearch(
   query: string | undefined,
   maxResults: number | undefined,
   set: any,
-  clientKey: any
+  clientKey: any,
 ) {
   const startedAt = Date.now();
 
-  if (!query || !query.trim()) {
+  if (!query?.trim()) {
     recordToolTelemetry({
       clientKeyId: clientKey?.id,
       clientKeyName: clientKey?.name,
@@ -118,11 +113,11 @@ async function runFetch(
   url: string | undefined,
   maxChars: number | undefined,
   set: any,
-  clientKey: any
+  clientKey: any,
 ) {
   const startedAt = Date.now();
 
-  if (!url || !url.trim()) {
+  if (!url?.trim()) {
     recordToolTelemetry({
       clientKeyId: clientKey?.id,
       clientKeyName: clientKey?.name,
@@ -186,7 +181,7 @@ export const toolsRoutes = new Elysia()
         description:
           "Returns a list of { title, url, snippet } results. Requires a valid client API key.",
       },
-    }
+    },
   )
   .get(
     "/v1/tools/search",
@@ -209,7 +204,7 @@ export const toolsRoutes = new Elysia()
         description:
           "GET alias for /v1/tools/search. Example: /v1/tools/search?q=bun+elysia&maxResults=5",
       },
-    }
+    },
   )
   .post(
     "/v1/tools/fetch",
@@ -230,7 +225,7 @@ export const toolsRoutes = new Elysia()
         description:
           "Retrieves a URL, follows redirects, and extracts readable text from HTML, JSON, XML, or plain text. Private/internal hosts are blocked by default (set TOOLS_ALLOW_PRIVATE_HOSTS=1 to override). Requires a valid client API key.",
       },
-    }
+    },
   )
   .get(
     "/v1/tools/fetch",
@@ -252,5 +247,5 @@ export const toolsRoutes = new Elysia()
         description:
           "GET alias for /v1/tools/fetch. Example: /v1/tools/fetch?url=https://example.com&maxChars=12000",
       },
-    }
+    },
   );

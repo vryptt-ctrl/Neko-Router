@@ -1,14 +1,23 @@
 {
   "name": "neko-router",
-  "module": "index.ts",
+  "module": "src/index.ts",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "bun scripts/dev.ts",
     "build": "echo \"No build required (in-memory dynamic frontend)\"",
-    "start": "bun src/index.ts"
+    "start": "bun src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "css:build": "tailwindcss -i ./src/web/index.css -o ./src/web/compiled.css --minify",
+    "css:watch": "tailwindcss -i ./src/web/index.css -o ./src/web/compiled.css --watch"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
     "@tailwindcss/cli": "^4.3.3",
     "@tailwindcss/vite": "^4.3.3",
     "@types/bun": "latest",
@@ -18,10 +27,8 @@
     "@vitejs/plugin-react": "^6.1.0",
     "drizzle-kit": "^0.30.5",
     "tailwindcss": "^4.3.3",
+    "typescript": "^5",
     "vite": "^8.2.2"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
   },
   "dependencies": {
     "@elysiajs/cors": "^1.4.2",

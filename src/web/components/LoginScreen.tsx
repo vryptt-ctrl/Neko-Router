@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Lock, ArrowRight, UserRound, ShieldCheck } from "lucide-react";
-import { apiRequest, type AuthStatus } from "../lib/api";
+import { ArrowRight, Lock, ShieldCheck, UserRound } from "lucide-react";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
+import { type AuthStatus, apiRequest } from "../lib/api";
 
 declare global {
   interface Window {
@@ -13,7 +14,7 @@ declare global {
           callback?: (token: string) => void;
           "error-callback"?: (error?: any) => void;
           "expired-callback"?: () => void;
-        }
+        },
       ) => string;
       reset: (widgetId?: string) => void;
       remove: (widgetId?: string) => void;
@@ -39,12 +40,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   const [siteKey, setSiteKey] = useState<string>(turnstileSiteKey || "");
   const [turnstileActive, setTurnstileActive] = useState<boolean>(
-    Boolean(turnstileEnabled && turnstileSiteKey)
+    Boolean(turnstileEnabled && turnstileSiteKey),
   );
   const [turnstileToken, setTurnstileToken] = useState<string>("");
 
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+
+  // Preserve the previous autoFocus behavior without the a11y-flagged attribute.
+  useEffect(() => {
+    usernameRef.current?.focus();
+  }, []);
 
   // Sync or fetch Turnstile config
   useEffect(() => {
@@ -128,7 +135,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);
-        } catch (e) {}
+        } catch (_e) {}
         widgetIdRef.current = null;
       }
     };
@@ -155,7 +162,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         try {
           window.turnstile.reset(widgetIdRef.current);
           setTurnstileToken("");
-        } catch (e) {}
+        } catch (_e) {}
       }
     } finally {
       setLoading(false);
@@ -171,9 +178,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             alt="Neko-Router"
             className="inline-block w-12 h-12 rounded-lg border border-line shadow-popover mb-3"
           />
-          <h1 className="text-xl font-bold tracking-tight text-fg">
-            Neko-Router Gateway
-          </h1>
+          <h1 className="text-xl font-bold tracking-tight text-fg">Neko-Router Gateway</h1>
           <p className="mt-1 text-xs text-fg-subtle">
             Sign in to unlock the router control dashboard
           </p>
@@ -187,14 +192,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">
+            <label
+              htmlFor="login-username"
+              className="block text-xs font-medium text-fg-muted mb-1"
+            >
               Username
             </label>
             <div className="relative">
               <input
+                id="login-username"
+                ref={usernameRef}
                 type="text"
                 required
-                autoFocus
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -206,11 +215,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">
+            <label
+              htmlFor="login-password"
+              className="block text-xs font-medium text-fg-muted mb-1"
+            >
               Password
             </label>
             <div className="relative">
               <input
+                id="login-password"
                 type="password"
                 required
                 autoComplete="current-password"

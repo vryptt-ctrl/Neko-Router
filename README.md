@@ -27,6 +27,8 @@ High-performance, ultra-low overhead headless AI Gateway & Router designed for O
 - **Interactive API Documentation**: Built-in Swagger/OpenAPI UI available at `/swagger` and complete integration docs in `API_Docs.md`.
 - **Pure Zero-Build Docker Deployment**: Instant deployment using lightweight `oven/bun:alpine` with volume bind mounts.
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the module layout, request lifecycle, and engineering conventions.
+
 ---
 
 ## Project Structure
@@ -34,36 +36,32 @@ High-performance, ultra-low overhead headless AI Gateway & Router designed for O
 ```text
 Neko-Router/
 ├── src/                        # Headless Backend (Bun + ElysiaJS)
-│   ├── config/env.ts           # Environment configuration
+│   ├── config/env.ts           # Typed environment configuration
+│   ├── lib/
+│   │   ├── http.ts             # Credential extraction & error envelopes
+│   │   ├── sse.ts              # Incremental SSE line reader
+│   │   └── logger.ts           # Leveled logger
 │   ├── db/
 │   │   ├── index.ts            # SQLite connection, WAL pragma, table init
 │   │   └── schema.ts           # Drizzle ORM schema definitions
 │   ├── middleware/
-│   │   └── auth.ts             # Cookie, Bearer JWT, and client key auth guard
-│   ├── routes/
-│   │   ├── auth.ts             # Status, setup, register, login, logout
-│   │   ├── users.ts            # Owner-only user & role management
-│   │   ├── invites.ts          # Owner-only invite code generation
-│   │   ├── keys.ts             # Client API keys CRUD (sk-neko-...)
-│   │   ├── api-keys.ts         # Router integration API keys
-│   │   ├── upstreams.ts        # Upstream keys CRUD, alias generator & test
-│   │   ├── telemetry.ts        # Aggregated stats & request logs
-│ │ ├── admin.ts # SQLite export/import, metrics, timeout & optimizer settings
-│ │ ├── tools.ts # /v1/tools/search & /v1/tools/fetch
-│ │ └── proxy.ts # /v1/chat/completions, /v1/models, /v1/models/status, /v1/messages
+│   │   ├── auth.ts             # Cookie, Bearer JWT, and client key auth guard
+│   │   └── security.ts         # Security headers (CSP, HSTS, ...)
+│   ├── routes/                 # Elysia route modules (auth, keys, upstreams, proxy, ...)
 │   ├── services/
-│   │   ├── auth.ts             # User, invite & password verification helpers
-│   │   ├── router.ts           # Upstream selection & load balancing
-│   │   ├── telemetry.ts        # Asynchronous telemetry logger & cached token counters
-│ │ ├── optimizer.ts # RTK compression, Caveman mode, response cache engine
-│ │ ├── tools.ts # Multi-engine web search & readable content extraction
-│ │ └── proxy.ts # Zero-latency WebStream passthrough engine
-│   └── index.ts                # Elysia server, Swagger, & Eden type App export
+│   │   ├── compat/             # Anthropic <-> OpenAI translation layer
+│   │   ├── failover.ts         # Upstream retry policy & key ordering
+│   │   ├── model-catalog.ts    # Model listing, status & capabilities
+│   │   └── ...                 # router, proxy, telemetry, optimizer, tools, auth
+│   └── index.ts                # Bootstrap: config, DB, routes, listen
+├── tests/                      # Unit test suites (bun test)
 ├── data/                       # Local SQLite storage folder
 │   └── router.db               # Persisted SQLite database (WAL mode)
-├── API_Docs.md                 # Complete API integration manual
+├── API_Docs.md                # Complete API integration manual
 ├── Dockerfile                  # Lightweight Bun alpine Dockerfile
 ├── docker-compose.yml          # Host network docker compose with volume mapping
+├── biome.json                  # Formatter & linter configuration
+├── bunfig.toml                 # Bun runtime/test configuration
 ├── .env.example                # Example environment variables
 └── package.json
 ```
@@ -96,6 +94,17 @@ Server endpoints:
 - **API Root**: [http://localhost:3000](http://localhost:3000)
 - **Interactive Swagger OpenAPI Docs**: [http://localhost:3000/swagger](http://localhost:3000/swagger)
 - **Health Check**: [http://localhost:3000/health](http://localhost:3000/health)
+
+### Quality & tooling scripts
+
+| Command | Purpose |
+|---|---|
+| `bun run typecheck` | TypeScript check (`tsc --noEmit`) |
+| `bun test` | Unit tests (`bun test`) |
+| `bun run lint` | Biome lint + format check |
+| `bun run format` | Apply Biome formatting |
+| `bun run css:build` | Rebuild `src/web/compiled.css` from `src/web/index.css` |
+| `bun run css:watch` | Same, in watch mode |
 
 ### Security-related environment variables
 - `JWT_SECRET` — optional. Leave blank to auto-generate a strong secret persisted in the database. Weak/known placeholders are ignored.

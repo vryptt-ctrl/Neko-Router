@@ -1,5 +1,6 @@
-import React, { useState } from "react";
-import { ShieldAlert, UserRound, Lock, ArrowRight, CheckCircle2, KeyRound } from "lucide-react";
+import { ArrowRight, CheckCircle2, KeyRound, Lock, ShieldAlert, UserRound } from "lucide-react";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../lib/api";
 
 interface SetupScreenProps {
@@ -7,16 +8,19 @@ interface SetupScreenProps {
   setupTokenRequired?: boolean;
 }
 
-export const SetupScreen: React.FC<SetupScreenProps> = ({
-  onSetupSuccess,
-  setupTokenRequired,
-}) => {
+export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupTokenRequired }) => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [setupToken, setSetupToken] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const usernameRef = useRef<HTMLInputElement>(null);
+
+  // Preserve the previous autoFocus behavior without the a11y-flagged attribute.
+  useEffect(() => {
+    usernameRef.current?.focus();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,13 +71,10 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-lg bg-warning-bg text-warning-fg mb-4 border border-warning-border shadow-[var(--highlight-top)]">
             <ShieldAlert className="w-7 h-7" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-fg">
-            First Setup Required
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-fg">First Setup Required</h1>
           <p className="mt-2 text-sm text-fg-subtle">
-            No accounts exist yet. Create the first owner account to secure this
-            Neko-Router instance. Additional members can join later with an invite
-            code.
+            No accounts exist yet. Create the first owner account to secure this Neko-Router
+            instance. Additional members can join later with an invite code.
           </p>
         </div>
 
@@ -85,14 +86,18 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">
+            <label
+              htmlFor="setup-username"
+              className="block text-xs font-medium text-fg-muted mb-1"
+            >
               Owner Username
             </label>
             <div className="relative">
               <input
+                id="setup-username"
+                ref={usernameRef}
                 type="text"
                 required
-                autoFocus
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -105,11 +110,12 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
           {setupTokenRequired && (
             <div>
-              <label className="block text-xs font-medium text-fg-muted mb-1">
+              <label htmlFor="setup-token" className="block text-xs font-medium text-fg-muted mb-1">
                 Setup Token
               </label>
               <div className="relative">
                 <input
+                  id="setup-token"
                   type="password"
                   required
                   value={setupToken}
@@ -123,11 +129,15 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           )}
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">
+            <label
+              htmlFor="setup-password"
+              className="block text-xs font-medium text-fg-muted mb-1"
+            >
               Owner Password (min 8 characters)
             </label>
             <div className="relative">
               <input
+                id="setup-password"
                 type="password"
                 required
                 minLength={8}
@@ -142,11 +152,15 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-fg-muted mb-1">
+            <label
+              htmlFor="setup-confirm-password"
+              className="block text-xs font-medium text-fg-muted mb-1"
+            >
               Confirm Password
             </label>
             <div className="relative">
               <input
+                id="setup-confirm-password"
                 type="password"
                 required
                 minLength={8}

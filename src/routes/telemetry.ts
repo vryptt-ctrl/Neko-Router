@@ -1,11 +1,11 @@
 import { Elysia, t } from "elysia";
-import {
- getTelemetryStats,
- getRecentLogs,
- getRecentToolLogs,
- getActiveUpstreamIds,
-} from "../services/telemetry";
 import { authMiddleware } from "../middleware/auth";
+import {
+  getActiveUpstreamIds,
+  getRecentLogs,
+  getRecentToolLogs,
+  getTelemetryStats,
+} from "../services/telemetry";
 
 export const telemetryRoutes = new Elysia({ prefix: "/api/telemetry" })
   .use(authMiddleware)
@@ -26,7 +26,7 @@ export const telemetryRoutes = new Elysia({ prefix: "/api/telemetry" })
       if (query.all === "true" || query.hours === "all" || query.hours === "0") {
         return getTelemetryStats({ all: true });
       }
-      if (query.since && !isNaN(Number(query.since)) && Number(query.since) > 0) {
+      if (query.since && !Number.isNaN(Number(query.since)) && Number(query.since) > 0) {
         return getTelemetryStats({ since: Number(query.since) });
       }
       const rangeHours = Number(query.hours) || 24;
@@ -38,39 +38,38 @@ export const telemetryRoutes = new Elysia({ prefix: "/api/telemetry" })
         since: t.Optional(t.String()),
         all: t.Optional(t.String()),
       }),
-    }
+    },
   )
- .get(
- "/logs",
- ({ query }) => {
- const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
- const offset = Math.max(0, Number(query.offset) || 0);
- const logs = getRecentLogs(limit, offset);
- return { logs };
- },
- {
- query: t.Object({
- limit: t.Optional(t.String()),
- offset: t.Optional(t.String()),
- }),
- }
- )
- .get(
- "/tool-logs",
- ({ query }) => {
- const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
- const offset = Math.max(0, Number(query.offset) || 0);
- const toolType =
- query.type === "search" || query.type === "fetch" ? query.type : null;
+  .get(
+    "/logs",
+    ({ query }) => {
+      const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+      const offset = Math.max(0, Number(query.offset) || 0);
+      const logs = getRecentLogs(limit, offset);
+      return { logs };
+    },
+    {
+      query: t.Object({
+        limit: t.Optional(t.String()),
+        offset: t.Optional(t.String()),
+      }),
+    },
+  )
+  .get(
+    "/tool-logs",
+    ({ query }) => {
+      const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+      const offset = Math.max(0, Number(query.offset) || 0);
+      const toolType = query.type === "search" || query.type === "fetch" ? query.type : null;
 
- const logs = getRecentToolLogs(limit, offset, { toolType });
- return { logs };
- },
- {
- query: t.Object({
- limit: t.Optional(t.String()),
- offset: t.Optional(t.String()),
- type: t.Optional(t.String()),
- }),
- }
- );
+      const logs = getRecentToolLogs(limit, offset, { toolType });
+      return { logs };
+    },
+    {
+      query: t.Object({
+        limit: t.Optional(t.String()),
+        offset: t.Optional(t.String()),
+        type: t.Optional(t.String()),
+      }),
+    },
+  );

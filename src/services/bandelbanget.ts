@@ -1,7 +1,6 @@
-import { db, sqlite } from "../db";
-import { upstreamKeys, type UpstreamKey } from "../db/schema";
-import { eq, and } from "drizzle-orm";
-import { parseUpstreamModels, parseUpstreamKeyEntries } from "./router";
+import { and, eq } from "drizzle-orm";
+import { db } from "../db";
+import { type UpstreamKey, upstreamKeys } from "../db/schema";
 
 export const BANDELBANGET_CONFIG = {
   BASE_URL: "https://bandelbanget.xyz/v1",
@@ -86,17 +85,17 @@ export async function fetchBandelBangetLiveModels(): Promise<BandelBangetModelIt
  * Test latency and connectivity to BandelBanget endpoint
  */
 export async function testBandelBangetConnection(
-  key?: string
+  key?: string,
 ): Promise<{ success: boolean; latencyMs: number; error?: string; message?: string }> {
   const startTime = performance.now();
   try {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     };
-    if (key && key.trim() && key !== "bb-default") {
-      headers["Authorization"] = `Bearer ${key.trim()}`;
+    if (key?.trim() && key !== "bb-default") {
+      headers.Authorization = `Bearer ${key.trim()}`;
     } else {
-      headers["Authorization"] = "Bearer bb-default";
+      headers.Authorization = "Bearer bb-default";
     }
 
     const res = await fetch(BANDELBANGET_CONFIG.CHAT_URL, {
@@ -154,8 +153,8 @@ export async function ensureBandelBangetProviders(): Promise<{
     .where(
       and(
         eq(upstreamKeys.baseUrl, BANDELBANGET_CONFIG.BASE_URL),
-        eq(upstreamKeys.followUpstream, 1)
-      )
+        eq(upstreamKeys.followUpstream, 1),
+      ),
     )
     .get();
 
@@ -173,7 +172,7 @@ export async function ensureBandelBangetProviders(): Promise<{
     let initialModels: BandelBangetModelItem[] = [];
     try {
       initialModels = await fetchBandelBangetLiveModels();
-    } catch (e) {
+    } catch (_e) {
       initialModels = [];
     }
 
@@ -221,7 +220,7 @@ export async function ensureBandelBangetProviders(): Promise<{
     let parsedFollowModels: any[] = [];
     try {
       parsedFollowModels = JSON.parse(follow.models || "[]");
-    } catch (e) {}
+    } catch (_e) {}
 
     if (parsedFollowModels.length === 0) {
       try {
@@ -233,7 +232,7 @@ export async function ensureBandelBangetProviders(): Promise<{
             .run();
           follow.models = JSON.stringify(live);
         }
-      } catch (e) {}
+      } catch (_e) {}
     }
   }
 
@@ -241,11 +240,7 @@ export async function ensureBandelBangetProviders(): Promise<{
   let input = db
     .select()
     .from(upstreamKeys)
-    .where(
-      and(
-        eq(upstreamKeys.id, BANDELBANGET_CONFIG.PROVIDER_ID_INPUT)
-      )
-    )
+    .where(and(eq(upstreamKeys.id, BANDELBANGET_CONFIG.PROVIDER_ID_INPUT)))
     .get();
 
   if (!input) {
@@ -260,7 +255,7 @@ export async function ensureBandelBangetProviders(): Promise<{
     let liveModels: BandelBangetModelItem[] = [];
     try {
       liveModels = await fetchBandelBangetLiveModels();
-    } catch (e) {
+    } catch (_e) {
       liveModels = [];
     }
 
@@ -290,7 +285,12 @@ export async function ensureBandelBangetProviders(): Promise<{
       .get()!;
   } else {
     // If input key has placeholder or dummy key, clean it up
-    if (input.apiKey === "sk-bb-placeholder" || input.apiKey === "bb-default" || input.apiKeys === `[{"id":"key_bb_upstream_default","name":"BB Pass-through","key":"bb-default","isActive":true,"createdAt":${now}}]`) {
+    if (
+      input.apiKey === "sk-bb-placeholder" ||
+      input.apiKey === "bb-default" ||
+      input.apiKeys ===
+        `[{"id":"key_bb_upstream_default","name":"BB Pass-through","key":"bb-default","isActive":true,"createdAt":${now}}]`
+    ) {
       db.update(upstreamKeys)
         .set({
           name: BANDELBANGET_CONFIG.NAME_INPUT,
@@ -309,7 +309,7 @@ export async function ensureBandelBangetProviders(): Promise<{
     let parsedModels: any[] = [];
     try {
       parsedModels = JSON.parse(input.models || "[]");
-    } catch (e) {}
+    } catch (_e) {}
 
     if (parsedModels.length === 0 || parsedModels.length <= 6) {
       try {
@@ -321,7 +321,7 @@ export async function ensureBandelBangetProviders(): Promise<{
             .run();
           input.models = JSON.stringify(live);
         }
-      } catch (e) {}
+      } catch (_e) {}
     }
   }
 
@@ -348,8 +348,8 @@ export async function syncBandelBangetFollowUpstreamModels(): Promise<{
     .where(
       and(
         eq(upstreamKeys.baseUrl, BANDELBANGET_CONFIG.BASE_URL),
-        eq(upstreamKeys.followUpstream, 1)
-      )
+        eq(upstreamKeys.followUpstream, 1),
+      ),
     )
     .get();
 

@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 export function useAutoRefresh(
   callback: () => void | Promise<void>,
   intervalMs = 30000,
-  enabled = true
+  enabled = true,
 ): void {
   const callbackRef = useRef(callback);
   callbackRef.current = callback;
@@ -25,7 +25,7 @@ export function useAutoRefresh(
         running = true;
         try {
           await callbackRef.current();
-        } catch (e) {
+        } catch (_e) {
           // Individual loaders already handle their own errors.
         } finally {
           running = false;

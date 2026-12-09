@@ -1,8 +1,8 @@
-import http from "node:http";
 import crypto from "node:crypto";
+import http from "node:http";
+import { eq } from "drizzle-orm";
 import { db } from "../db";
 import { upstreamKeys } from "../db/schema";
-import { eq } from "drizzle-orm";
 import { parseUpstreamKeyEntries, type UpstreamKeyEntry } from "./router";
 
 export const CODEX_CONFIG = {
@@ -126,7 +126,7 @@ export function extractCodexJwtClaims(jwt: string): {
 export async function exchangeCodexCode(
   code: string,
   codeVerifier: string,
-  redirectUri: string = CODEX_CONFIG.REDIRECT_URI
+  redirectUri: string = CODEX_CONFIG.REDIRECT_URI,
 ): Promise<CodexTokenResult> {
   const body = new URLSearchParams({
     grant_type: "authorization_code",
@@ -156,7 +156,11 @@ export async function exchangeCodexCode(
   const idToken = json.id_token;
   const expiresIn = json.expires_in; // seconds
 
-  const claims = idToken ? extractCodexJwtClaims(idToken) : accessToken ? extractCodexJwtClaims(accessToken) : {};
+  const claims = idToken
+    ? extractCodexJwtClaims(idToken)
+    : accessToken
+      ? extractCodexJwtClaims(accessToken)
+      : {};
 
   return {
     accessToken,
@@ -201,7 +205,11 @@ export async function refreshCodexToken(refreshToken: string): Promise<CodexToke
   const idToken = json.id_token;
   const expiresIn = json.expires_in;
 
-  const claims = idToken ? extractCodexJwtClaims(idToken) : accessToken ? extractCodexJwtClaims(accessToken) : {};
+  const claims = idToken
+    ? extractCodexJwtClaims(idToken)
+    : accessToken
+      ? extractCodexJwtClaims(accessToken)
+      : {};
 
   return {
     accessToken,
@@ -221,7 +229,7 @@ export async function refreshCodexToken(refreshToken: string): Promise<CodexToke
  */
 export async function ensureCodexAccessToken(
   upstreamId: string,
-  entry: UpstreamKeyEntry
+  entry: UpstreamKeyEntry,
 ): Promise<string> {
   const now = Date.now();
   // If token is still valid for > 5 minutes, return it
@@ -270,9 +278,11 @@ export async function ensureCodexAccessToken(
 /**
  * Start or ensure the local HTTP callback listener on port 1455
  */
-export function startCodexCallbackServer(
-  session: CodexSession
-): { port: number; success: boolean; error?: string } {
+export function startCodexCallbackServer(session: CodexSession): {
+  port: number;
+  success: boolean;
+  error?: string;
+} {
   activeSessions.set(session.state, session);
 
   if (callbackServer) {
@@ -318,7 +328,11 @@ export function startCodexCallbackServer(
       }
 
       try {
-        const tokens = await exchangeCodexCode(code, currentSession.codeVerifier, currentSession.redirectUri);
+        const tokens = await exchangeCodexCode(
+          code,
+          currentSession.codeVerifier,
+          currentSession.redirectUri,
+        );
         currentSession.status = "done";
         currentSession.result = tokens;
 
@@ -326,8 +340,8 @@ export function startCodexCallbackServer(
         res.end(
           renderResultPage(
             true,
-            `Connected successfully as ${tokens.email || "OpenAI Account"}! You can return to Neko-Router.`
-          )
+            `Connected successfully as ${tokens.email || "OpenAI Account"}! You can return to Neko-Router.`,
+          ),
         );
       } catch (err: any) {
         currentSession.status = "error";
@@ -346,7 +360,10 @@ export function startCodexCallbackServer(
     });
 
     callbackServer.on("error", (err: any) => {
-      console.warn(`[Codex] Local callback server on port ${CODEX_CONFIG.FIXED_PORT} error:`, err.message);
+      console.warn(
+        `[Codex] Local callback server on port ${CODEX_CONFIG.FIXED_PORT} error:`,
+        err.message,
+      );
       // If port 1455 is occupied, user can still use manual code paste
     });
 
@@ -428,7 +445,8 @@ export function transformChatToCodexResponses(body: any, model: string): any {
   for (const msg of messages) {
     if (msg.role === "system" || msg.role === "developer") {
       if (!hasSystemMessage) {
-        result.instructions = typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content);
+        result.instructions =
+          typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content);
         hasSystemMessage = true;
       }
       continue;
@@ -436,7 +454,8 @@ export function transformChatToCodexResponses(body: any, model: string): any {
 
     if (msg.role === "user" || msg.role === "assistant") {
       const contentType = msg.role === "user" ? "input_text" : "output_text";
-      const textContent = typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content);
+      const textContent =
+        typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content);
       result.input.push({
         type: "message",
         role: msg.role,
@@ -459,7 +478,8 @@ export function transformChatToCodexResponses(body: any, model: string): any {
     result.tools = body.tools;
   }
   if (body?.temperature !== undefined) result.temperature = body.temperature;
-  if (body?.max_completion_tokens !== undefined) result.max_output_tokens = body.max_completion_tokens;
+  if (body?.max_completion_tokens !== undefined)
+    result.max_output_tokens = body.max_completion_tokens;
   else if (body?.max_tokens !== undefined) result.max_output_tokens = body.max_tokens;
 
   return result;

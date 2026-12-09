@@ -1,28 +1,29 @@
-import { Elysia, t } from "elysia";
 import { jwt } from "@elysiajs/jwt";
+import { Elysia, t } from "elysia";
+import { env } from "../config/env";
+import type { User } from "../db/schema";
 import {
+  bumpTokenVersion,
+  claimInvite,
+  clearLoginFailures,
+  createUser,
+  finalizeInvite,
+  findUserById,
+  findUserByUsername,
   getJwtSecret,
   getTurnstileConfig,
-  verifyTurnstileToken,
+  getValidInvite,
   hasAnyUser,
-  createUser,
-  findUserByUsername,
-  findUserById,
-  verifyUserPassword,
-  updateUserPassword,
-  touchLastLogin,
-  bumpTokenVersion,
-  toPublicUser,
   isLoginRateLimited,
   recordLoginFailure,
-  clearLoginFailures,
-  getValidInvite,
-  claimInvite,
-  finalizeInvite,
   releaseInvite,
+  toPublicUser,
+  touchLastLogin,
   type UserRole,
+  updateUserPassword,
+  verifyTurnstileToken,
+  verifyUserPassword,
 } from "../services/auth";
-import type { User } from "../db/schema";
 
 const SESSION_MAX_AGE = 7 * 24 * 60 * 60;
 
@@ -34,7 +35,7 @@ function isSecureRequest(headers: Record<string, any>, url?: string): boolean {
   }
   try {
     return Boolean(url && new URL(url).protocol === "https:");
-  } catch (e) {
+  } catch (_e) {
     return false;
   }
 }
@@ -58,14 +59,16 @@ async function getSessionUser(cookie: any, jwt: any): Promise<User | null> {
     const payload = (await jwt.verify(session.value as string)) as
       | { sub?: string; tv?: number }
       | false;
-    if (!payload || !payload.sub) return null;
+    if (!payload) return null;
+    if (!payload.sub) return null;
 
     const user = findUserById(payload.sub);
-    if (!user || !user.isActive) return null;
+    if (!user) return null;
+    if (!user.isActive) return null;
     if (Number(payload.tv) !== Number(user.tokenVersion)) return null;
 
     return user;
-  } catch (e) {
+  } catch (_e) {
     return null;
   }
 }
@@ -86,7 +89,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
       name: "jwt",
       secret: getJwtSecret(),
       exp: "7d",
-    })
+    }),
   )
   .get("/status", async ({ cookie, jwt }) => {
     const user = await getSessionUser(cookie, jwt);
@@ -94,7 +97,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
 
     return {
       setupRequired: !hasAnyUser(),
-      setupTokenRequired: Boolean((process.env.SETUP_TOKEN || "").trim()),
+      setupTokenRequired: Boolean(env.setupToken),
       authenticated: Boolean(user),
       user: user ? toPublicUser(user) : null,
       turnstileEnabled: enabled,
@@ -115,7 +118,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         return { success: false, message: "Too many setup attempts" };
       }
 
-      const requiredSetupToken = (process.env.SETUP_TOKEN || "").trim();
+      const requiredSetupToken = env.setupToken;
       if (requiredSetupToken && body.setupToken !== requiredSetupToken) {
         recordLoginFailure(setupRateKey);
         set.status = 403;
@@ -153,7 +156,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         password: t.String({ minLength: 8 }),
         setupToken: t.Optional(t.String()),
       }),
-    }
+    },
   )
   .post(
     "/register",
@@ -216,7 +219,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         username: t.String({ minLength: 3 }),
         password: t.String({ minLength: 8 }),
       }),
-    }
+    },
   )
   .post(
     "/login",
@@ -227,7 +230,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
       if (enabled) {
         const turnstileCheck = await verifyTurnstileToken(
           turnstileToken || "",
-          clientIp(headers as Record<string, any>)
+          clientIp(headers as Record<string, any>),
         );
         if (!turnstileCheck.success) {
           set.status = 403;
@@ -251,10 +254,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
       }
 
       const user = findUserByUsername(username);
-      const valid =
-        user && user.isActive
-          ? await verifyUserPassword(user, password)
-          : false;
+      const valid = user?.isActive ? await verifyUserPassword(user, password) : false;
 
       if (!user || !valid) {
         recordLoginFailure(rateKey);
@@ -282,7 +282,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         password: t.String({ minLength: 1 }),
         turnstileToken: t.Optional(t.String()),
       }),
-    }
+    },
   )
   .get("/me", async ({ cookie, jwt, set }) => {
     const user = await getSessionUser(cookie, jwt);
@@ -328,7 +328,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         currentPassword: t.String({ minLength: 1 }),
         newPassword: t.String({ minLength: 8 }),
       }),
-    }
+    },
   )
   .post("/logout-all", async ({ cookie, jwt, set }) => {
     const user = await getSessionUser(cookie, jwt);

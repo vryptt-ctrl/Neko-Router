@@ -1,16 +1,16 @@
+import { eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../db";
-import { upstreamKeys, clientKeys, apiKeys } from "../db/schema";
+import { apiKeys, clientKeys, upstreamKeys } from "../db/schema";
 import { authMiddleware } from "../middleware/auth";
-import { eq, and } from "drizzle-orm";
 import {
   BANDELBANGET_CONFIG,
-  fetchBandelBangetLiveModels,
-  testBandelBangetConnection,
   ensureBandelBangetProviders,
+  fetchBandelBangetLiveModels,
   syncBandelBangetFollowUpstreamModels,
+  testBandelBangetConnection,
 } from "../services/bandelbanget";
-import { parseUpstreamModels, parseUpstreamKeyEntries } from "../services/router";
+import { parseUpstreamKeyEntries, parseUpstreamModels } from "../services/router";
 
 export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
   .use(authMiddleware)
@@ -108,9 +108,9 @@ export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
       body: t.Optional(
         t.Object({
           key: t.Optional(t.String()),
-        })
+        }),
       ),
-    }
+    },
   )
   // 5. Toggle provider active state
   .post(
@@ -135,19 +135,19 @@ export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
         id: t.String(),
         isActive: t.Boolean(),
       }),
-    }
+    },
   )
   // 6. Quick create a Follow Upstream key directly for Endpoint & Keys
   .post(
     "/bandelbanget/quick-key",
-    async ({ body, set }) => {
+    async ({ body }) => {
       const { name } = body;
       const keyLabel = name?.trim() || "BandelBanget Follow Upstream";
 
       // Ensure parent API key exists
       let parentKey = db.select().from(apiKeys).limit(1).get();
       if (!parentKey) {
-        const defaultId = "ak_" + crypto.randomUUID().replace(/-/g, "");
+        const defaultId = `ak_${crypto.randomUUID().replace(/-/g, "")}`;
         const randomSuffix = Array.from(crypto.getRandomValues(new Uint8Array(20)))
           .map((b) => b.toString(36))
           .join("")
@@ -170,7 +170,7 @@ export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
 
       // In follow upstream: key is not generated as random sk-neko-!
       // It uses default BB key or valid BB key pass-through
-      const id = "ck_" + crypto.randomUUID().replace(/-/g, "");
+      const id = `ck_${crypto.randomUUID().replace(/-/g, "")}`;
       const now = Date.now();
 
       // Check if bb-default is already assigned to a key; if so, create key identifier bb-default or bb-follow-id
@@ -213,5 +213,5 @@ export const apiProvidersRoutes = new Elysia({ prefix: "/api/api-providers" })
       body: t.Object({
         name: t.Optional(t.String()),
       }),
-    }
+    },
   );
