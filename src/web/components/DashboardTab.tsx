@@ -1,4 +1,4 @@
-import { Activity, Loader2 } from "lucide-react";
+import { Activity } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -13,6 +13,7 @@ import { MetricsCards } from "./dashboard/MetricsCards";
 import { ModelBreakdown } from "./dashboard/ModelBreakdown";
 import { RouterTopology } from "./dashboard/RouterTopology";
 import type { TimeFilter } from "./dashboard/utils";
+import { Skeleton } from "./ui/Skeleton";
 
 const TIME_FILTERS: TimeFilter[] = ["Today", "24h", "7D", "30D", "All"];
 
@@ -158,8 +159,67 @@ export const DashboardTab: React.FC = () => {
 
   if (loading && !stats) {
     return (
-      <div className="flex items-center justify-center py-24 text-fg-subtle">
-        <Loader2 className="w-8 h-8 animate-spin" />
+      <div aria-busy="true" className="space-y-6">
+        {/* Base URL bar */}
+        <Skeleton className="h-14 w-full" />
+
+        {/* Header + metric cards */}
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-3 w-72" />
+            </div>
+            <Skeleton className="h-7 w-64" />
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            {Array.from({ length: 5 }, (_, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
+              <div key={index} className="skeuo-card p-3.5 space-y-2">
+                <Skeleton className="h-2.5 w-2/3" />
+                <Skeleton className="h-6 w-1/2" />
+                <Skeleton className="h-2.5 w-3/4" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Router topology canvas */}
+        <div className="skeuo-card overflow-hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[460px]">
+            <div className="lg:col-span-8 p-6 flex items-center justify-center">
+              <Skeleton className="h-[340px] w-full max-w-md rounded-full" />
+            </div>
+            <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-line-subtle p-4 space-y-3">
+              {Array.from({ length: 6 }, (_, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
+                <div key={index} className="flex items-center gap-3">
+                  <Skeleton className="h-7 w-7 rounded-full" />
+                  <Skeleton className="h-3 flex-1" />
+                  <Skeleton className="h-4 w-12" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Model breakdown */}
+        <div className="skeuo-card p-5 space-y-4">
+          <Skeleton className="h-4 w-64" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {Array.from({ length: 3 }, (_, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
+              <div key={index} className="skeuo-card-subtle p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-4 w-14" />
+                </div>
+                <Skeleton className="h-3 w-3/4" />
+                <Skeleton className="h-2.5 w-2/3" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

@@ -1,9 +1,10 @@
-import { Activity, Check, Copy, Globe, Loader2, Search, X } from "lucide-react";
+import { Activity, Check, Copy, Globe, Search, X } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type ToolLogItem } from "../lib/api";
 import { Modal } from "./ui/Modal";
+import { SkeletonRows } from "./ui/Skeleton";
 
 function formatCount(value: number): string {
   if (!value) return "0";
@@ -58,9 +59,10 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
             <tbody className="divide-y divide-line-subtle text-fg-muted">
               {loading && logs.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-fg-subtle">
-                    <Loader2 className="w-6 h-6 mx-auto mb-2 animate-spin opacity-60" />
-                    <p className="text-[11px]">Loading tool logs...</p>
+                  <td colSpan={8} className="px-4 py-3">
+                    <div aria-busy="true">
+                      <SkeletonRows rows={5} />
+                    </div>
                   </td>
                 </tr>
               ) : logs.length === 0 ? (

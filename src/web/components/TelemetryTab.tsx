@@ -1,4 +1,4 @@
-import { Activity, Loader2, Search } from "lucide-react";
+import { Activity, Search } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
@@ -6,6 +6,7 @@ import { apiRequest, type TelemetryLogItem } from "../lib/api";
 import { ToolLogsSection } from "./ToolLogsSection";
 import { LogDetailModal } from "./telemetry/LogDetailModal";
 import { RequestLogsTable } from "./telemetry/RequestLogsTable";
+import { Skeleton, SkeletonRows } from "./ui/Skeleton";
 
 export const TelemetryTab: React.FC = () => {
   const [logs, setLogs] = useState<TelemetryLogItem[]>([]);
@@ -48,8 +49,28 @@ export const TelemetryTab: React.FC = () => {
 
   if (loading && logs.length === 0 && activeSection === "requests") {
     return (
-      <div className="flex items-center justify-center py-24 text-fg-subtle">
-        <Loader2 className="w-8 h-8 animate-spin" />
+      <div aria-busy="true" className="space-y-6">
+        {/* Header + section toggle */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <Skeleton className="h-6 w-52" />
+            <Skeleton className="h-3 w-80" />
+          </div>
+          <Skeleton className="h-7 w-52" />
+        </div>
+
+        {/* Logs table */}
+        <div className="skeuo-card overflow-hidden">
+          <div className="flex items-center gap-4 px-4 py-3 border-b border-line bg-surface-2">
+            {Array.from({ length: 10 }, (_, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
+              <Skeleton key={index} className="h-2.5 flex-1" />
+            ))}
+          </div>
+          <div className="p-4">
+            <SkeletonRows rows={8} />
+          </div>
+        </div>
       </div>
     );
   }

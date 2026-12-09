@@ -1,4 +1,3 @@
-import { Loader2 } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
@@ -7,6 +6,7 @@ import { DatabaseCard } from "./settings/DatabaseCard";
 import { OptimizersCard } from "./settings/OptimizersCard";
 import { SystemDiagnosticsCard } from "./settings/SystemDiagnosticsCard";
 import { useConfirm } from "./ui/ConfirmDialog";
+import { Skeleton } from "./ui/Skeleton";
 
 export const DatabaseSettingsTab: React.FC = () => {
   const askConfirm = useConfirm();
@@ -188,8 +188,62 @@ export const DatabaseSettingsTab: React.FC = () => {
 
   if (loadingInfo && !systemInfo) {
     return (
-      <div className="flex items-center justify-center py-24 text-fg-subtle">
-        <Loader2 className="w-8 h-8 animate-spin" />
+      <div className="space-y-6" aria-busy="true">
+        {/* Header */}
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-72 max-w-full" />
+          <Skeleton className="h-3 w-full max-w-2xl" />
+        </div>
+
+        {/* Optimizers card */}
+        <div className="skeuo-card p-6 space-y-6">
+          <div className="flex items-center gap-3 pb-3 border-b border-line">
+            <Skeleton className="h-9 w-9 rounded-md" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-56 max-w-full" />
+              <Skeleton className="h-3 w-72 max-w-full" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Skeleton className="h-24 rounded-md" />
+            <Skeleton className="h-24 rounded-md" />
+            <Skeleton className="h-24 rounded-md" />
+            <Skeleton className="h-24 rounded-md" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Database card */}
+          <div className="skeuo-card p-6 space-y-5">
+            <div className="flex items-center gap-2 pb-2 border-b border-line">
+              <Skeleton className="h-5 w-5" />
+              <Skeleton className="h-4 w-48" />
+            </div>
+            <div className="space-y-1.5">
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className="h-3 w-4/5" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <Skeleton className="h-20 rounded-md" />
+              <Skeleton className="h-20 rounded-md" />
+            </div>
+            <Skeleton className="h-20 rounded-md" />
+          </div>
+
+          {/* System diagnostics card */}
+          <div className="lg:col-span-2 skeuo-card p-6 space-y-4">
+            <div className="flex items-center gap-2 pb-2 border-b border-line">
+              <Skeleton className="h-5 w-5" />
+              <Skeleton className="h-4 w-52" />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <Skeleton className="h-14 rounded-md" />
+              <Skeleton className="h-14 rounded-md" />
+              <Skeleton className="h-14 rounded-md" />
+              <Skeleton className="h-14 rounded-md" />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
