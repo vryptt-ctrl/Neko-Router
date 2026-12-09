@@ -21,6 +21,14 @@ import { ProviderHeader } from "./upstreams/ProviderHeader";
 import type { FormKeyEntry, ProviderPreset } from "./upstreams/presets";
 import { PRESET_PROVIDERS, parseJwtInfo } from "./upstreams/presets";
 import { UpstreamsTable } from "./upstreams/UpstreamsTable";
+import {
+  filterCustomUpstreams,
+  filterTableUpstreams,
+  findUpstreamForPreset as findUpstreamForPresetIn,
+  getCurrentPresetFlags,
+  getLinkedClientKeys,
+  isOAuthUpstream,
+} from "./upstreams/upstream-filters";
 
 export const UpstreamKeysTab: React.FC = () => {
   const [upstreams, setUpstreams] = useState<UpstreamKeyItem[]>([]);
@@ -156,25 +164,8 @@ export const UpstreamKeysTab: React.FC = () => {
   const [passThroughLoading, setPassThroughLoading] = useState(false);
   const [clientKeys, setClientKeys] = useState<any[]>([]);
 
-  const getPassThroughLinkedKeys = (upstreamId?: string) => {
-    return clientKeys.filter((ck) => {
-      if (!ck.allowedProviders) return false;
-      try {
-        const list =
-          typeof ck.allowedProviders === "string"
-            ? JSON.parse(ck.allowedProviders)
-            : ck.allowedProviders;
-        if (Array.isArray(list)) {
-          return (
-            list.includes("up_bandelbanget_follow") ||
-            (upstreamId && list.includes(upstreamId)) ||
-            list.includes("bb")
-          );
-        }
-      } catch (_e) {}
-      return false;
-    });
-  };
+  const getPassThroughLinkedKeys = (upstreamId?: string) =>
+    getLinkedClientKeys(clientKeys, upstreamId);
 
   const loadUpstreams = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -1948,94 +1939,25 @@ export const UpstreamKeysTab: React.FC = () => {
   // Filtered Upstreams & Presets based on Search Query
   const query = searchQuery.toLowerCase().trim();
 
-  // Helper to identify BandelBanget template upstreams
-  const isBandelBanget = (u: UpstreamKeyItem) => {
-    return (
-      Boolean(u.followUpstream) ||
-      u.id === "up_bandelbanget_follow" ||
-      u.id === "up_bandelbanget_input" ||
-      u.name.toLowerCase() === "bandelbanget"
-    );
-  };
-
-  // Helper to identify OAuth preset upstreams (Antigravity, GitHub Copilot, OpenAI Codex)
-  const isOAuthUpstream = (u: UpstreamKeyItem) => {
-    const name = (u.name || "").toLowerCase();
-    const url = (u.baseUrl || "").toLowerCase();
-    const id = (u.id || "").toLowerCase();
-    return (
-      name.includes("copilot") ||
-      url.includes("githubcopilot.com") ||
-      id.includes("copilot") ||
-      name.includes("antigravity") ||
-      url.includes("cloudcode-pa.googleapis.com") ||
-      id.includes("antigravity") ||
-      name.includes("codex") ||
-      url.includes("chatgpt.com/backend-api/codex") ||
-      id.includes("codex")
-    );
-  };
-
   // Helper flags for active modal preset
-  const isCurrentCopilotPreset =
-    activePreset?.id === "github-copilot" ||
-    alias.toLowerCase().includes("copilot") ||
-    Boolean(baseUrl?.includes("githubcopilot.com"));
-
-  const isCurrentAntigravityPreset =
-    activePreset?.id === "antigravity" ||
-    alias.toLowerCase().includes("antigravity") ||
-    Boolean(baseUrl?.includes("cloudcode-pa.googleapis.com"));
-
-  const isCurrentCodexPreset =
-    activePreset?.id === "openai-codex" ||
-    alias.toLowerCase().includes("codex") ||
-    Boolean(baseUrl?.includes("chatgpt.com/backend-api/codex"));
+  const { isCurrentCopilotPreset, isCurrentAntigravityPreset, isCurrentCodexPreset } =
+    getCurrentPresetFlags(activePreset, alias, baseUrl);
 
   // Matched Custom Upstreams (excluding BandelBanget and OAuth providers so they appear exclusively in Section 2 & 3)
-  const filteredCustomUpstreams = useMemo(() => {
-    return upstreams.filter((u) => {
-      if (isBandelBanget(u) || isOAuthUpstream(u)) return false;
-      if (!query) return true;
-      return (
-        u.name.toLowerCase().includes(query) ||
-        u.provider.toLowerCase().includes(query) ||
-        u.baseUrl?.toLowerCase().includes(query)
-      );
-    });
-  }, [upstreams, query]);
+  const filteredCustomUpstreams = useMemo(
+    () => filterCustomUpstreams(upstreams, query),
+    [upstreams, query],
+  );
 
   // Filtered Upstreams for Table View based on Search Query
-  const filteredTableUpstreams = useMemo(() => {
-    if (!query) return upstreams;
-    return upstreams.filter(
-      (u) =>
-        u.name.toLowerCase().includes(query) ||
-        u.provider.toLowerCase().includes(query) ||
-        u.baseUrl?.toLowerCase().includes(query),
-    );
-  }, [upstreams, query]);
+  const filteredTableUpstreams = useMemo(
+    () => filterTableUpstreams(upstreams, query),
+    [upstreams, query],
+  );
 
   // Preset lookup helper
-  const findUpstreamForPreset = (preset: ProviderPreset) => {
-    return upstreams.find((u) => {
-      if (preset.id === "bandelbanget-follow") {
-        return Boolean(u.followUpstream) || u.id === "up_bandelbanget_follow";
-      }
-      if (preset.id === "bandelbanget-input") {
-        return (
-          !u.followUpstream &&
-          (u.id === "up_bandelbanget_input" ||
-            u.name.toLowerCase() === "bandelbanget" ||
-            u.name.toLowerCase() === "bandelbanget (input key)")
-        );
-      }
-      if (preset.domainMatch && u.baseUrl?.toLowerCase().includes(preset.domainMatch)) {
-        return true;
-      }
-      return u.name.toLowerCase().includes(preset.id);
-    });
-  };
+  const findUpstreamForPreset = (preset: ProviderPreset) =>
+    findUpstreamForPresetIn(upstreams, preset);
 
   if (loading && upstreams.length === 0) {
     return (
