@@ -77,6 +77,7 @@ export const ClientKeysTab: React.FC = () => {
     }
   };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loadData depends on activePermKey; adding it would refetch whenever the permissions modal opens or closes, so this initial load stays mount-only.
   useEffect(() => {
     loadData();
   }, []);

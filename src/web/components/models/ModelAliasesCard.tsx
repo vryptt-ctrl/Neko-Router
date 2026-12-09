@@ -1,6 +1,6 @@
 import { AlertTriangle, Check, Plus, Tag, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiRequest, type ModelAliasItem, type RouterModelItem } from "../../lib/api";
 
 interface ModelAliasesCardProps {
@@ -16,18 +16,18 @@ export const ModelAliasesCard: React.FC<ModelAliasesCardProps> = ({ models }) =>
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const res = await apiRequest<{ aliases: ModelAliasItem[] }>("/api/model-aliases");
       setAliases(res.aliases || []);
     } catch (e: any) {
       setError(e?.message || "Failed to load model aliases");
     }
-  };
+  }, []);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const flash = (message: string, ok = true) => {
     if (ok) {
