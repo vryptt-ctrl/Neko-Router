@@ -1,7 +1,8 @@
 import { Ticket, Trash2 } from "lucide-react";
 import type React from "react";
 import type { InviteItem } from "../../lib/api";
-import { roleBadge } from "./utils";
+import { Badge, Card, EmptyState, IconButton } from "../ui";
+import { roleBadgeTone } from "./utils";
 
 interface InvitesHistoryCardProps {
   invites: InviteItem[];
@@ -12,14 +13,14 @@ export const InvitesHistoryCard: React.FC<InvitesHistoryCardProps> = ({
   invites,
   onRevokeInvite,
 }) => (
-  <div className="skeuo-card p-6 space-y-4">
+  <Card className="p-6 space-y-4">
     <div className="flex items-center space-x-2 pb-2 border-b border-line">
       <Ticket className="w-5 h-5 text-warning-fg" />
       <h3 className="text-sm font-semibold text-fg">Invite History</h3>
     </div>
 
     {invites.length === 0 ? (
-      <p className="text-xs text-fg-subtle">No invites yet.</p>
+      <EmptyState className="py-3" title="No invites yet." />
     ) : (
       <div className="space-y-2">
         {invites.map((inv) => (
@@ -35,16 +36,17 @@ export const InvitesHistoryCard: React.FC<InvitesHistoryCardProps> = ({
                 {new Date(inv.createdAt).toLocaleString()}
               </div>
             </div>
-            <span
-              className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${roleBadge(inv.role)}`}
-            >
+            <Badge tone={roleBadgeTone(inv.role)} className="uppercase">
               {inv.role}
-            </span>
-            <span
-              className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${inv.status === "active" ? "bg-success-bg text-success-fg border border-success-border" : inv.status === "used" ? "bg-info-bg text-info-fg border border-info-border" : "bg-surface-4 text-fg-muted border border-line-strong"}`}
+            </Badge>
+            <Badge
+              tone={
+                inv.status === "active" ? "success" : inv.status === "used" ? "info" : "neutral"
+              }
+              className="uppercase"
             >
               {inv.status}
-            </span>
+            </Badge>
             <span className="text-[10px] text-fg-subtle">
               {inv.status === "used"
                 ? `by ${inv.usedByName || "unknown"}`
@@ -53,18 +55,18 @@ export const InvitesHistoryCard: React.FC<InvitesHistoryCardProps> = ({
                   : "expired"}
             </span>
             {inv.status === "active" && (
-              <button
-                type="button"
+              <IconButton
+                variant="secondary"
+                size="sm"
+                label="Revoke invite"
                 onClick={() => onRevokeInvite(inv.id)}
-                className="skeuo-btn p-1.5 rounded-md text-danger-fg"
-                title="Revoke invite"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+                className="text-danger-fg"
+                icon={<Trash2 className="w-3.5 h-3.5" />}
+              />
             )}
           </div>
         ))}
       </div>
     )}
-  </div>
+  </Card>
 );

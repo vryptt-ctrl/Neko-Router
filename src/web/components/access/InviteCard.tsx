@@ -1,5 +1,6 @@
 import { Check, Copy, UserPlus } from "lucide-react";
 import type React from "react";
+import { Button, Card, Field, IconButton, Input, Select } from "../ui";
 
 interface InviteCardProps {
   inviteRole: "admin" | "owner";
@@ -24,49 +25,42 @@ export const InviteCard: React.FC<InviteCardProps> = ({
   copied,
   onCopyCode,
 }) => (
-  <div className="skeuo-card p-6 space-y-4">
+  <Card className="p-6 space-y-4">
     <div className="flex items-center space-x-2 pb-2 border-b border-line">
       <UserPlus className="w-5 h-5 text-success-fg" />
       <h3 className="text-sm font-semibold text-fg">Create Invite Code</h3>
     </div>
 
     <div className="flex flex-wrap items-end gap-3 text-xs">
-      <div>
-        <label htmlFor="invite-role" className="block font-medium text-fg-muted mb-1">
-          Role granted
-        </label>
-        <select
+      <Field label="Role granted" htmlFor="invite-role">
+        <Select
           id="invite-role"
           value={inviteRole}
           onChange={(e) => onInviteRoleChange(e.target.value as "admin" | "owner")}
-          className="px-3 py-2 rounded-md skeuo-inset text-fg"
         >
           <option value="admin">Admin</option>
           <option value="owner">Owner</option>
-        </select>
-      </div>
-      <div>
-        <label htmlFor="invite-hours" className="block font-medium text-fg-muted mb-1">
-          Expires in (hours)
-        </label>
-        <input
+        </Select>
+      </Field>
+      <Field label="Expires in (hours)" htmlFor="invite-hours">
+        <Input
           id="invite-hours"
           type="number"
           min={1}
           max={720}
           value={inviteHours}
           onChange={(e) => onInviteHoursChange(Number(e.target.value) || 48)}
-          className="w-28 px-3 py-2 rounded-md skeuo-inset text-fg"
+          className="w-28"
         />
-      </div>
-      <button
-        type="button"
+      </Field>
+      <Button
+        variant="primary"
         onClick={onCreateInvite}
         disabled={inviteBusy}
-        className="px-4 py-2 rounded-md skeuo-btn-primary font-semibold disabled:opacity-50"
+        className="font-semibold"
       >
         {inviteBusy ? "Generating..." : "Generate Invite"}
-      </button>
+      </Button>
     </div>
 
     {createdCode && (
@@ -78,14 +72,16 @@ export const InviteCard: React.FC<InviteCardProps> = ({
           <code className="flex-1 min-w-0 overflow-x-auto text-xs font-mono text-fg bg-scrim px-3 py-2 rounded">
             {createdCode}
           </code>
-          <button
-            type="button"
+          <IconButton
+            variant="secondary"
+            size="sm"
+            label="Copy invite code"
             onClick={() => onCopyCode(createdCode)}
-            className="skeuo-btn p-2 rounded-md shrink-0"
-            title="Copy invite code"
-          >
-            {copied ? <Check className="w-4 h-4 text-success-fg" /> : <Copy className="w-4 h-4" />}
-          </button>
+            className="shrink-0"
+            icon={
+              copied ? <Check className="w-4 h-4 text-success-fg" /> : <Copy className="w-4 h-4" />
+            }
+          />
         </div>
         <p className="text-[10px] text-fg-subtle">
           Registration link:{" "}
@@ -96,5 +92,5 @@ export const InviteCard: React.FC<InviteCardProps> = ({
         </p>
       </div>
     )}
-  </div>
+  </Card>
 );

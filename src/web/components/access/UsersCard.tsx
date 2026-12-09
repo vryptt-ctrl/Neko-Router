@@ -1,7 +1,8 @@
 import { KeyRound, Power, ShieldCheck, Trash2, Users } from "lucide-react";
 import type React from "react";
 import type { AuthUser } from "../../lib/api";
-import { roleBadge } from "./utils";
+import { Badge, Button, Card, IconButton, Input, Select } from "../ui";
+import { roleBadgeTone } from "./utils";
 
 interface UsersCardProps {
   users: AuthUser[];
@@ -29,7 +30,7 @@ export const UsersCard: React.FC<UsersCardProps> = ({
   onResetPasswordChange,
   onSubmitResetPassword,
 }) => (
-  <div className="skeuo-card p-6 space-y-4">
+  <Card className="p-6 space-y-4">
     <div className="flex items-center space-x-2 pb-2 border-b border-line">
       <Users className="w-5 h-5 text-info-fg" />
       <h3 className="text-sm font-semibold text-fg">Dashboard Users</h3>
@@ -58,87 +59,84 @@ export const UsersCard: React.FC<UsersCardProps> = ({
             </div>
           </div>
 
-          <span
-            className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${roleBadge(u.role)}`}
-          >
+          <Badge tone={roleBadgeTone(u.role)} className="uppercase">
             {u.role}
-          </span>
+          </Badge>
 
-          <span
-            className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${u.isActive ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-4 text-fg-muted border border-line-strong"}`}
-          >
+          <Badge tone={u.isActive ? "success" : "neutral"} className="uppercase">
             {u.isActive ? "active" : "disabled"}
-          </span>
+          </Badge>
 
           {u.id !== currentUser.id && (
             <>
-              <select
+              <Select
                 value={u.role}
                 onChange={(e) =>
                   onUpdateUser(u.id, {
                     role: e.target.value as "owner" | "admin",
                   })
                 }
-                className="px-2 py-1 rounded skeuo-inset text-[11px]"
+                className="w-auto px-2 text-[11px]"
               >
                 <option value="admin">Admin</option>
                 <option value="owner">Owner</option>
-              </select>
+              </Select>
 
-              <button
-                type="button"
+              <IconButton
+                variant="secondary"
+                size="sm"
+                label={u.isActive ? "Disable user" : "Enable user"}
                 onClick={() => onUpdateUser(u.id, { isActive: !u.isActive })}
-                className="skeuo-btn p-1.5 rounded-md"
-                title={u.isActive ? "Disable user" : "Enable user"}
-              >
-                <Power
-                  className={`w-3.5 h-3.5 ${u.isActive ? "text-success-fg" : "text-fg-subtle"}`}
-                />
-              </button>
+                icon={
+                  <Power
+                    className={`w-3.5 h-3.5 ${u.isActive ? "text-success-fg" : "text-fg-subtle"}`}
+                  />
+                }
+              />
 
-              <button
-                type="button"
+              <IconButton
+                variant="secondary"
+                size="sm"
+                label="Reset password"
                 onClick={() => {
                   onResetTargetChange(resetTarget === u.id ? null : u.id);
                   onResetPasswordChange("");
                 }}
-                className="skeuo-btn p-1.5 rounded-md"
-                title="Reset password"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-              </button>
+                icon={<KeyRound className="w-3.5 h-3.5" />}
+              />
 
-              <button
-                type="button"
+              <IconButton
+                variant="secondary"
+                size="sm"
+                label="Delete user"
                 onClick={() => onDeleteUser(u.id, u.username)}
-                className="skeuo-btn p-1.5 rounded-md text-danger-fg"
-                title="Delete user"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+                className="text-danger-fg"
+                icon={<Trash2 className="w-3.5 h-3.5" />}
+              />
             </>
           )}
 
           {resetTarget === u.id && (
             <div className="w-full flex items-center gap-2 pt-2 border-t border-line">
-              <input
+              <Input
                 type="password"
                 value={resetPassword}
                 onChange={(e) => onResetPasswordChange(e.target.value)}
                 placeholder="New password (min 8)"
-                className="flex-1 px-3 py-1.5 rounded-md skeuo-inset text-fg"
+                className="min-w-0 flex-1"
               />
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => onSubmitResetPassword(u.id)}
-                className="px-3 py-1.5 rounded-md skeuo-btn-primary font-semibold"
+                className="font-semibold"
               >
                 Save
-              </button>
+              </Button>
             </div>
           )}
         </div>
       ))}
     </div>
-  </div>
+  </Card>
 );

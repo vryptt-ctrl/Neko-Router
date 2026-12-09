@@ -1,8 +1,8 @@
-import { AlertTriangle, Check, Plus, Tag, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Plus, Tag, Trash2 } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, type ModelAliasItem, type RouterModelItem } from "../../lib/api";
-import { useConfirm } from "../ui/ConfirmDialog";
+import { Badge, Button, Card, EmptyState, IconButton, Input, Toggle, useConfirm } from "../ui";
 
 interface ModelAliasesCardProps {
   models: RouterModelItem[];
@@ -100,15 +100,13 @@ export const ModelAliasesCard: React.FC<ModelAliasesCardProps> = ({ models }) =>
   };
 
   return (
-    <div className="skeuo-card p-4 space-y-3">
+    <Card className="p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-bold text-fg flex items-center space-x-2">
             <Tag className="w-4 h-4 text-brand-400" />
             <span>Model Aliases</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-3 text-fg-muted border border-line">
-              {aliases.length}
-            </span>
+            <Badge>{aliases.length}</Badge>
           </h3>
           <p className="text-[11px] text-fg-subtle mt-0.5">
             Public names that resolve to a real model before routing. Aliases replace the original
@@ -131,38 +129,39 @@ export const ModelAliasesCard: React.FC<ModelAliasesCardProps> = ({ models }) =>
       )}
 
       <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-12 gap-2 text-xs">
-        <input
+        <Input
           type="text"
           value={alias}
           onChange={(e) => setAlias(e.target.value)}
           placeholder="Alias (e.g. fast-chat)"
           required
-          className="md:col-span-3 px-3 py-2 rounded-md skeuo-inset text-fg font-mono"
+          className="md:col-span-3 font-mono"
         />
-        <input
+        <Input
           type="text"
           value={target}
           onChange={(e) => setTarget(e.target.value)}
           placeholder="Target model id"
           required
           list="model-alias-targets"
-          className="md:col-span-4 px-3 py-2 rounded-md skeuo-inset text-fg font-mono"
+          className="md:col-span-4 font-mono"
         />
-        <input
+        <Input
           type="text"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Description (optional)"
-          className="md:col-span-3 px-3 py-2 rounded-md skeuo-inset text-fg"
+          className="md:col-span-3"
         />
-        <button
+        <Button
           type="submit"
+          variant="primary"
           disabled={busy}
-          className="md:col-span-2 skeuo-btn-primary px-3 py-2 rounded-md font-semibold inline-flex items-center justify-center space-x-1.5 cursor-pointer disabled:opacity-50"
+          className="md:col-span-2 font-semibold"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>{busy ? "Saving..." : "Add Alias"}</span>
-        </button>
+        </Button>
       </form>
 
       <datalist id="model-alias-targets">
@@ -172,9 +171,11 @@ export const ModelAliasesCard: React.FC<ModelAliasesCardProps> = ({ models }) =>
       </datalist>
 
       {aliases.length === 0 ? (
-        <p className="text-[11px] text-fg-subtle py-3 text-center">
-          No aliases yet. Create one to expose a friendlier model name to clients.
-        </p>
+        <EmptyState
+          className="py-3"
+          title="No aliases yet"
+          description="Create one to expose a friendlier model name to clients."
+        />
       ) : (
         <div className="divide-y divide-line-subtle border border-line rounded-lg overflow-hidden">
           {aliases.map((row) => (
@@ -187,37 +188,28 @@ export const ModelAliasesCard: React.FC<ModelAliasesCardProps> = ({ models }) =>
                   {row.description}
                 </span>
               )}
-              <span
-                className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${row.enabled ? "bg-success-bg text-success-fg border border-success-border" : "bg-surface-4 text-fg-subtle border border-line-strong"}`}
-              >
+              <Badge tone={row.enabled ? "success" : "neutral"} className="uppercase">
                 {row.enabled ? "enabled" : "off"}
-              </span>
+              </Badge>
               <div className="ml-auto flex items-center space-x-1">
-                <button
-                  type="button"
-                  onClick={() => handleToggle(row)}
-                  className="p-1 rounded hover:bg-surface-3 cursor-pointer"
-                  title={row.enabled ? "Disable alias" : "Enable alias"}
-                >
-                  {row.enabled ? (
-                    <ToggleRight className="w-4.5 h-4.5 text-success-fg" />
-                  ) : (
-                    <ToggleLeft className="w-4.5 h-4.5 text-fg-subtle" />
-                  )}
-                </button>
-                <button
-                  type="button"
+                <Toggle
+                  checked={Boolean(row.enabled)}
+                  onChange={() => handleToggle(row)}
+                  label={row.enabled ? "Disable alias" : "Enable alias"}
+                />
+                <IconButton
+                  variant="secondary"
+                  size="sm"
+                  label="Delete alias"
                   onClick={() => handleDelete(row)}
-                  className="p-1 rounded text-fg-subtle hover:text-danger-fg hover:bg-danger-bg cursor-pointer"
-                  title="Delete alias"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                  className="text-fg-subtle hover:text-danger-fg hover:bg-danger-bg"
+                  icon={<Trash2 className="w-3.5 h-3.5" />}
+                />
               </div>
             </div>
           ))}
         </div>
       )}
-    </div>
+    </Card>
   );
 };

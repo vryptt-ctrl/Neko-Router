@@ -1,6 +1,7 @@
 import { Activity, KeyRound, Search, ShieldCheck, Shuffle } from "lucide-react";
 import type React from "react";
 import type { ClientKeyItem } from "../../lib/api";
+import { Badge, Card, Field, Input, Select } from "../ui";
 import { formatCompact } from "./format";
 
 interface ModelsFiltersProps {
@@ -27,22 +28,16 @@ export const ModelsFilters: React.FC<ModelsFiltersProps> = ({
   providers,
 }) => {
   return (
-    <div className="skeuo-card p-4 space-y-3">
+    <Card className="p-4 space-y-3">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <div className="lg:col-span-5">
-          <label
-            htmlFor="model-key-filter"
-            className="block text-[10px] font-bold tracking-wider uppercase text-fg-muted mb-1.5"
-          >
-            Filter by Client Key
-          </label>
+        <Field className="lg:col-span-5" label="Filter by Client Key" htmlFor="model-key-filter">
           <div className="relative">
             <KeyRound className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
+            <Select
               id="model-key-filter"
               value={selectedKeyId}
               onChange={(e) => onKeyChange(e.target.value)}
-              className="w-full pl-8 pr-3 py-2 text-xs rounded-md border border-line bg-surface-2 text-fg focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+              className="bg-surface-2 pl-8 pr-3"
             >
               <option value="">All Models — no key filter</option>
               {keys.map((k) => (
@@ -52,43 +47,31 @@ export const ModelsFilters: React.FC<ModelsFiltersProps> = ({
                   {k.isFollowUpstream ? " · pass-through" : ""}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
-        </div>
+        </Field>
 
-        <div className="lg:col-span-4">
-          <label
-            htmlFor="model-search"
-            className="block text-[10px] font-bold tracking-wider uppercase text-fg-muted mb-1.5"
-          >
-            Search Model
-          </label>
+        <Field className="lg:col-span-4" label="Search Model" htmlFor="model-search">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
+            <Input
               id="model-search"
               type="text"
               name="model-search"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search id, name, provider..."
-              className="w-full pl-8 pr-3 py-2 text-xs rounded-md border border-line bg-surface-2 text-fg placeholder:text-fg-subtle focus:outline-none focus:ring-2 focus:ring-ring"
+              className="bg-surface-2 pl-8 pr-3"
             />
           </div>
-        </div>
+        </Field>
 
-        <div className="lg:col-span-3">
-          <label
-            htmlFor="model-provider-filter"
-            className="block text-[10px] font-bold tracking-wider uppercase text-fg-muted mb-1.5"
-          >
-            Provider
-          </label>
-          <select
+        <Field className="lg:col-span-3" label="Provider" htmlFor="model-provider-filter">
+          <Select
             id="model-provider-filter"
             value={providerFilter}
             onChange={(e) => onProviderFilterChange(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-md border border-line bg-surface-2 text-fg focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+            className="bg-surface-2"
           >
             <option value="all">All providers ({providers.length})</option>
             {providers.map((provider) => (
@@ -96,8 +79,8 @@ export const ModelsFilters: React.FC<ModelsFiltersProps> = ({
                 {provider}
               </option>
             ))}
-          </select>
-        </div>
+          </Select>
+        </Field>
       </div>
 
       {/* Selected key summary */}
@@ -112,21 +95,21 @@ export const ModelsFilters: React.FC<ModelsFiltersProps> = ({
           <code className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-3 text-fg-muted">
             {selectedKey.displayKey}
           </code>
-          <span className="px-1.5 py-0.5 rounded border border-line text-fg-subtle">
+          <Badge>
             {(selectedKey.allowedProviders || []).length} provider
             {(selectedKey.allowedProviders || []).length === 1 ? "" : "s"} enabled
-          </span>
+          </Badge>
           {selectedKey.isFollowUpstream && (
-            <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border border-warning-border bg-warning-bg text-warning-fg">
+            <Badge tone="warning">
               <Shuffle className="w-3 h-3" />
               <span>pass-through</span>
-            </span>
+            </Badge>
           )}
           {!selectedKey.isFollowUpstream && (
-            <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded border border-line text-fg-subtle">
+            <Badge>
               <ShieldCheck className="w-3 h-3" />
               <span>{selectedKey.roundRobinProviders ? "round-robin" : "primary only"}</span>
-            </span>
+            </Badge>
           )}
           {selectedKey.tokenLimit ? (
             <span className="text-fg-subtle">
@@ -143,6 +126,6 @@ export const ModelsFilters: React.FC<ModelsFiltersProps> = ({
           </span>
         </div>
       )}
-    </div>
+    </Card>
   );
 };

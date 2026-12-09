@@ -9,7 +9,7 @@ import { ModelAliasesCard } from "./models/ModelAliasesCard";
 import { ModelsFilters } from "./models/ModelsFilters";
 import { ModelsListView } from "./models/ModelsListView";
 import { normalizeModelForView } from "./models/normalize";
-import { Skeleton } from "./ui/Skeleton";
+import { Button, Card, Skeleton } from "./ui";
 
 function StatCard({
   label,
@@ -25,7 +25,7 @@ function StatCard({
   accent: string;
 }) {
   return (
-    <div className="skeuo-card p-3.5">
+    <Card className="p-3.5">
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-bold tracking-wider uppercase text-fg-muted">
           {label}
@@ -34,7 +34,7 @@ function StatCard({
       </div>
       <div className="mt-1.5 text-xl font-bold tracking-tight text-fg">{value}</div>
       <div className="text-[10px] text-fg-subtle mt-0.5">{hint}</div>
-    </div>
+    </Card>
   );
 }
 
@@ -160,11 +160,11 @@ export const ModelsTab: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center space-x-2 shrink-0">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={copyAll}
             disabled={filteredModels.length === 0}
-            className="skeuo-btn inline-flex items-center space-x-1.5 px-3 py-2 text-xs font-medium rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+            className="whitespace-nowrap"
             title="Copy all visible model IDs"
           >
             {copiedId === "__all__" ? (
@@ -175,7 +175,7 @@ export const ModelsTab: React.FC = () => {
             <span>
               {copiedId === "__all__" ? "Copied!" : `Copy IDs (${filteredModels.length})`}
             </span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -249,13 +249,9 @@ export const ModelsTab: React.FC = () => {
             <p className="font-semibold">Could not load the model catalog</p>
             <p className="text-[11px] mt-0.5 opacity-90">{error}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => loadModels(selectedKeyId)}
-            className="skeuo-btn px-2 py-1 rounded text-[11px] font-medium"
-          >
+          <Button variant="secondary" size="sm" onClick={() => loadModels(selectedKeyId)}>
             Retry
-          </button>
+          </Button>
         </div>
       )}
 
@@ -266,19 +262,19 @@ export const ModelsTab: React.FC = () => {
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
             {Array.from({ length: 5 }, (_, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
-              <div key={index} className="skeuo-card p-3.5 space-y-2">
+              <Card key={index} className="p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
                   <Skeleton className="h-2.5 w-1/2" />
                   <Skeleton className="h-7 w-7" />
                 </div>
                 <Skeleton className="h-6 w-2/3" />
                 <Skeleton className="h-2.5 w-3/4" />
-              </div>
+              </Card>
             ))}
           </div>
 
           {/* Models table */}
-          <div className="skeuo-card overflow-hidden">
+          <Card className="overflow-hidden">
             <div className="flex items-center gap-4 px-4 py-3 border-b border-line bg-surface-2">
               {Array.from({ length: 10 }, (_, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
@@ -302,7 +298,7 @@ export const ModelsTab: React.FC = () => {
                 </div>
               ))}
             </div>
-          </div>
+          </Card>
         </div>
       ) : (
         <ModelsListView
