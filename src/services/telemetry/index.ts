@@ -250,39 +250,51 @@ export function getTelemetryStats(params: number | TelemetryStatsOptions = 24 * 
       .all();
   } else {
     const totalWhere = sql`${telemetryLogs.createdAt} >= ${since}`;
-    const successWhere = sql`${telemetryLogs.createdAt} >= ${since} AND ${telemetryLogs.statusCode} >= 200 AND ${telemetryLogs.statusCode} < 300`;
 
-    totalReq = db
-      .select({
-        count: sql<number>`count(*)`,
-        promptTokens: sql<number>`coalesce(sum(${telemetryLogs.promptTokens}), 0)`,
-        completionTokens: sql<number>`coalesce(sum(${telemetryLogs.completionTokens}), 0)`,
-        cachedTokens: sql<number>`coalesce(sum(${telemetryLogs.cachedTokens}), 0)`,
-        totalTokens: sql<number>`coalesce(sum(${telemetryLogs.totalTokens}), 0)`,
-        avgDuration: sql<number>`coalesce(avg(${telemetryLogs.durationMs}), 0)`,
-      })
-      .from(telemetryLogs)
-      .where(totalWhere)
-      .get();
-
-    successCount =
-      db.select({ count: sql<number>`count(*)` }).from(telemetryLogs).where(successWhere).get()
-        ?.count || 0;
-
-    rawModelStats = db
+    // One grouped pass over the window feeds totals, success count and the
+    // per-model breakdown. Previously this was three separate full scans.
+    const grouped = db
       .select({
         model: telemetryLogs.model,
         provider: telemetryLogs.provider,
         requests: sql<number>`count(*)`,
+        successRequests: sql<number>`coalesce(sum(case when ${telemetryLogs.statusCode} >= 200 and ${telemetryLogs.statusCode} < 300 then 1 else 0 end), 0)`,
         promptTokens: sql<number>`coalesce(sum(${telemetryLogs.promptTokens}), 0)`,
         completionTokens: sql<number>`coalesce(sum(${telemetryLogs.completionTokens}), 0)`,
         cachedTokens: sql<number>`coalesce(sum(${telemetryLogs.cachedTokens}), 0)`,
         tokens: sql<number>`coalesce(sum(${telemetryLogs.totalTokens}), 0)`,
+        durationMs: sql<number>`coalesce(sum(${telemetryLogs.durationMs}), 0)`,
       })
       .from(telemetryLogs)
       .where(totalWhere)
       .groupBy(telemetryLogs.model, telemetryLogs.provider)
       .all();
+
+    let count = 0;
+    let promptTokens = 0;
+    let completionTokens = 0;
+    let cachedTokens = 0;
+    let totalTokens = 0;
+    let durationMs = 0;
+    for (const row of grouped) {
+      count += Number(row.requests || 0);
+      successCount += Number(row.successRequests || 0);
+      promptTokens += Number(row.promptTokens || 0);
+      completionTokens += Number(row.completionTokens || 0);
+      cachedTokens += Number(row.cachedTokens || 0);
+      totalTokens += Number(row.tokens || 0);
+      durationMs += Number(row.durationMs || 0);
+    }
+
+    totalReq = {
+      count,
+      promptTokens,
+      completionTokens,
+      cachedTokens,
+      totalTokens,
+      avgDuration: count > 0 ? durationMs / count : 0,
+    };
+    rawModelStats = grouped;
   }
 
   let totalCost = 0;
@@ -378,7 +390,7 @@ export function getModelMetrics24h(
         COUNT(*) as total_requests,
         SUM(CASE WHEN status_code >= 200 AND status_code < 300 THEN 1 ELSE 0 END) as success_requests,
         SUM(CASE WHEN status_code >= 400 THEN 1 ELSE 0 END) as error_requests,
-        AVG(CASE WHEN status_code >= 200 AND status_code < 300 THEN duration_ms ELSE duration_ms END) as avg_duration_ms,
+        AVG(duration_ms) as avg_duration_ms,
         MIN(CASE WHEN status_code >= 200 AND status_code < 300 AND duration_ms > 0 THEN duration_ms ELSE NULL END) as min_duration_ms,
         MAX(CASE WHEN status_code >= 200 AND status_code < 300 THEN duration_ms ELSE NULL END) as max_duration_ms,
         SUM(prompt_tokens) as total_prompt_tokens,

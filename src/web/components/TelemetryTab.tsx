@@ -1,6 +1,7 @@
 import { Activity, Search } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type TelemetryLogItem } from "../lib/api";
 import { ToolLogsSection } from "./ToolLogsSection";
@@ -41,9 +42,9 @@ export const TelemetryTab: React.FC = () => {
 
   useEffect(() => {
     loadLogs();
-    const interval = setInterval(loadLogs, 8000);
-    return () => clearInterval(interval);
   }, [loadLogs]);
+
+  useAutoRefresh(loadLogs, 8000);
 
   const { copied: copiedId, copy: copyLogId } = useCopyToClipboard<boolean>();
 

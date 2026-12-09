@@ -1,6 +1,7 @@
 import { Activity, Check, Copy, Globe, Search, X } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type ToolLogItem } from "../lib/api";
 import {
@@ -42,12 +43,12 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
     }
   }, []);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey deliberately restarts the polling interval when the parent requests a refresh; loadLogs is stable.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey deliberately triggers an immediate reload when the parent requests a refresh; loadLogs is stable.
   useEffect(() => {
     loadLogs();
-    const interval = setInterval(loadLogs, 8000);
-    return () => clearInterval(interval);
   }, [refreshKey, loadLogs]);
+
+  useAutoRefresh(loadLogs, 8000);
 
   const { copied: copiedLogId, copy: copyLogId } = useCopyToClipboard<boolean>();
   const handleCopyLogId = (id: string) => copyLogId(id, true);
