@@ -1,6 +1,7 @@
 import { Activity } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import {
   apiRequest,
   calculateTokenCost,
@@ -99,10 +100,8 @@ export const DashboardTab: React.FC = () => {
     loadAllData();
   }, [loadAllData]);
 
-  useEffect(() => {
-    const interval = setInterval(() => loadAllData(true), 10000);
-    return () => clearInterval(interval);
-  }, [loadAllData]);
+  // Poll only while the tab is visible; pauses automatically when hidden.
+  useAutoRefresh(() => loadAllData(true), 10000);
 
   // Computed total cost: prefers backend estimatedCost, fallbacks gracefully to
   // calculating from modelStats or overall tokens.
@@ -130,27 +129,24 @@ export const DashboardTab: React.FC = () => {
     return 0;
   }, [stats]);
 
-  // Fast real-time polling for active request routing animations (every 1.2s)
-  useEffect(() => {
-    let mounted = true;
-    const fetchActive = async () => {
-      try {
-        const res = await apiRequest<{ activeUpstreamIds: string[] }>("/api/telemetry/active");
-        if (mounted && Array.isArray(res?.activeUpstreamIds)) {
-          setActiveUpstreamIds(res.activeUpstreamIds);
-        }
-      } catch {
-        // ignore error
+  // Fast real-time polling for active request routing animations (every 1.2s),
+  // paused while the tab is hidden.
+  const fetchActive = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ activeUpstreamIds: string[] }>("/api/telemetry/active");
+      if (Array.isArray(res?.activeUpstreamIds)) {
+        setActiveUpstreamIds(res.activeUpstreamIds);
       }
-    };
-
-    fetchActive();
-    const activeInterval = setInterval(fetchActive, 1200);
-    return () => {
-      mounted = false;
-      clearInterval(activeInterval);
-    };
+    } catch {
+      // ignore error
+    }
   }, []);
+
+  useEffect(() => {
+    void fetchActive();
+  }, [fetchActive]);
+
+  useAutoRefresh(fetchActive, 1200);
 
   const originUrl =
     typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
