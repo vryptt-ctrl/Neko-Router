@@ -1,6 +1,6 @@
 import { Activity, Check, Copy, Globe, Loader2, Search, X } from "lucide-react";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type ToolLogItem } from "../lib/api";
 
@@ -15,7 +15,7 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
   const [loading, setLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState<ToolLogItem | null>(null);
 
-  const loadLogs = async () => {
+  const loadLogs = useCallback(async () => {
     setLoading(true);
     try {
       const data = await apiRequest<{ logs: ToolLogItem[] }>("/api/telemetry/tool-logs?limit=50");
@@ -25,13 +25,14 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey deliberately restarts the polling interval when the parent requests a refresh; loadLogs is stable.
   useEffect(() => {
     loadLogs();
     const interval = setInterval(loadLogs, 8000);
     return () => clearInterval(interval);
-  }, [refreshKey]);
+  }, [refreshKey, loadLogs]);
 
   const { copied: copiedLogId, copy: copyLogId } = useCopyToClipboard<boolean>();
   const handleCopyLogId = (id: string) => copyLogId(id, true);

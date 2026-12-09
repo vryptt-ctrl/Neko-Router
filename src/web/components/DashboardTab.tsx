@@ -1,6 +1,6 @@
 import { Activity, Loader2 } from "lucide-react";
 import type React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   apiRequest,
   calculateTokenCost,
@@ -45,60 +45,63 @@ export const DashboardTab: React.FC = () => {
     } catch {}
   };
 
-  const loadAllData = async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      let statsUrl = "/api/telemetry/stats";
-      if (timeFilter === "All") {
-        statsUrl = "/api/telemetry/stats?all=true";
-      } else if (timeFilter === "Today") {
-        const now = new Date();
-        const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-        statsUrl = `/api/telemetry/stats?since=${startOfDay}`;
-      } else if (timeFilter === "7D") {
-        statsUrl = `/api/telemetry/stats?hours=${24 * 7}`;
-      } else if (timeFilter === "30D") {
-        statsUrl = `/api/telemetry/stats?hours=${24 * 30}`;
-      } else {
-        statsUrl = "/api/telemetry/stats?hours=24";
-      }
+  const loadAllData = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        let statsUrl = "/api/telemetry/stats";
+        if (timeFilter === "All") {
+          statsUrl = "/api/telemetry/stats?all=true";
+        } else if (timeFilter === "Today") {
+          const now = new Date();
+          const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+          statsUrl = `/api/telemetry/stats?since=${startOfDay}`;
+        } else if (timeFilter === "7D") {
+          statsUrl = `/api/telemetry/stats?hours=${24 * 7}`;
+        } else if (timeFilter === "30D") {
+          statsUrl = `/api/telemetry/stats?hours=${24 * 30}`;
+        } else {
+          statsUrl = "/api/telemetry/stats?hours=24";
+        }
 
-      const [statsData, upstreamsData, logsData, activeData] = await Promise.all([
-        apiRequest<TelemetryStats>(statsUrl).catch(() => null),
-        apiRequest<{ upstreams: UpstreamKeyItem[] }>("/api/upstreams").catch(() => ({
-          upstreams: [],
-        })),
-        apiRequest<{ logs: TelemetryLogItem[] }>("/api/telemetry/logs?limit=12").catch(() => ({
-          logs: [],
-        })),
-        apiRequest<{ activeUpstreamIds: string[] }>("/api/telemetry/active").catch(() => null),
-      ]);
+        const [statsData, upstreamsData, logsData, activeData] = await Promise.all([
+          apiRequest<TelemetryStats>(statsUrl).catch(() => null),
+          apiRequest<{ upstreams: UpstreamKeyItem[] }>("/api/upstreams").catch(() => ({
+            upstreams: [],
+          })),
+          apiRequest<{ logs: TelemetryLogItem[] }>("/api/telemetry/logs?limit=12").catch(() => ({
+            logs: [],
+          })),
+          apiRequest<{ activeUpstreamIds: string[] }>("/api/telemetry/active").catch(() => null),
+        ]);
 
-      if (statsData) {
-        setStats(statsData);
+        if (statsData) {
+          setStats(statsData);
+        }
+        if (activeData && Array.isArray(activeData.activeUpstreamIds)) {
+          setActiveUpstreamIds(activeData.activeUpstreamIds);
+        } else if (statsData && Array.isArray(statsData.activeUpstreamIds)) {
+          setActiveUpstreamIds(statsData.activeUpstreamIds);
+        }
+        if (upstreamsData?.upstreams) setUpstreams(upstreamsData.upstreams);
+        if (logsData?.logs) setRecentLogs(logsData.logs);
+      } catch (e) {
+        console.error("Failed to load dashboard data:", e);
+      } finally {
+        if (!silent) setLoading(false);
       }
-      if (activeData && Array.isArray(activeData.activeUpstreamIds)) {
-        setActiveUpstreamIds(activeData.activeUpstreamIds);
-      } else if (statsData && Array.isArray(statsData.activeUpstreamIds)) {
-        setActiveUpstreamIds(statsData.activeUpstreamIds);
-      }
-      if (upstreamsData?.upstreams) setUpstreams(upstreamsData.upstreams);
-      if (logsData?.logs) setRecentLogs(logsData.logs);
-    } catch (e) {
-      console.error("Failed to load dashboard data:", e);
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  };
+    },
+    [timeFilter],
+  );
 
   useEffect(() => {
     loadAllData();
-  }, [timeFilter]);
+  }, [loadAllData]);
 
   useEffect(() => {
     const interval = setInterval(() => loadAllData(true), 10000);
     return () => clearInterval(interval);
-  }, [timeFilter]);
+  }, [loadAllData]);
 
   // Computed total cost: prefers backend estimatedCost, fallbacks gracefully to
   // calculating from modelStats or overall tokens.
