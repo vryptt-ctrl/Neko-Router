@@ -3,12 +3,7 @@ import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
-import {
-  apiRequest,
-  type UpstreamKeyEntryItem,
-  type UpstreamKeyItem,
-  type UpstreamModelItem,
-} from "../lib/api";
+import { apiRequest, type UpstreamKeyEntryItem, type UpstreamKeyItem } from "../lib/api";
 import { AntigravityModal } from "./upstreams/AntigravityModal";
 import { CodexModal } from "./upstreams/CodexModal";
 import { ConnectionsModal } from "./upstreams/ConnectionsModal";
@@ -30,6 +25,7 @@ import {
   getLinkedClientKeys,
   isOAuthUpstream,
 } from "./upstreams/upstream-filters";
+import { useModelsModal } from "./upstreams/useModelsModal";
 
 export const UpstreamKeysTab: React.FC = () => {
   const [upstreams, setUpstreams] = useState<UpstreamKeyItem[]>([]);
@@ -64,12 +60,6 @@ export const UpstreamKeysTab: React.FC = () => {
   const [modalError, setModalError] = useState("");
 
   // Models Manager Modal State
-  const [activeModelsUpstream, setActiveModelsUpstream] = useState<UpstreamKeyItem | null>(null);
-  const [modelsList, setModelsList] = useState<UpstreamModelItem[]>([]);
-  const [fetchingModels, setFetchingModels] = useState(false);
-  const [modelsSearch, setModelsSearch] = useState("");
-  const [modelsError, setModelsError] = useState("");
-  const [togglingModelId, setTogglingModelId] = useState<string | null>(null);
 
   // Dedicated Connections Manager Modal State (9Router style)
   const [activeConnectionsUpstream, setActiveConnectionsUpstream] =
@@ -167,7 +157,7 @@ export const UpstreamKeysTab: React.FC = () => {
   const getPassThroughLinkedKeys = (upstreamId?: string) =>
     getLinkedClientKeys(clientKeys, upstreamId);
 
-  const loadUpstreams = async (silent = false) => {
+  async function loadUpstreams(silent = false) {
     if (!silent) setLoading(true);
     try {
       const [upstreamsRes, clientKeysRes] = await Promise.all([
@@ -205,7 +195,25 @@ export const UpstreamKeysTab: React.FC = () => {
     } finally {
       if (!silent) setLoading(false);
     }
-  };
+  }
+
+  const {
+    activeModelsUpstream,
+    setActiveModelsUpstream,
+    modelsList,
+    setModelsList,
+    fetchingModels,
+    modelsSearch,
+    setModelsSearch,
+    modelsError,
+    togglingModelId,
+    openModelsModal,
+    handleFetchModels,
+    handleToggleModel,
+    handleToggleAllModels,
+    filteredModels,
+    totalEnabledInModal,
+  } = useModelsModal(loadUpstreams);
 
   const anyModalOpen =
     isModalOpen ||
@@ -1854,88 +1862,6 @@ export const UpstreamKeysTab: React.FC = () => {
   };
 
   // --- Models Management Modal ---
-  const openModelsModal = (item: UpstreamKeyItem) => {
-    setActiveModelsUpstream(item);
-    setModelsList(item.models || []);
-    setModelsSearch("");
-    setModelsError("");
-  };
-
-  const handleFetchModels = async () => {
-    if (!activeModelsUpstream) return;
-    setFetchingModels(true);
-    setModelsError("");
-
-    try {
-      const res = await apiRequest<{
-        success: boolean;
-        models: UpstreamModelItem[];
-        count: number;
-        enabledCount: number;
-        error?: string;
-      }>(`/api/upstreams/${activeModelsUpstream.id}/fetch-models`, {
-        method: "POST",
-      });
-
-      if (!res.success) {
-        throw new Error(res.error || "Failed to fetch models");
-      }
-
-      setModelsList(res.models);
-      await loadUpstreams();
-    } catch (err: any) {
-      setModelsError(err.message || "Failed to fetch models from provider");
-    } finally {
-      setFetchingModels(false);
-    }
-  };
-
-  const handleToggleModel = async (modelId: string, currentEnabled: boolean) => {
-    if (!activeModelsUpstream) return;
-    setTogglingModelId(modelId);
-
-    const updated = modelsList.map((m) =>
-      m.id === modelId ? { ...m, enabled: !currentEnabled } : m,
-    );
-    setModelsList(updated);
-
-    try {
-      await apiRequest(`/api/upstreams/${activeModelsUpstream.id}/models/toggle`, {
-        method: "POST",
-        body: JSON.stringify({ modelId, enabled: !currentEnabled }),
-      });
-      await loadUpstreams();
-    } catch (err) {
-      console.error(err);
-      setModelsList(modelsList);
-    } finally {
-      setTogglingModelId(null);
-    }
-  };
-
-  const handleToggleAllModels = async (enableAll: boolean) => {
-    if (!activeModelsUpstream) return;
-    const updated = modelsList.map((m) => ({ ...m, enabled: enableAll }));
-    setModelsList(updated);
-
-    try {
-      await apiRequest(`/api/upstreams/${activeModelsUpstream.id}/models/toggle`, {
-        method: "POST",
-        body: JSON.stringify(enableAll ? { enableAll: true } : { disableAll: true }),
-      });
-      await loadUpstreams();
-    } catch (err) {
-      console.error(err);
-      setModelsList(modelsList);
-    }
-  };
-
-  const filteredModels = modelsList.filter((m) =>
-    m.id.toLowerCase().includes(modelsSearch.toLowerCase().trim()),
-  );
-
-  const totalEnabledInModal = modelsList.filter((m) => m.enabled).length;
-
   // Filtered Upstreams & Presets based on Search Query
   const query = searchQuery.toLowerCase().trim();
 
