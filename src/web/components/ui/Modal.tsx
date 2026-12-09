@@ -7,15 +7,23 @@ export interface ModalProps {
   open: boolean;
   onClose: () => void;
   title?: React.ReactNode;
+  /** Accessible name when no visible title is rendered. */
+  ariaLabel?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
   /** Tailwind max-width class, e.g. "max-w-2xl". */
   maxWidth?: string;
   className?: string;
+  /** When false, Escape and backdrop clicks do not close the modal. */
+  dismissible?: boolean;
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Only the topmost open modal reacts to Escape/Tab, so stacked dialogs (e.g. an
+// OAuth flow on top of the provider form) behave like nested native dialogs.
+const modalStack: symbol[] = [];
 
 /**
  * Accessible dialog: Escape closes, focus is trapped while open, and focus
@@ -25,19 +33,26 @@ export const Modal: React.FC<ModalProps> = ({
   open,
   onClose,
   title,
+  ariaLabel,
   children,
   footer,
   maxWidth = "max-w-lg",
   className,
+  dismissible = true,
 }) => {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const dismissibleRef = useRef(dismissible);
+  dismissibleRef.current = dismissible;
 
   useEffect(() => {
     if (!open) return;
+
+    const stackId = Symbol("modal");
+    modalStack.push(stackId);
 
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
@@ -49,7 +64,10 @@ export const Modal: React.FC<ModalProps> = ({
     (getFocusable()[0] ?? panel)?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (modalStack[modalStack.length - 1] !== stackId) return;
+
       if (event.key === "Escape") {
+        if (!dismissibleRef.current) return;
         event.stopPropagation();
         onCloseRef.current();
         return;
@@ -76,6 +94,8 @@ export const Modal: React.FC<ModalProps> = ({
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
+      const index = modalStack.indexOf(stackId);
+      if (index >= 0) modalStack.splice(index, 1);
       previousFocusRef.current?.focus?.();
     };
   }, [open]);
@@ -87,7 +107,7 @@ export const Modal: React.FC<ModalProps> = ({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-xs"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (dismissible && event.target === event.currentTarget) onClose();
       }}
     >
       <div
@@ -95,6 +115,7 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
+        aria-label={!title && ariaLabel ? ariaLabel : undefined}
         tabIndex={-1}
         className={cn(
           "skeuo-modal w-full rounded-card p-5 outline-none sm:p-6",

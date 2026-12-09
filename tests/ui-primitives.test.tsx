@@ -86,6 +86,16 @@ describe("Modal", () => {
     expect(html).toContain("Body");
     expect(html).toContain('aria-label="Close dialog"');
   });
+
+  test("uses ariaLabel when there is no visible title", () => {
+    const html = renderToStaticMarkup(
+      <Modal open onClose={() => {}} ariaLabel="Provider permissions">
+        <p>Body</p>
+      </Modal>
+    );
+    expect(html).toContain('aria-label="Provider permissions"');
+    expect(html).not.toContain("Close dialog");
+  });
 });
 
 describe("ConfirmDialog", () => {
