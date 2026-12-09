@@ -7,5 +7,6 @@ export * from "./EmptyState";
 export * from "./Input";
 export * from "./Modal";
 export * from "./Skeleton";
+export * from "./Table";
 export * from "./Toast";
 export * from "./Toggle";

@@ -8,6 +8,7 @@ import { EmptyState } from "../src/web/components/ui/EmptyState";
 import { Field, Input } from "../src/web/components/ui/Input";
 import { Modal } from "../src/web/components/ui/Modal";
 import { Skeleton } from "../src/web/components/ui/Skeleton";
+import { TableBody, TableHead, TableShell, Td, Th, Tr } from "../src/web/components/ui/Table";
 import { ToastProvider, useToast } from "../src/web/components/ui/Toast";
 import { Toggle } from "../src/web/components/ui/Toggle";
 
@@ -142,6 +143,32 @@ describe("EmptyState & Skeleton", () => {
 
   test("skeleton is decorative", () => {
     expect(renderToStaticMarkup(<Skeleton className="h-4" />)).toContain('aria-hidden="true"');
+  });
+});
+
+describe("Table", () => {
+  test("renders semantic table markup", () => {
+    const html = renderToStaticMarkup(
+      <TableShell>
+        <TableHead>
+          <Tr>
+            <Th>Model</Th>
+            <Th className="text-right">Tokens</Th>
+          </Tr>
+        </TableHead>
+        <TableBody>
+          <Tr>
+            <Td>gpt-4o</Td>
+            <Td className="text-right">42</Td>
+          </Tr>
+        </TableBody>
+      </TableShell>
+    );
+    expect(html).toContain("<table");
+    expect(html).toContain("<thead");
+    expect(html).toContain('scope="col"');
+    expect(html).toContain("gpt-4o");
+    expect(html).toContain("42");
   });
 });
 
