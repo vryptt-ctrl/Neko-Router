@@ -69,8 +69,16 @@ const htmlTemplate = `<!doctype html>
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 <link rel="manifest" href="/site.webmanifest" />
 <meta name="theme-color" content="#0B0D12" />
+<link
+  rel="preload"
+  href="/public/fonts/Geist-Variable.woff2"
+  as="font"
+  type="font/woff2"
+  crossorigin
+/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Neko-Router | High Performance AI Gateway</title>
+    <link rel="stylesheet" href="/public/fonts.css" />
     <link rel="stylesheet" href="/_web/main.css" />
   </head>
   <body>
