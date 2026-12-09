@@ -6,6 +6,7 @@ import {
   getCachedResponse,
   getOptimizationSettings,
   minifyContent,
+  pruneResponseCache,
   setCachedResponse,
 } from "../src/services/optimizer";
 
@@ -79,5 +80,19 @@ describe("response cache", () => {
 
     expect(clearResponseCache()).toEqual({ cleared: 1 });
     expect(getCachedResponse("h1")).toBeNull();
+  });
+});
+
+describe("pruneResponseCache", () => {
+  test("removes expired entries and keeps live ones", () => {
+    clearResponseCache();
+    setCachedResponse("expired", "openai", "gpt-4o", { ok: false }, 1, 1, -1);
+    setCachedResponse("live", "openai", "gpt-4o", { ok: true }, 1, 1, 3600);
+
+    expect(pruneResponseCache()).toBe(1);
+    expect(getCachedResponse("expired")).toBeNull();
+    expect(getCachedResponse("live")).not.toBeNull();
+
+    clearResponseCache();
   });
 });

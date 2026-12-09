@@ -21,10 +21,12 @@ import { telemetryRoutes } from "./routes/telemetry";
 import { toolsRoutes } from "./routes/tools";
 import { upstreamRoutes } from "./routes/upstreams";
 import { usersRoutes } from "./routes/users";
+import { pruneResponseCache } from "./services/optimizer";
 import {
   backfillUsageStats,
   getTelemetryRetentionHours,
   pruneTelemetryLogs,
+  pruneToolLogs,
 } from "./services/telemetry";
 import { bundleFrontend, htmlTemplate, webHandler } from "./web/handler";
 
@@ -39,19 +41,24 @@ backfillUsageStats();
 // Telemetry log auto-pruning (default 24h). Set TELEMETRY_RETENTION_HOURS=0
 // to keep raw logs forever.
 const telemetryRetentionHours = getTelemetryRetentionHours();
-if (telemetryRetentionHours > 0) {
-  try {
+
+// Housekeeping: telemetry + tool logs follow the retention setting; the exact
+// response cache always drops expired rows so it cannot grow without bound.
+const runHousekeeping = () => {
+  if (telemetryRetentionHours > 0) {
     pruneTelemetryLogs(telemetryRetentionHours);
-    setInterval(
-      () => {
-        pruneTelemetryLogs(telemetryRetentionHours);
-      },
-      60 * 60 * 1000,
-    );
-  } catch (e) {
-    console.error("[Telemetry] Failed to schedule telemetry pruning:", e);
+    pruneToolLogs(telemetryRetentionHours);
   }
-} else {
+  pruneResponseCache();
+};
+
+try {
+  runHousekeeping();
+  setInterval(runHousekeeping, 60 * 60 * 1000);
+} catch (e) {
+  console.error("[Telemetry] Failed to schedule housekeeping:", e);
+}
+if (telemetryRetentionHours <= 0) {
   console.log("[Telemetry] Auto-pruning disabled — keeping full request history.");
 }
 

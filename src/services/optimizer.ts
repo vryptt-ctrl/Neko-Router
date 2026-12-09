@@ -319,6 +319,33 @@ export function setCachedResponse(
   }
 }
 
+// Expired rows are otherwise only removed when the same hash is read again,
+// so a long-running gateway would accumulate them forever.
+const RESPONSE_CACHE_MAX_ENTRIES = 1000;
+
+export function pruneResponseCache(now = Date.now()): number {
+  let removed = 0;
+  try {
+    removed += sqlite.run("DELETE FROM response_cache WHERE expires_at < ?", [now]).changes;
+
+    const row = sqlite.query("SELECT count(*) as count FROM response_cache").get() as {
+      count: number;
+    };
+    const overflow = (row?.count ?? 0) - RESPONSE_CACHE_MAX_ENTRIES;
+    if (overflow > 0) {
+      removed += sqlite.run(
+        `DELETE FROM response_cache WHERE hash IN (
+           SELECT hash FROM response_cache ORDER BY created_at ASC LIMIT ?
+         )`,
+        [overflow],
+      ).changes;
+    }
+  } catch (e) {
+    console.error("Failed to prune response cache:", e);
+  }
+  return removed;
+}
+
 export function clearResponseCache(): { cleared: number } {
   try {
     const count =

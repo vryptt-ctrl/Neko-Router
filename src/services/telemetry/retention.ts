@@ -133,3 +133,24 @@ export function pruneTelemetryLogs(retentionHours = getTelemetryRetentionHours()
     return 0;
   }
 }
+
+/**
+ * Prune tool-call logs with the same retention window as telemetry logs.
+ * Without this the tool_logs table grows forever on every web search/fetch.
+ */
+export function pruneToolLogs(retentionHours = getTelemetryRetentionHours()): number {
+  if (!retentionHours || retentionHours <= 0) return 0;
+  try {
+    const cutoff = Date.now() - retentionHours * 60 * 60 * 1000;
+    const info = sqlite.run("DELETE FROM tool_logs WHERE created_at < ?", [cutoff]);
+    if (info.changes > 0) {
+      console.log(
+        `[Telemetry] Auto-pruned ${info.changes} old tool log records (retention: ${retentionHours}h).`,
+      );
+    }
+    return info.changes;
+  } catch (e) {
+    console.error("Failed to prune old tool logs:", e);
+    return 0;
+  }
+}

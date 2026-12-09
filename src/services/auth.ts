@@ -305,7 +305,13 @@ export function isLoginRateLimited(
 ): boolean {
   const now = Date.now();
   const recent = (loginAttempts.get(key) || []).filter((t) => t > now - windowMs);
-  loginAttempts.set(key, recent);
+  // Drop the entry entirely once the window is empty so the map cannot grow
+  // forever from one-off keys (IP + username).
+  if (recent.length === 0) {
+    loginAttempts.delete(key);
+  } else {
+    loginAttempts.set(key, recent);
+  }
   return recent.length >= maxAttempts;
 }
 
@@ -448,14 +454,27 @@ export function incrementClientKeyTokens(clientKeyId: string, tokens: number): v
 
 // In-memory sliding rate limiter per minute
 const rateLimitMap = new Map<string, number[]>();
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_SWEEP_THRESHOLD = 1000;
+
+// Entries for keys that are never used again would otherwise stay forever.
+function sweepRateLimitMap(now: number): void {
+  if (rateLimitMap.size < RATE_LIMIT_SWEEP_THRESHOLD) return;
+  for (const [id, timestamps] of rateLimitMap) {
+    const last = timestamps[timestamps.length - 1];
+    if (!last || last < now - RATE_LIMIT_WINDOW_MS) rateLimitMap.delete(id);
+  }
+}
 
 export function checkClientRateLimit(keyId: string, maxPerMinute?: number | null): boolean {
   if (!maxPerMinute || maxPerMinute <= 0) return true;
   const now = Date.now();
-  const windowStart = now - 60000;
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  sweepRateLimitMap(now);
 
   const timestamps = (rateLimitMap.get(keyId) || []).filter((t) => t > windowStart);
   if (timestamps.length >= maxPerMinute) {
+    rateLimitMap.set(keyId, timestamps);
     return false;
   }
   timestamps.push(now);

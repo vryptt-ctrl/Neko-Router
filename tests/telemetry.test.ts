@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { calculateTokenCost } from "../src/services/telemetry";
+import { sqlite } from "../src/db";
+import { calculateTokenCost, pruneToolLogs } from "../src/services/telemetry";
 
 const MILLION = 1_000_000;
 
@@ -25,5 +26,30 @@ describe("calculateTokenCost", () => {
 
   test("returns 0 for zero usage", () => {
     expect(calculateTokenCost("gpt-4o", 0, 0, 0)).toBe(0);
+  });
+});
+
+describe("pruneToolLogs", () => {
+  test("deletes rows older than the retention window and keeps recent ones", () => {
+    const oldId = "test_old_tool_log";
+    const newId = "test_new_tool_log";
+    const now = Date.now();
+    const insert =
+      "INSERT INTO tool_logs (id, tool_type, status_code, duration_ms, result_count, content_length, created_at) VALUES (?, 'search', 200, 5, 1, 100, ?)";
+    sqlite.run(insert, [oldId, now - 48 * 60 * 60 * 1000]);
+    sqlite.run(insert, [newId, now]);
+
+    expect(pruneToolLogs(24)).toBeGreaterThanOrEqual(1);
+
+    const remaining = sqlite
+      .query("SELECT id FROM tool_logs WHERE id IN (?, ?) ORDER BY id")
+      .all(oldId, newId);
+    expect(remaining).toEqual([{ id: newId }]);
+
+    sqlite.run("DELETE FROM tool_logs WHERE id IN (?, ?)", [oldId, newId]);
+  });
+
+  test("does nothing when retention is disabled", () => {
+    expect(pruneToolLogs(0)).toBe(0);
   });
 });
