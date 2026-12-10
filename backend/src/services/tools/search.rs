@@ -778,14 +778,18 @@ pub async fn search_duck_duck_go(
             .boxed()
             .shared();
 
-    {
+    let existing = {
         let mut in_flight = in_flight_searches().lock();
-        if let Some(existing) = in_flight.get(&cache_key) {
-            let existing = existing.clone();
-            drop(in_flight);
-            return to_search_response(existing.await, trimmed, limit);
+        match in_flight.get(&cache_key) {
+            Some(existing) => Some(existing.clone()),
+            None => {
+                in_flight.insert(cache_key.clone(), shared.clone());
+                None
+            }
         }
-        in_flight.insert(cache_key.clone(), shared.clone());
+    };
+    if let Some(existing) = existing {
+        return to_search_response(existing.await, trimmed, limit);
     }
 
     let outcome = shared.await;

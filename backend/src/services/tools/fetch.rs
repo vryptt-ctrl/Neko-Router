@@ -455,14 +455,18 @@ pub async fn fetch_web_page(
             .boxed()
             .shared();
 
-    {
+    let existing = {
         let mut in_flight = in_flight_fetches().lock();
-        if let Some(existing) = in_flight.get(&cache_key) {
-            let existing = existing.clone();
-            drop(in_flight);
-            return existing.await;
+        match in_flight.get(&cache_key) {
+            Some(existing) => Some(existing.clone()),
+            None => {
+                in_flight.insert(cache_key.clone(), shared.clone());
+                None
+            }
         }
-        in_flight.insert(cache_key.clone(), shared.clone());
+    };
+    if let Some(existing) = existing {
+        return existing.await;
     }
 
     let outcome = shared.await;
