@@ -131,6 +131,36 @@ former Bun backend.
 
 ---
 
+## Releasing
+
+Releases are tag-driven (`vX.Y.Z`):
+
+```bash
+# 1. Bump backend/Cargo.toml, commit and create the annotated tag
+bun run release 1.2.3
+
+# 2. Push the commit and the tag
+git push && git push origin v1.2.3
+```
+
+The `Release` workflow (`.github/workflows/release.yml`) then:
+
+1. validates the tag against `backend/Cargo.toml` (a tag without a matching
+   version fails fast),
+2. runs formatting, clippy, Rust tests, frontend typecheck/tests and lint,
+3. builds the production dashboard,
+4. builds the Linux x86_64 binary tarball (with dashboard and docs) and
+   checksums,
+5. builds and pushes `ghcr.io/<owner>/neko-router` (tag + `latest` for stable
+   releases; amd64 only by default),
+6. publishes the GitHub Release with generated notes and the tarball.
+
+The workflow can also be started manually from the Actions tab against an
+existing tag. Pre-release tags (`v1.2.3-rc.1`) are marked as prereleases and do
+not update `latest`.
+
+---
+
 ## Docker Deployment
 
 The `Dockerfile` is a multi-stage build: an `oven/bun` stage bundles the React
