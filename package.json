@@ -13,6 +13,7 @@
     "rust:fmt": "cargo fmt --manifest-path backend/Cargo.toml",
     "test": "bun test tests/ui-primitives.test.tsx",
     "parity": "bun scripts/parity/run.ts",
+    "release": "bun scripts/release.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
