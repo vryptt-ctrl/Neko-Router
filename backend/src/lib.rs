@@ -7,6 +7,7 @@ pub mod app;
 pub mod auth;
 pub mod config;
 pub mod db;
+pub mod docs;
 pub mod env_watch;
 pub mod error;
 pub mod middleware;

@@ -2,8 +2,8 @@
 
 use actix_web::{web, Responder};
 
-use crate::routes;
 use crate::util::now_ms;
+use crate::{docs, routes};
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.route("/health", web::get().to(health))
@@ -24,7 +24,8 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         // scope: actix's router does not search sideways after a prefix match.
         .configure(routes::tools::configure)
         .configure(routes::proxy::configure)
-        .configure(routes::mcp::configure);
+        .configure(routes::mcp::configure)
+        .configure(docs::configure);
 }
 
 async fn health() -> impl Responder {
