@@ -24,6 +24,8 @@ pub struct AppState {
     pub router: Arc<RouterState>,
     /// Sliding-window request counters per client key (`checkClientRateLimit`).
     pub rate_limits: Arc<Mutex<HashMap<String, Vec<i64>>>>,
+    /// GitHub OAuth token -> (Copilot session token, expiry seconds).
+    pub copilot_tokens: Arc<Mutex<HashMap<String, (String, i64)>>>,
     pub started_at: std::time::Instant,
 }
 
@@ -43,6 +45,7 @@ impl AppState {
             active_requests: Arc::new(ActiveRequests::default()),
             router: RouterState::new(),
             rate_limits: Arc::new(Mutex::new(HashMap::new())),
+            copilot_tokens: Arc::new(Mutex::new(HashMap::new())),
             started_at: std::time::Instant::now(),
         }
     }

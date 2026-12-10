@@ -21,6 +21,8 @@ use crate::sse::SseLineReader;
 pub enum StreamFormat {
     OpenAi,
     Anthropic,
+    /// Codex Responses SSE re-emitted as OpenAI chat chunks.
+    CodexOpenAi,
 }
 
 pub struct StreamMeta {
@@ -48,15 +50,95 @@ struct StreamState {
 }
 
 impl StreamState {
-    fn process(&mut self, chunk: &[u8]) {
+    fn process(&mut self, chunk: &[u8]) -> Option<Bytes> {
         if let Some(active) = &self.meta.active {
             active.touch();
         }
+
+        if self.meta.format == StreamFormat::CodexOpenAi {
+            let mut output = String::new();
+            for line in self.sse.push(chunk) {
+                if let Some(text) = self.process_codex_line(&line) {
+                    output.push_str(&text);
+                }
+            }
+            if output.is_empty() {
+                return None;
+            }
+            return Some(Bytes::from(output));
+        }
+
         for line in self.sse.push(chunk) {
             match self.meta.format {
                 StreamFormat::OpenAi => self.process_openai_line(&line),
                 StreamFormat::Anthropic => self.process_anthropic_line(&line),
+                StreamFormat::CodexOpenAi => {}
             }
+        }
+        Some(Bytes::copy_from_slice(chunk))
+    }
+
+    fn process_codex_line(&mut self, line: &str) -> Option<String> {
+        let trimmed = line.trim();
+        if !trimmed.starts_with("data:") {
+            return None;
+        }
+        let data = trimmed[5..].trim();
+        if data == "[DONE]" {
+            return Some("data: [DONE]\n\n".to_string());
+        }
+
+        let parsed = serde_json::from_str::<serde_json::Value>(data).ok()?;
+        let event_type = parsed
+            .get("type")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
+
+        match event_type {
+            "response.output_text.delta" => {
+                let delta = parsed.get("delta").and_then(serde_json::Value::as_str)?;
+                let chunk = serde_json::json!({
+                    "id": format!("chatcmpl-{}", crate::util::now_ms()),
+                    "object": "chat.completion.chunk",
+                    "created": crate::util::now_ms() / 1000,
+                    "model": self.meta.model,
+                    "choices": [{
+                        "index": 0,
+                        "delta": { "content": delta },
+                        "finish_reason": null,
+                    }],
+                });
+                self.estimated_tokens += 1;
+                Some(format!("data: {chunk}\n\n"))
+            }
+            "response.completed" | "response.done" => {
+                let chunk = serde_json::json!({
+                    "id": format!("chatcmpl-{}", crate::util::now_ms()),
+                    "object": "chat.completion.chunk",
+                    "created": crate::util::now_ms() / 1000,
+                    "model": self.meta.model,
+                    "choices": [{ "index": 0, "delta": {}, "finish_reason": "stop" }],
+                });
+
+                if let Some(usage) = parsed.pointer("/response/usage") {
+                    if let Some(value) = usage
+                        .get("input_tokens")
+                        .and_then(serde_json::Value::as_i64)
+                    {
+                        self.prompt_tokens = value;
+                    }
+                    if let Some(value) = usage
+                        .get("output_tokens")
+                        .and_then(serde_json::Value::as_i64)
+                    {
+                        self.completion_tokens = value;
+                    }
+                    self.total_tokens = self.prompt_tokens + self.completion_tokens;
+                }
+
+                Some(format!("data: {chunk}\n\ndata: [DONE]\n\n"))
+            }
+            _ => None,
         }
     }
 
@@ -170,7 +252,7 @@ impl StreamState {
 
         let duration_ms = self.meta.started.elapsed().as_millis() as i64;
         let (provider, endpoint, final_tokens) = match self.meta.format {
-            StreamFormat::OpenAi => {
+            StreamFormat::OpenAi | StreamFormat::CodexOpenAi => {
                 if self.total_tokens == 0 && self.estimated_tokens > 0 {
                     self.completion_tokens = self.estimated_tokens;
                     self.total_tokens = self.completion_tokens;
@@ -250,21 +332,24 @@ pub fn stream_body(
     };
 
     futures_util::stream::unfold(state, |mut state| async move {
-        match state.inner.next().await {
-            Some(Ok(chunk)) => {
-                state.process(&chunk);
-                Some((Ok::<Bytes, actix_web::Error>(chunk), state))
-            }
-            Some(Err(error)) => {
-                state.finish();
-                Some((
-                    Err(actix_web::error::ErrorInternalServerError(error)),
-                    state,
-                ))
-            }
-            None => {
-                state.finish();
-                None
+        loop {
+            match state.inner.next().await {
+                Some(Ok(chunk)) => {
+                    if let Some(output) = state.process(&chunk) {
+                        return Some((Ok::<Bytes, actix_web::Error>(output), state));
+                    }
+                }
+                Some(Err(error)) => {
+                    state.finish();
+                    return Some((
+                        Err(actix_web::error::ErrorInternalServerError(error)),
+                        state,
+                    ));
+                }
+                None => {
+                    state.finish();
+                    return None;
+                }
             }
         }
     })

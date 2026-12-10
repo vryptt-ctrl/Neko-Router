@@ -339,6 +339,7 @@ pub(crate) async fn proxy_openai_chat_completions_inner(
     let mut resolved: Option<reqwest::Response> = None;
     let mut last_upstream: UpstreamKey = upstream_candidates[0].clone();
     let mut chosen_upstream: Option<UpstreamKey> = None;
+    let mut chosen_is_codex = false;
 
     'provider: for candidate in &upstream_candidates {
         last_upstream = candidate.clone();
@@ -357,26 +358,132 @@ pub(crate) async fn proxy_openai_chat_completions_inner(
                 routing::resolve_upstream_model_id(candidate, Some(&requested_model));
             let mut payload = optimized.clone();
             if let Value::Object(object) = &mut payload {
-                object.insert("model".into(), json!(upstream_model));
+                object.insert("model".into(), json!(upstream_model.clone()));
             }
 
-            let url = format!("{}/chat/completions", routing::get_base_url(candidate));
-            let auth_header = if candidate.follow_upstream != 0 {
-                match crate::services::proxy::passed_key(req_headers) {
-                    Some(passed) if !passed.starts_with("sk-neko-") && passed != "bb-default" => {
-                        format!("Bearer {passed}")
-                    }
-                    _ => "Bearer bb-default".to_string(),
-                }
+            let is_copilot = candidate
+                .base_url
+                .as_deref()
+                .map(|base| base.contains("githubcopilot.com"))
+                .unwrap_or(false)
+                || key.starts_with("ghu_")
+                || key.starts_with("gho_");
+            let is_antigravity = candidate
+                .base_url
+                .as_deref()
+                .map(|base| {
+                    base.contains("cloudcode-pa.googleapis.com")
+                        || base.contains("daily-cloudcode-pa.googleapis.com")
+                })
+                .unwrap_or(false)
+                || key.starts_with("ya29.")
+                || candidate.name.to_lowercase().contains("antigravity");
+            let is_codex = candidate
+                .base_url
+                .as_deref()
+                .map(|base| base.contains("chatgpt.com/backend-api/codex"))
+                .unwrap_or(false)
+                || candidate.name.to_lowercase().contains("codex");
+
+            let url = if is_codex {
+                candidate
+                    .base_url
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .unwrap_or(crate::services::codex::BASE_URL)
+                    .to_string()
             } else {
-                format!("Bearer {key}")
+                format!("{}/chat/completions", routing::get_base_url(candidate))
             };
 
             let mut request = state
                 .http
                 .post(&url)
-                .header("Content-Type", "application/json")
-                .header("Authorization", auth_header);
+                .header("Content-Type", "application/json");
+
+            if is_copilot {
+                let internal_token =
+                    match crate::services::copilot::get_internal_token(state, &key).await {
+                        Ok(token) => token,
+                        Err(error) => {
+                            last_attempt_error = Some(error.message);
+                            last_attempt_timeout = false;
+                            continue;
+                        }
+                    };
+                payload =
+                    crate::services::copilot::transform_request_body(&payload, &upstream_model);
+                for (name, value) in crate::services::copilot::headers(&internal_token, is_stream) {
+                    request = request.header(name, value);
+                }
+            } else if is_antigravity {
+                let mut entry = entries
+                    .iter()
+                    .find(|entry| entry.key == key)
+                    .or_else(|| entries.iter().find(|entry| entry.is_active))
+                    .cloned();
+                let mut effective_key = key.clone();
+                if let Some(antigravity_entry) = entry.as_mut() {
+                    effective_key = crate::services::antigravity::ensure_access_token(
+                        state,
+                        &candidate.id,
+                        antigravity_entry,
+                    )
+                    .await;
+                }
+                for (name, value) in
+                    crate::services::antigravity::headers(&effective_key, is_stream)
+                {
+                    request = request.header(name, value);
+                }
+            } else if is_codex {
+                let mut entry = entries
+                    .iter()
+                    .find(|entry| entry.key == key)
+                    .or_else(|| entries.iter().find(|entry| entry.is_active))
+                    .cloned();
+                let mut effective_key = key.clone();
+                if let Some(codex_entry) = entry.as_mut() {
+                    effective_key = crate::services::codex::ensure_access_token(
+                        state,
+                        &candidate.id,
+                        codex_entry,
+                    )
+                    .await;
+                }
+
+                payload = crate::services::codex::transform_chat_to_codex_responses(
+                    &payload,
+                    &upstream_model,
+                );
+                request = request
+                    .header("Authorization", format!("Bearer {effective_key}"))
+                    .header("originator", crate::services::codex::ORIGINATOR)
+                    .header("User-Agent", crate::services::codex::USER_AGENT)
+                    .header(
+                        "Accept",
+                        if is_stream {
+                            "text/event-stream"
+                        } else {
+                            "application/json"
+                        },
+                    );
+            } else {
+                let auth_header = if candidate.follow_upstream != 0 {
+                    match crate::services::proxy::passed_key(req_headers) {
+                        Some(passed)
+                            if !passed.starts_with("sk-neko-") && passed != "bb-default" =>
+                        {
+                            format!("Bearer {passed}")
+                        }
+                        _ => "Bearer bb-default".to_string(),
+                    }
+                } else {
+                    format!("Bearer {key}")
+                };
+                request = request.header("Authorization", auth_header);
+            }
 
             if timeout_seconds > 0 {
                 request = request.timeout(Duration::from_secs(timeout_seconds as u64));
@@ -386,6 +493,7 @@ pub(crate) async fn proxy_openai_chat_completions_inner(
                 Ok(response) if response.status().is_success() => {
                     resolved = Some(response);
                     chosen_upstream = Some(candidate.clone());
+                    chosen_is_codex = is_codex;
                     break 'provider;
                 }
                 Ok(response) => {
@@ -505,6 +613,13 @@ pub(crate) async fn proxy_openai_chat_completions_inner(
             }
         };
 
+        // Codex Responses payloads are reshaped into Chat Completions.
+        let response_data = if chosen_is_codex {
+            crate::services::codex::convert_response_to_openai(&response_data, &model)
+        } else {
+            response_data
+        };
+
         let usage = TokenUsage::from_json(response_data.get("usage").unwrap_or(&Value::Null));
         telemetry::record_telemetry(
             &state.db,
@@ -557,7 +672,11 @@ pub(crate) async fn proxy_openai_chat_completions_inner(
         .to_string();
 
     let meta = StreamMeta {
-        format: StreamFormat::OpenAi,
+        format: if chosen_is_codex {
+            StreamFormat::CodexOpenAi
+        } else {
+            StreamFormat::OpenAi
+        },
         model: model.clone(),
         upstream_key_id: upstream.id.clone(),
         client_key: client_key.cloned(),

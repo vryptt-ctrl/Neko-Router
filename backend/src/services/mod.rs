@@ -1,6 +1,9 @@
+pub mod antigravity;
 pub mod auth;
 pub mod client_auth;
+pub mod codex;
 pub mod compat;
+pub mod copilot;
 pub mod database_admin;
 pub mod failover;
 pub mod keys;

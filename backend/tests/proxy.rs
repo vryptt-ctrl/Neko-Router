@@ -61,11 +61,27 @@ async fn mock_messages(body: web::Json<Value>) -> HttpResponse {
     }
 }
 
+async fn mock_codex(body: web::Json<Value>) -> HttpResponse {
+    if body.to_string().contains("stream me") {
+        HttpResponse::Ok().content_type("text/event-stream").body(
+            "data: {\"type\":\"response.output_text.delta\",\"delta\":\"hi\"}\n\n\
+             data: {\"type\":\"response.completed\",\"response\":{\"usage\":{\"input_tokens\":3,\"output_tokens\":2}}}\n\n",
+        )
+    } else {
+        HttpResponse::Ok().json(json!({
+            "id": "resp_1",
+            "output": [{ "content": [{ "type": "output_text", "text": "codex hello" }] }],
+            "usage": { "input_tokens": 3, "output_tokens": 2 }
+        }))
+    }
+}
+
 fn start_mock_upstream() -> (ServerHandle, String) {
     let server = HttpServer::new(|| {
         App::new()
             .route("/v1/chat/completions", web::post().to(mock_chat))
             .route("/v1/messages", web::post().to(mock_messages))
+            .route("/v1", web::post().to(mock_codex))
     })
     .workers(1)
     .bind(("127.0.0.1", 0))
@@ -367,6 +383,63 @@ async fn retryable_native_error_falls_back_to_cross_format_bridge() {
     assert_eq!(res.status().as_u16(), 200);
     let body: Value = test::read_body_json(res).await;
     assert_eq!(body["choices"][0]["message"]["content"], "hello");
+
+    server.stop(true).await;
+}
+
+#[actix_web::test]
+async fn codex_upstream_transforms_request_and_response() {
+    let (_dir, db, _state, app) = seeded_app!();
+    let (server, base_url) = start_mock_upstream();
+
+    sqlx::query(
+        "INSERT INTO upstream_keys
+         (id, provider, name, prefix, api_key, api_keys, models, base_url, is_active,
+          round_robin, weight, follow_upstream, created_at, updated_at)
+         VALUES ('up_codex', 'openai', 'Codex', NULL, 'sk-codex', '[]',
+                 '[{\"id\":\"codex-m\",\"enabled\":true}]', ?, 1, 1, 1, 0, 1, 1)",
+    )
+    .bind(&base_url)
+    .execute(&db.write)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE client_keys SET allowed_providers = ? WHERE id = 'ck_allowed'")
+        .bind("[\"up_codex\"]")
+        .execute(&db.write)
+        .await
+        .unwrap();
+
+    // Non-streaming: Codex Responses JSON is reshaped to a chat completion.
+    let req = test::TestRequest::post()
+        .uri("/v1/chat/completions")
+        .insert_header(("Authorization", "Bearer sk-neko-allowed"))
+        .set_json(json!({
+            "model": "codex-m",
+            "messages": [{ "role": "user", "content": "hello" }]
+        }))
+        .to_request();
+    let res = test::call_service(&app, req).await;
+    assert_eq!(res.status().as_u16(), 200);
+    let body: Value = test::read_body_json(res).await;
+    assert_eq!(body["choices"][0]["message"]["content"], "codex hello");
+    assert_eq!(body["usage"]["total_tokens"], 5);
+
+    // Streaming: Codex Responses SSE becomes OpenAI chat chunks + [DONE].
+    let req = test::TestRequest::post()
+        .uri("/v1/chat/completions")
+        .insert_header(("Authorization", "Bearer sk-neko-allowed"))
+        .set_json(json!({
+            "model": "codex-m",
+            "stream": true,
+            "messages": [{ "role": "user", "content": "stream me" }]
+        }))
+        .to_request();
+    let res = test::call_service(&app, req).await;
+    assert_eq!(res.status().as_u16(), 200);
+    let bytes = test::read_body(res).await;
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains("\"content\":\"hi\""), "{text}");
+    assert!(text.contains("data: [DONE]"), "{text}");
 
     server.stop(true).await;
 }
