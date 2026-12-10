@@ -193,6 +193,46 @@ async fn invite_registration_and_login() {
 }
 
 #[actix_web::test]
+async fn concurrent_setup_creates_only_one_owner() {
+    let (_dir, db, _app) = test_app!();
+
+    let first = neko_router::services::auth::create_user(
+        &db.read,
+        &db.write,
+        "first",
+        "password123",
+        "owner",
+        true,
+    );
+    let second = neko_router::services::auth::create_user(
+        &db.read,
+        &db.write,
+        "second",
+        "password123",
+        "owner",
+        true,
+    );
+    let (first, second) = tokio::join!(first, second);
+
+    let created = [first.unwrap(), second.unwrap()]
+        .into_iter()
+        .filter(|outcome| {
+            matches!(
+                outcome,
+                neko_router::services::auth::CreateUserOutcome::Created(_)
+            )
+        })
+        .count();
+    assert_eq!(created, 1, "exactly one concurrent setup may win");
+
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+        .fetch_one(&db.read)
+        .await
+        .unwrap();
+    assert_eq!(count, 1);
+}
+
+#[actix_web::test]
 async fn token_version_invalidates_sessions() {
     let (_dir, db, app) = test_app!();
 

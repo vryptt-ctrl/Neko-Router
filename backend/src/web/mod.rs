@@ -37,14 +37,14 @@ async fn static_or_spa(req: HttpRequest, dist: web::Data<PathBuf>) -> Result<Htt
     if !relative.is_empty() {
         if let Some(path) = safe_join(dist.as_ref(), relative) {
             if path.is_file() {
-                return Ok(NamedFile::open_async(path).await?.into_response(&req));
+                return Ok(NamedFile::open(path)?.into_response(&req));
             }
         }
     }
 
     let index = dist.join("index.html");
     if index.is_file() {
-        Ok(NamedFile::open_async(index).await?.into_response(&req))
+        Ok(NamedFile::open(index)?.into_response(&req))
     } else {
         Ok(HttpResponse::NotFound()
             .content_type("text/plain; charset=utf-8")
