@@ -55,6 +55,14 @@ async fn main() -> std::io::Result<()> {
         .map_err(|error| std::io::Error::other(error.to_string()))?;
     let state = AppState::new(config.clone(), databases, jwt_secret);
 
+    // Capture lifetime aggregates from existing telemetry BEFORE retention
+    // prunes the raw logs (guarded by usage_meta, so it runs once).
+    match retention::backfill_usage_stats(&state.db.write, false).await {
+        Ok(0) => {}
+        Ok(count) => tracing::info!("[Telemetry] Usage stats backfilled: {count} rows"),
+        Err(error) => tracing::error!(%error, "Failed to backfill usage stats"),
+    }
+
     // Retention housekeeping: once at startup, then hourly. The response
     // cache is pruned even when log retention is disabled.
     if config.telemetry_retention_hours <= 0.0 {

@@ -175,7 +175,7 @@ async fn import_from_temp(
             .await?;
         sqlx::query("BEGIN IMMEDIATE").execute(&mut *conn).await?;
 
-        let outcome: Result<(), sqlx::Error> = async {
+        let outcome: Result<bool, sqlx::Error> = async {
             let imported_tables: Vec<String> = sqlx::query_scalar(
                 "SELECT name FROM imported_db.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
             )
@@ -186,6 +186,7 @@ async fn import_from_temp(
             )
             .fetch_all(&mut *conn)
             .await?;
+            let imported_has_usage_stats = imported_tables.iter().any(|t| t == "usage_stats");
 
             for table in imported_tables {
                 if !safe_ident(&table) || !main_tables.contains(&table) {
@@ -215,17 +216,17 @@ async fn import_from_temp(
                 .execute(&mut *conn)
                 .await?;
             }
-            Ok(())
+            Ok(imported_has_usage_stats)
         }
         .await;
 
         match outcome {
-            Ok(()) => {
+            Ok(imported_has_usage_stats) => {
                 sqlx::query("COMMIT").execute(&mut *conn).await?;
                 sqlx::query("PRAGMA foreign_keys = ON")
                     .execute(&mut *conn)
                     .await?;
-                Ok(())
+                Ok(imported_has_usage_stats)
             }
             Err(error) => {
                 let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;
@@ -243,13 +244,23 @@ async fn import_from_temp(
         .await;
     drop(conn);
 
-    synced.map_err(|error| ImportError::Failed(error.to_string()))?;
+    let imported_has_usage_stats =
+        synced.map_err(|error| ImportError::Failed(error.to_string()))?;
     detach.map_err(|error| ImportError::Failed(error.to_string()))?;
 
     // Reconcile schema and flush the imported data.
     crate::db::migrations::run(&dbs.write)
         .await
         .map_err(|error| ImportError::Failed(error.message))?;
+
+    // Old backups may predate `usage_stats`: rebuild it from raw logs.
+    // Otherwise keep the aggregates that came with the import.
+    if imported_has_usage_stats {
+        let _ =
+            crate::services::telemetry::retention::mark_usage_stats_backfilled(&dbs.write).await;
+    } else {
+        let _ = crate::services::telemetry::retention::backfill_usage_stats(&dbs.write, true).await;
+    }
     sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
         .execute(&dbs.write)
         .await

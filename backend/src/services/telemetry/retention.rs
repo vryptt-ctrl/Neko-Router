@@ -92,6 +92,129 @@ async fn prune_response_cache_with_cap(
     Ok(removed)
 }
 
+/// Key guarding the one-time lifetime aggregate backfill, matching
+/// `USAGE_BACKFILL_KEY` in the TypeScript retention service.
+pub const USAGE_BACKFILL_KEY: &str = "usage_stats_backfill_v1";
+
+pub async fn mark_usage_stats_backfilled(pool: &SqlitePool) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO usage_meta (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    )
+    .bind(USAGE_BACKFILL_KEY)
+    .bind(now_ms().to_string())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+#[derive(sqlx::FromRow)]
+struct BackfillRow {
+    client_key_id: Option<String>,
+    client_key_name: Option<String>,
+    provider: String,
+    model: String,
+    requests: i64,
+    success_requests: i64,
+    prompt_tokens: i64,
+    completion_tokens: i64,
+    cached_tokens: i64,
+    total_tokens: i64,
+    total_duration_ms: i64,
+    first_at: i64,
+    last_at: i64,
+}
+
+/// Rebuilds `usage_stats` from raw telemetry logs. Runs once, guarded by
+/// `usage_meta`, so imported/legacy history survives log pruning. `force`
+/// is used after importing a database that predates `usage_stats`.
+pub async fn backfill_usage_stats(pool: &SqlitePool, force: bool) -> Result<usize, sqlx::Error> {
+    if !force {
+        let done: Option<String> = sqlx::query_scalar("SELECT value FROM usage_meta WHERE key = ?")
+            .bind(USAGE_BACKFILL_KEY)
+            .fetch_optional(pool)
+            .await?;
+        if done.is_some() {
+            return Ok(0);
+        }
+    }
+
+    let rows = sqlx::query_as::<_, BackfillRow>(
+        "SELECT client_key_id,
+                max(client_key_name) AS client_key_name,
+                provider,
+                model,
+                count(*) AS requests,
+                sum(CASE WHEN status_code >= 200 AND status_code < 300 THEN 1 ELSE 0 END) AS success_requests,
+                coalesce(sum(prompt_tokens), 0) AS prompt_tokens,
+                coalesce(sum(completion_tokens), 0) AS completion_tokens,
+                coalesce(sum(cached_tokens), 0) AS cached_tokens,
+                coalesce(sum(total_tokens), 0) AS total_tokens,
+                coalesce(sum(duration_ms), 0) AS total_duration_ms,
+                min(created_at) AS first_at,
+                max(created_at) AS last_at
+         FROM telemetry_logs
+         GROUP BY client_key_id, provider, model",
+    )
+    .fetch_all(pool)
+    .await?;
+
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM usage_stats")
+        .execute(&mut *tx)
+        .await?;
+
+    for row in &rows {
+        let id = format!(
+            "{}|{}|{}",
+            row.client_key_id.as_deref().unwrap_or("__none__"),
+            row.provider,
+            row.model
+        );
+        sqlx::query(
+            "INSERT INTO usage_stats
+             (id, client_key_id, client_key_name, provider, model, requests, success_requests,
+              prompt_tokens, completion_tokens, cached_tokens, total_tokens, total_duration_ms,
+              first_at, last_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(&row.client_key_id)
+        .bind(&row.client_key_name)
+        .bind(&row.provider)
+        .bind(&row.model)
+        .bind(row.requests)
+        .bind(row.success_requests)
+        .bind(row.prompt_tokens)
+        .bind(row.completion_tokens)
+        .bind(row.cached_tokens)
+        .bind(row.total_tokens)
+        .bind(row.total_duration_ms)
+        .bind(row.first_at)
+        .bind(row.last_at)
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    sqlx::query(
+        "INSERT INTO usage_meta (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    )
+    .bind(USAGE_BACKFILL_KEY)
+    .bind(now_ms().to_string())
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    if !rows.is_empty() {
+        tracing::info!(
+            "[Telemetry] Backfilled lifetime usage stats for {} model/key combinations.",
+            rows.len()
+        );
+    }
+    Ok(rows.len())
+}
+
 pub async fn run_housekeeping(databases: &Databases, retention_hours: f64) {
     let now = now_ms();
 
@@ -148,11 +271,49 @@ mod tests {
             .await
             .unwrap();
         sqlx::query(
-            "CREATE TABLE telemetry_logs (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL)",
+            "CREATE TABLE telemetry_logs (
+                id TEXT PRIMARY KEY,
+                client_key_id TEXT,
+                client_key_name TEXT,
+                provider TEXT NOT NULL DEFAULT 'openai',
+                model TEXT NOT NULL DEFAULT 'm',
+                prompt_tokens INTEGER NOT NULL DEFAULT 0,
+                completion_tokens INTEGER NOT NULL DEFAULT 0,
+                cached_tokens INTEGER NOT NULL DEFAULT 0,
+                total_tokens INTEGER NOT NULL DEFAULT 0,
+                status_code INTEGER NOT NULL DEFAULT 200,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL
+             )",
         )
         .execute(&pool)
         .await
         .unwrap();
+        sqlx::query(
+            "CREATE TABLE usage_stats (
+                id TEXT PRIMARY KEY,
+                client_key_id TEXT,
+                client_key_name TEXT,
+                provider TEXT NOT NULL,
+                model TEXT NOT NULL,
+                requests INTEGER NOT NULL DEFAULT 0,
+                success_requests INTEGER NOT NULL DEFAULT 0,
+                prompt_tokens INTEGER NOT NULL DEFAULT 0,
+                completion_tokens INTEGER NOT NULL DEFAULT 0,
+                cached_tokens INTEGER NOT NULL DEFAULT 0,
+                total_tokens INTEGER NOT NULL DEFAULT 0,
+                total_duration_ms INTEGER NOT NULL DEFAULT 0,
+                first_at INTEGER NOT NULL,
+                last_at INTEGER NOT NULL
+             )",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("CREATE TABLE usage_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            .execute(&pool)
+            .await
+            .unwrap();
         sqlx::query("CREATE TABLE tool_logs (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL)")
             .execute(&pool)
             .await
@@ -206,6 +367,50 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(remaining, 1);
+    }
+
+    #[tokio::test]
+    async fn backfill_rebuilds_usage_stats_once() {
+        let pool = memory_pool().await;
+        for (id, model, prompt, status, created) in [
+            ("a1", "m1", 10i64, 200i64, 1000i64),
+            ("a2", "m1", 5, 500, 2000),
+            ("b1", "m2", 7, 200, 3000),
+        ] {
+            sqlx::query(
+                "INSERT INTO telemetry_logs
+                 (id, client_key_id, client_key_name, provider, model, prompt_tokens,
+                  total_tokens, status_code, duration_ms, created_at)
+                 VALUES (?, 'ck_1', 'Key', 'openai', ?, ?, ?, ?, 10, ?)",
+            )
+            .bind(id)
+            .bind(model)
+            .bind(prompt)
+            .bind(prompt)
+            .bind(status)
+            .bind(created)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+
+        assert_eq!(backfill_usage_stats(&pool, false).await.unwrap(), 2);
+
+        let requests: i64 = sqlx::query_scalar("SELECT sum(requests) FROM usage_stats")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let successes: i64 = sqlx::query_scalar("SELECT sum(success_requests) FROM usage_stats")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(requests, 3);
+        assert_eq!(successes, 2);
+
+        // Guarded by usage_meta.
+        assert_eq!(backfill_usage_stats(&pool, false).await.unwrap(), 0);
+        // Explicit force rebuilds.
+        assert_eq!(backfill_usage_stats(&pool, true).await.unwrap(), 2);
     }
 
     #[tokio::test]

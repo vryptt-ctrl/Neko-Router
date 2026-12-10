@@ -597,6 +597,33 @@ export function createScenario(options: { mockBaseUrl: string }): Scenario {
       },
     },
 
+    // --- MCP JSON-RPC ------------------------------------------------------
+    {
+      name: "matrix.mcp.initialize",
+      group: "matrix",
+      method: "POST",
+      path: "/mcp",
+      auth: "router",
+      body: {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2024-11-05",
+          capabilities: {},
+          clientInfo: { name: "parity", version: "1.0.0" },
+        },
+      },
+    },
+    {
+      name: "matrix.mcp.toolsList",
+      group: "matrix",
+      method: "POST",
+      path: "/mcp",
+      auth: "router",
+      body: { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
+    },
+
     // --- telemetry (after the proxy traffic has been flushed) -------------
     {
       name: "matrix.telemetry.active",
