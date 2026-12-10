@@ -128,21 +128,27 @@ jobs:
   binary:
     name: Linux binary
     needs: [prepare, dashboard]
-    # Older runner image keeps the glibc requirement low.
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.tag }}
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - name: Install musl toolchain
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend
 
-      - name: Build release binary
-        run: cargo build --release --manifest-path backend/Cargo.toml
+      # Fully static: the production VPS runs AlmaLinux 9 (glibc 2.34) and
+      # must not need a Rust toolchain.
+      - name: Build static release binary
+        run: cargo build --release --target x86_64-unknown-linux-musl --manifest-path backend/Cargo.toml
 
       - uses: actions/download-artifact@v4
         with:
@@ -152,9 +158,9 @@ jobs:
       - name: Package tarball
         run: |
           TAG="${{ needs.prepare.outputs.tag }}"
-          PKG="neko-router-${TAG}-linux-x86_64"
+          PKG="neko-router-${TAG}-linux-x86_64-musl"
           mkdir -p "dist/${PKG}/src/web"
-          cp backend/target/release/neko-router "dist/${PKG}/"
+          cp backend/target/x86_64-unknown-linux-musl/release/neko-router "dist/${PKG}/"
           cp -r web-dist "dist/${PKG}/src/web/dist"
           cp README.md API_Docs.md .env.example "dist/${PKG}/"
           tar -C dist -czf "dist/${PKG}.tar.gz" "${PKG}"
