@@ -4,7 +4,7 @@
 
 <h1 align="center">Neko-Router</h1>
 
-High-performance, ultra-low overhead headless AI Gateway & Router designed for OpenAI and Anthropic compatible endpoints, built with **Bun**, **ElysiaJS**, native `bun:sqlite` with **Drizzle ORM** (WAL mode), with native **Elysia Eden** type-safe RPC client support.
+High-performance, ultra-low overhead headless AI Gateway & Router for OpenAI- and Anthropic-compatible endpoints, built with **Rust** (`actix-web` + `sqlx`, SQLite WAL) and a **React** dashboard. The former Bun/Elysia backend has been retired in favour of the Rust implementation in [`backend/`](backend/).
 
 ---
 
@@ -20,12 +20,12 @@ High-performance, ultra-low overhead headless AI Gateway & Router designed for O
 - **Client Key Management & Token Quota Limiting**: Generate client access keys with standard `sk-neko-...` prefix, protected by both a requests-per-minute rate limiter and a total cumulative **Token Quota Limiter** (HTTP 429 `insufficient_quota` on exhaustion).
 - **Built-in Playground**: Chat-test any routed model from the dashboard using OpenAI Chat or Anthropic Messages format, with streaming, per-response latency, TTFT, token, TPS and cost metrics. Client keys stay server-side.
 - **Upstream Providers, Multi-Key Pools & Model Routing**: Configure OpenAI and Anthropic providers with multi-key pools for automatic key rotation and load balancing, custom base URLs (e.g. Ollama, vLLM, OpenRouter), priority weights, request timeouts, and live connection testing.
-- **Elysia Eden Ready**: Directly export `App` type (`export type App = typeof app`) for 100% end-to-end type-safe consumption in any frontend or service using `@elysiajs/eden`.
-- **Multi-User Auth with Invite Codes**: Owner-created invite codes let team members register with a username and password. Roles (`owner`, `admin`) gate access, sessions are signed HTTP-only JWT cookies, and passwords are hashed with `Bun.password` (bcrypt).
+- **OpenAPI / Swagger**: Self-hosted Swagger UI at `/swagger` with the generated OpenAPI document at `/swagger/openapi.json`.
+- **Multi-User Auth with Invite Codes**: Owner-created invite codes let team members register with a username and password. Roles (`owner`, `admin`) gate access, sessions are signed HTTP-only JWT cookies, and passwords are hashed with bcrypt (compatible with existing `Bun.password` hashes).
 - **SQLite Database Management**: Export checkpointed `.sqlite` backups; import databases with automatic SQLite magic header and schema integrity checks.
 - **HTTPS-Only API Enforcement**: Optional global switch in Settings to reject unencrypted HTTP requests to AI proxy endpoints, enforcing TLS encryption and inspecting `X-Forwarded-Proto` reverse proxy headers.
 - **Interactive API Documentation**: Built-in Swagger/OpenAPI UI available at `/swagger` and complete integration docs in `API_Docs.md`.
-- **Pure Zero-Build Docker Deployment**: Instant deployment using lightweight `oven/bun:alpine` with volume bind mounts.
+- **Docker Deployment**: Multi-stage Rust backend build with a slim Debian runtime and a `./data` volume for the SQLite database.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the module layout, request lifecycle, and engineering conventions.
 
@@ -35,33 +35,35 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the module layout, request lifecycle,
 
 ```text
 Neko-Router/
-├── src/                        # Headless Backend (Bun + ElysiaJS)
-│   ├── config/env.ts           # Typed environment configuration
-│   ├── lib/
-│   │   ├── http.ts             # Credential extraction & error envelopes
-│   │   ├── sse.ts              # Incremental SSE line reader
-│   │   └── logger.ts           # Leveled logger
-│   ├── db/
-│   │   ├── index.ts            # SQLite connection, WAL pragma, table init
-│   │   └── schema.ts           # Drizzle ORM schema definitions
-│   ├── middleware/
-│   │   ├── auth.ts             # Cookie, Bearer JWT, and client key auth guard
-│   │   └── security.ts         # Security headers (CSP, HSTS, ...)
-│   ├── routes/                 # Elysia route modules (auth, keys, upstreams, proxy, ...)
-│   ├── services/
-│   │   ├── compat/             # Anthropic <-> OpenAI translation layer
-│   │   ├── failover.ts         # Upstream retry policy & key ordering
-│   │   ├── model-catalog.ts    # Model listing, status & capabilities
-│   │   └── ...                 # router, proxy, telemetry, optimizer, tools, auth
-│   └── index.ts                # Bootstrap: config, DB, routes, listen
-├── tests/                      # Unit test suites (bun test)
+├── backend/                    # Rust backend (actix-web + sqlx)
+│   ├── Cargo.toml              # One crate: library + thin binary
+│   ├── DESIGN.md               # Architecture decisions
+│   ├── src/
+│   │   ├── main.rs             # Bootstrap: env, DB, housekeeping, server, shutdown
+│   │   ├── config.rs           # Typed environment configuration
+│   │   ├── auth/               # JWT, bcrypt, session/router/client guards
+│   │   ├── db/                 # Pools, migrations, models, repositories
+│   │   ├── routes/             # /api/*, /v1/*, /mcp, /swagger
+│   │   ├── services/           # proxy, routing, compat, tools, MCP, telemetry
+│   │   ├── shared/             # token pricing
+│   │   ├── docs.rs             # OpenAPI document + Swagger UI
+│   │   └── web/                # Static dashboard serving + SPA fallback
+│   └── tests/                  # Integration tests (actix_web::test)
+├── src/                        # Frontend-only TypeScript
+│   ├── web/                    # React dashboard (Tailwind, components, hooks)
+│   ├── shared/token-pricing.ts  # Cost table shared with the dashboard
+│   └── styles/tokens.css        # Design tokens
+├── scripts/
+│   ├── build-web.ts            # Bundles the dashboard into src/web/dist
+│   ├── dev.ts                  # Builds the dashboard and runs the Rust backend
+│   └── parity/                 # Differential parity harness
+├── tests/                      # Frontend tests (bun test)
 ├── data/                       # Local SQLite storage folder
 │   └── router.db               # Persisted SQLite database (WAL mode)
 ├── API_Docs.md                # Complete API integration manual
-├── Dockerfile                  # Lightweight Bun alpine Dockerfile
-├── docker-compose.yml          # Host network docker compose with volume mapping
+├── Dockerfile                  # Multi-stage Rust + dashboard build
+├── docker-compose.yml          # Volume mapping for ./data
 ├── biome.json                  # Formatter & linter configuration
-├── bunfig.toml                 # Bun runtime/test configuration
 ├── .env.example                # Example environment variables
 └── package.json
 ```
@@ -71,40 +73,56 @@ Neko-Router/
 ## Quick Start
 
 ### Prerequisites
-- [Bun](https://bun.sh) (v1.1+) installed locally, OR Docker & Docker Compose.
+- [Rust](https://rustup.rs) stable (see `backend/rust-toolchain.toml`).
+- [Bun](https://bun.sh) (v1.1+) to build the dashboard and run frontend tests.
+- Optional: Docker & Docker Compose.
 
-### 1. Local Development
+### Local Development
 
 ```bash
 # Clone the repository
 git clone https://github.com/your-username/Neko-Router.git
 cd Neko-Router
 
-# Install backend dependencies
+# Frontend/tooling dependencies
 bun install
 
 # Copy environment file
 cp .env.example .env
 
-# Start development server with live reload
+# Build the dashboard and start the Rust backend
 bun run dev
 ```
 
+`bun run dev` builds the React dashboard into `src/web/dist` and then runs the
+Rust server, restarting it when the process exits. The `.env` file is watched:
+a change triggers a graceful shutdown after 300 ms so the runner can restart
+with the new configuration.
+
 Server endpoints:
-- **API Root**: [http://localhost:3000](http://localhost:3000)
+- **API Root / Dashboard**: [http://localhost:3000](http://localhost:3000)
 - **Interactive Swagger OpenAPI Docs**: [http://localhost:3000/swagger](http://localhost:3000/swagger)
 - **Health Check**: [http://localhost:3000/health](http://localhost:3000/health)
 
-### Quality & tooling scripts
+The database lives at `DB_PATH` (default `data/router.db`). Migrations run
+automatically at startup and stay compatible with databases created by the
+former Bun backend.
+
+### Tooling
 
 | Command | Purpose |
 |---|---|
+| `bun run dev` | Build the dashboard and run the backend (auto-restart) |
+| `bun run web:build` | Build the dashboard into `src/web/dist` |
+| `bun run start` | Production run (`cargo run --release`) |
+| `bun run rust:test` | Rust unit + integration tests |
+| `bun run rust:clippy` | Clippy with `-D warnings` |
+| `bun run rust:fmt` | `rustfmt` |
+| `bun run parity` | Differential parity harness |
 | `bun run typecheck` | TypeScript check (`tsc --noEmit`) |
-| `bun test` | Unit tests (`bun test`) |
-| `bun run lint` | Biome lint + format check |
-| `bun run format` | Apply Biome formatting |
-| `bun run css:build` | Rebuild `src/web/compiled.css` from `src/web/index.css` |
-| `bun run css:watch` | Same, in watch mode |
+| `bun test` | Frontend tests |
+| `bun run lint` / `format` | Biome lint / format |
+| `bun run css:build` / `css:watch` | Rebuild `src/web/compiled.css` |
 
 ### Security-related environment variables
 - `JWT_SECRET` — optional. Leave blank to auto-generate a strong secret persisted in the database. Weak/known placeholders are ignored.
@@ -115,7 +133,9 @@ Server endpoints:
 
 ## Docker Deployment
 
-The Docker setup uses a clean `oven/bun:alpine` runtime without in-container builds:
+The `Dockerfile` is a multi-stage build: an `oven/bun` stage bundles the React
+dashboard, a `rust:1-bookworm` stage compiles the backend, and a slim
+`debian:bookworm-slim` runtime ships only the binary plus the dashboard assets.
 
 ```bash
 # 1. Prepare environment
@@ -125,34 +145,34 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-The entire repository (including `node_modules` and `./data`) is bind-mounted directly to `/app`, giving near-instant container startup and minimal disk footprint.
+`docker-compose.yml` bind-mounts `./data` to `/app/data`, so the SQLite
+database (`DB_PATH=data/router.db`) survives container rebuilds.
 
 ---
 
-## Frontend Integration with Elysia Eden
+## API Documentation & Clients
 
-Any frontend framework (React, Next.js, Vue, Svelte, Astro, etc.) or Node/Bun client can connect to Neko-Router with 100% end-to-end type safety using `@elysiajs/eden`:
+The interactive Swagger UI lives at `/swagger` and the machine-readable
+OpenAPI document at `/swagger/openapi.json`. `API_Docs.md` contains the full
+integration manual with request/response examples.
+
+The former Elysia Eden type export no longer exists with the Rust backend.
+Generate a typed client from the OpenAPI document instead, for example:
 
 ```bash
-bun add @elysiajs/eden
+bun add openapi-fetch
+bunx openapi-typescript http://localhost:3000/swagger/openapi.json -o ./src/api-types.d.ts
 ```
 
 ```ts
-import { treaty } from "@elysiajs/eden";
-import type { App } from "./src/index"; // or shared App type
+import createClient from "openapi-fetch";
+import type { paths } from "./api-types";
 
-// Initialize type-safe client
-export const client = treaty<App>("localhost:3000");
+const client = createClient<paths>({ baseUrl: "http://localhost:3000" });
 
-// Check health
-const { data: health } = await client.health.get();
-console.log(health); // { status: "ok", timestamp: ... }
-
-// Fetch client keys with full autocomplete & TypeScript validation
-const { data: keys, error } = await client.api.keys.get({
-  headers: {
-    authorization: "Bearer your-session-or-api-key",
-  },
+const { data: health } = await client.GET("/health");
+const { data: keys } = await client.GET("/api/keys", {
+  headers: { authorization: "Bearer your-session-or-api-key" },
 });
 ```
 
