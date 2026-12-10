@@ -209,6 +209,200 @@ pub fn transform_request_body(body: &Value, model: &str) -> Value {
     transformed
 }
 
+pub const GITHUB_CLIENT_ID: &str = "Iv1.b507a08c87ecfe98";
+pub const DEVICE_CODE_URL: &str = "https://github.com/login/device/code";
+pub const GITHUB_TOKEN_URL: &str = "https://github.com/login/oauth/access_token";
+pub const USER_INFO_URL: &str = "https://api.github.com/user";
+pub const OAUTH_SCOPES: &str = "read:user";
+
+const LAST_POLL_TTL_MS: i64 = 15 * 60 * 1000;
+
+/// Starts a GitHub device-code flow for Copilot login.
+pub async fn request_github_device_code(http: &reqwest::Client) -> Result<Value, String> {
+    let response = http
+        .post(DEVICE_CODE_URL)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .header("Accept", "application/json")
+        .header("User-Agent", USER_AGENT)
+        .form(&[("client_id", GITHUB_CLIENT_ID), ("scope", OAUTH_SCOPES)])
+        .timeout(std::time::Duration::from_secs(12))
+        .send()
+        .await
+        .map_err(|error| error.to_string())?;
+
+    if !response.status().is_success() {
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+        return Err(format!(
+            "Device code request failed (HTTP {status}): {text}"
+        ));
+    }
+
+    let data: Value = response.json().await.map_err(|error| error.to_string())?;
+    let device_code = data
+        .get("device_code")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let user_code = data
+        .get("user_code")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if device_code.is_empty() || user_code.is_empty() {
+        return Err("Invalid response from GitHub device code endpoint".to_string());
+    }
+
+    Ok(json!({
+        "device_code": device_code,
+        "user_code": user_code,
+        "verification_uri": data
+            .get("verification_uri")
+            .and_then(Value::as_str)
+            .unwrap_or("https://github.com/login/device"),
+        "expires_in": data.get("expires_in").and_then(Value::as_i64).unwrap_or(900),
+        "interval": data.get("interval").and_then(Value::as_i64).unwrap_or(5),
+    }))
+}
+
+fn set_last_poll(state: &AppState, device_code: &str, value: &Value) {
+    let now = crate::util::now_ms();
+    let mut map = state.copilot_polls.lock();
+    map.retain(|_, (time, _)| now - *time <= LAST_POLL_TTL_MS);
+    map.insert(device_code.to_string(), (now, value.clone()));
+}
+
+async fn fetch_github_user(http: &reqwest::Client, token: &str) -> (String, String) {
+    let mut username = "GitHub User".to_string();
+    let mut avatar_url = String::new();
+
+    for authorization in [format!("Bearer {token}"), format!("token {token}")] {
+        let response = http
+            .get(USER_INFO_URL)
+            .header("Authorization", authorization)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "Neko-Router-OAuth/1.0")
+            .header("x-github-api-version", "2022-11-28")
+            .timeout(std::time::Duration::from_secs(5))
+            .send()
+            .await;
+
+        if let Ok(response) = response {
+            if response.status().is_success() {
+                if let Ok(data) = response.json::<Value>().await {
+                    if let Some(login) = data.get("login").and_then(Value::as_str) {
+                        username = login.to_string();
+                    }
+                    if let Some(url) = data.get("avatar_url").and_then(Value::as_str) {
+                        avatar_url = url.to_string();
+                    }
+                }
+                break;
+            }
+        }
+    }
+
+    (username, avatar_url)
+}
+
+/// Polls GitHub's token endpoint for the device-code flow. Results are cached
+/// for 4.8s per device code so GitHub's `slow_down` rate limit is not tripped.
+pub async fn poll_github_device_token(state: &AppState, device_code: &str) -> Value {
+    let now = crate::util::now_ms();
+    let cached = {
+        let mut map = state.copilot_polls.lock();
+        map.retain(|_, (time, _)| now - *time <= LAST_POLL_TTL_MS);
+        map.get(device_code).cloned()
+    };
+    if let Some((time, result)) = cached {
+        if now - time < 4800 {
+            return result;
+        }
+    }
+
+    let response = state
+        .http
+        .post(GITHUB_TOKEN_URL)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .header("Accept", "application/json")
+        .header("User-Agent", USER_AGENT)
+        .form(&[
+            ("client_id", GITHUB_CLIENT_ID),
+            ("device_code", device_code),
+            ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+        ])
+        .timeout(std::time::Duration::from_secs(12))
+        .send()
+        .await;
+
+    let response = match response {
+        Ok(response) => response,
+        Err(error) => return json!({ "status": "error", "error": error.to_string() }),
+    };
+    let http_status = response.status();
+    let raw = response.text().await.unwrap_or_default();
+    let data: Value = match serde_json::from_str(&raw) {
+        Ok(value) => value,
+        Err(_) => {
+            return json!({
+                "status": "error",
+                "error": if raw.is_empty() { format!("HTTP {http_status}") } else { raw },
+            })
+        }
+    };
+
+    if let Some(error) = data.get("error").and_then(Value::as_str) {
+        return match error {
+            "authorization_pending" => {
+                let result = json!({
+                    "status": "pending",
+                    "interval": data.get("interval").and_then(Value::as_i64).unwrap_or(5),
+                });
+                set_last_poll(state, device_code, &result);
+                result
+            }
+            "slow_down" => {
+                let interval = data.get("interval").and_then(Value::as_i64).unwrap_or(10);
+                let result = json!({ "status": "slow_down", "interval": interval });
+                set_last_poll(state, device_code, &result);
+                result
+            }
+            "expired_token" => {
+                state.copilot_polls.lock().remove(device_code);
+                json!({
+                    "status": "expired",
+                    "error": "Device code expired. Please request a new code.",
+                })
+            }
+            "access_denied" => {
+                state.copilot_polls.lock().remove(device_code);
+                json!({ "status": "error", "error": "Authorization was denied by the user." })
+            }
+            other => json!({
+                "status": "error",
+                "error": data
+                    .get("error_description")
+                    .and_then(Value::as_str)
+                    .unwrap_or(other),
+            }),
+        };
+    }
+
+    if let Some(token) = data.get("access_token").and_then(Value::as_str) {
+        state.copilot_polls.lock().remove(device_code);
+        let (username, avatar_url) = fetch_github_user(&state.http, token).await;
+        return json!({
+            "status": "success",
+            "accessToken": token,
+            "username": username,
+            "avatarUrl": avatar_url,
+            "copilotActive": true,
+        });
+    }
+
+    let result = json!({ "status": "pending", "interval": 5 });
+    set_last_poll(state, device_code, &result);
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

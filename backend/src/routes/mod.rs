@@ -1,11 +1,14 @@
 pub mod admin;
+pub mod api_providers;
 pub mod auth;
 pub mod invites;
 pub mod keys;
 pub mod model_aliases;
 pub mod models;
+pub mod playground;
 pub mod proxy;
 pub mod router_keys;
 pub mod telemetry;
+pub mod upstream_oauth;
 pub mod upstreams;
 pub mod users;

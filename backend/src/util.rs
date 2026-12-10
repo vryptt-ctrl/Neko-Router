@@ -59,9 +59,92 @@ pub fn iso8601_now() -> String {
     iso8601(now_ms())
 }
 
+/// `URLSearchParams` component encoding: unreserved characters and `*` are
+/// kept, spaces become `+`, everything else is percent-encoded.
+pub fn form_encode(value: &str) -> String {
+    let mut result = String::new();
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'*' => {
+                result.push(byte as char)
+            }
+            b' ' => result.push('+'),
+            other => result.push_str(&format!("%{other:02X}")),
+        }
+    }
+    result
+}
+
+/// Inverse of [`form_encode`] (also decodes `%XX` sequences from URLs).
+pub fn form_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'+' => {
+                out.push(b' ');
+                index += 1;
+            }
+            b'%' if index + 2 < bytes.len() => {
+                let high = (bytes[index + 1] as char).to_digit(16);
+                let low = (bytes[index + 2] as char).to_digit(16);
+                if let (Some(high), Some(low)) = (high, low) {
+                    out.push((high * 16 + low) as u8);
+                    index += 3;
+                } else {
+                    out.push(b'%');
+                    index += 1;
+                }
+            }
+            other => {
+                out.push(other);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Extracts an OAuth `code` from either a raw code or a pasted callback URL.
+pub fn extract_oauth_code(input: &str) -> String {
+    let trimmed = input.trim();
+    let Some(start) = trimmed.find("code=") else {
+        return trimmed.to_string();
+    };
+    let rest = &trimmed[start + "code=".len()..];
+    let end = rest.find('&').unwrap_or(rest.len());
+    let value = &rest[..end];
+    if value.is_empty() {
+        trimmed.to_string()
+    } else {
+        form_decode(value)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn form_encoding_roundtrips() {
+        assert_eq!(form_encode("a b/c"), "a+b%2Fc");
+        assert_eq!(form_decode("a+b%2Fc"), "a b/c");
+        assert_eq!(
+            form_encode("https://x.test/cb?q=1"),
+            "https%3A%2F%2Fx.test%2Fcb%3Fq%3D1"
+        );
+    }
+
+    #[test]
+    fn oauth_code_extraction_handles_urls() {
+        assert_eq!(extract_oauth_code("abc123"), "abc123");
+        assert_eq!(
+            extract_oauth_code("http://localhost:1455/auth/callback?code=xyz%2F1&state=s"),
+            "xyz/1"
+        );
+        assert_eq!(extract_oauth_code("code=raw&foo=bar"), "raw");
+    }
 
     #[test]
     fn epoch_formats_like_to_iso_string() {

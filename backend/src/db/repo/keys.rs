@@ -102,6 +102,26 @@ pub async fn find_client_key_by_key(
     .await
 }
 
+pub async fn list_all_client_keys(pool: &SqlitePool) -> Result<Vec<ClientKey>, sqlx::Error> {
+    sqlx::query_as::<_, ClientKey>(
+        "SELECT id, api_key_id, name, key, is_active, rate_limit, token_limit, used_tokens,
+                allowed_providers, round_robin_providers, is_follow_upstream, created_at, last_used_at
+         FROM client_keys",
+    )
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn list_follow_client_keys(pool: &SqlitePool) -> Result<Vec<ClientKey>, sqlx::Error> {
+    sqlx::query_as::<_, ClientKey>(
+        "SELECT id, api_key_id, name, key, is_active, rate_limit, token_limit, used_tokens,
+                allowed_providers, round_robin_providers, is_follow_upstream, created_at, last_used_at
+         FROM client_keys WHERE is_follow_upstream = 1",
+    )
+    .fetch_all(pool)
+    .await
+}
+
 pub async fn insert_client_key(pool: &SqlitePool, key: &ClientKey) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO client_keys
