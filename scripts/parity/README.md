@@ -1,5 +1,10 @@
 # Differential parity harness
 
+> Note: the legacy Bun/Elysia backend was removed from the tree after the Rust
+> cutover. `live` mode still works when `--legacy-entry` points at a pre-cutover
+> checkout (or a saved copy); `--golden` mode compares the Rust backend against
+> a recorded golden snapshot without the legacy stack.
+
 Compares the legacy Bun/Elysia backend (`src/`) with the Rust rewrite
 (`backend/`) over the same request matrix. Both processes run at the same time
 against **separate copies of one SQLite snapshot** and against a deterministic

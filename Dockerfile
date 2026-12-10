@@ -1,5 +1,16 @@
 # syntax=docker/dockerfile:1
 
+# ---- Builder: dashboard ---------------------------------------------------
+FROM oven/bun:1 AS web-builder
+
+WORKDIR /web
+COPY package.json ./
+RUN bun install
+COPY src/web ./src/web
+COPY src/shared ./src/shared
+COPY scripts/build-web.ts ./scripts/build-web.ts
+RUN bun run web:build
+
 # ---- Builder: compile the Rust backend ------------------------------------
 FROM rust:1-bookworm AS builder
 
@@ -16,12 +27,6 @@ RUN mkdir -p backend/src \
 COPY backend ./backend
 RUN cargo build --release --manifest-path backend/Cargo.toml
 
-# Optional prebuilt dashboard. The frontend is built separately into
-# src/web/dist; without it the image exposes only the API.
-COPY src/web ./src/web
-RUN mkdir -p /out/web \
-    && if [ -d src/web/dist ]; then cp -r src/web/dist /out/web/dist; fi
-
 # ---- Runtime: slim Debian with the single binary --------------------------
 FROM debian:bookworm-slim AS runtime
 
@@ -37,7 +42,7 @@ ENV NODE_ENV=production \
     DB_PATH=data/router.db
 
 COPY --from=builder /build/backend/target/release/neko-router /usr/local/bin/neko-router
-COPY --from=builder /out/web /app/src/web/dist
+COPY --from=web-builder /web/src/web/dist /app/src/web/dist
 
 # SQLite database lives here by default (DB_PATH=data/router.db).
 RUN mkdir -p /app/data
