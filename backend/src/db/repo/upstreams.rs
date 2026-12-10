@@ -28,6 +28,34 @@ pub async fn find_upstream(
     .await
 }
 
+pub async fn find_upstream_by_base_url_and_follow(
+    pool: &SqlitePool,
+    base_url: &str,
+) -> Result<Option<UpstreamKey>, sqlx::Error> {
+    sqlx::query_as::<_, UpstreamKey>(
+        "SELECT id, provider, name, prefix, api_key, api_keys, models, base_url, is_active,
+                round_robin, weight, follow_upstream, created_at, updated_at
+         FROM upstream_keys WHERE base_url = ? AND follow_upstream = 1 LIMIT 1",
+    )
+    .bind(base_url)
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn find_upstream_by_name(
+    pool: &SqlitePool,
+    name: &str,
+) -> Result<Option<UpstreamKey>, sqlx::Error> {
+    sqlx::query_as::<_, UpstreamKey>(
+        "SELECT id, provider, name, prefix, api_key, api_keys, models, base_url, is_active,
+                round_robin, weight, follow_upstream, created_at, updated_at
+         FROM upstream_keys WHERE name = ? LIMIT 1",
+    )
+    .bind(name)
+    .fetch_optional(pool)
+    .await
+}
+
 pub async fn list_active_by_provider(
     pool: &SqlitePool,
     provider: &str,

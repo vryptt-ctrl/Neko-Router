@@ -1,7 +1,7 @@
 //! Antigravity (Google OAuth) provider support, ported from
 //! `src/services/antigravity.ts`: token refresh/persistence and headers.
 
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::config::Config;
 use crate::db::repo::upstreams as upstream_repo;
@@ -168,9 +168,213 @@ async fn persist_entry(
     Ok(())
 }
 
+pub const AUTHORIZE_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
+pub const USER_INFO_URL: &str = "https://www.googleapis.com/oauth2/v1/userinfo";
+pub const REDIRECT_URI: &str = "http://localhost:51121/oauth-callback";
+pub const LOAD_CODE_ASSIST_ENDPOINT: &str =
+    "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist";
+pub const SCOPES: [&str; 5] = [
+    "https://www.googleapis.com/auth/cloud-platform",
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/userinfo.profile",
+    "https://www.googleapis.com/auth/cclog",
+    "https://www.googleapis.com/auth/experimentsandconfigs",
+];
+
+pub fn client_metadata() -> Value {
+    json!({ "ideType": 9, "platform": 5, "pluginType": 2 })
+}
+
+fn build_auth_url_with(client_id: &str, redirect_uri: &str, state: &str) -> String {
+    let params = [
+        ("client_id", client_id.to_string()),
+        ("response_type", "code".to_string()),
+        ("redirect_uri", redirect_uri.to_string()),
+        ("scope", SCOPES.join(" ")),
+        ("state", state.to_string()),
+        ("access_type", "offline".to_string()),
+        ("prompt", "consent".to_string()),
+    ];
+    let query = params
+        .iter()
+        .map(|(key, value)| {
+            format!(
+                "{}={}",
+                crate::util::form_encode(key),
+                crate::util::form_encode(value)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("&");
+    format!("{AUTHORIZE_URL}?{query}")
+}
+
+pub fn build_auth_url(config: &Config, redirect_uri: &str, state: &str) -> String {
+    build_auth_url_with(&client_id(config), redirect_uri, state)
+}
+
+async fn fetch_google_profile(http: &reqwest::Client, token: &str) -> (String, String, String) {
+    let response = http
+        .get(format!("{USER_INFO_URL}?alt=json"))
+        .header("Authorization", format!("Bearer {token}"))
+        .header("x-request-source", "local")
+        .timeout(std::time::Duration::from_secs(6))
+        .send()
+        .await;
+
+    if let Ok(response) = response {
+        if response.status().is_success() {
+            if let Ok(info) = response.json::<Value>().await {
+                let email = info
+                    .get("email")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+                let name = info
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| email.clone());
+                let avatar = info
+                    .get("picture")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+                return (email, name, avatar);
+            }
+        }
+    }
+
+    (String::new(), String::new(), String::new())
+}
+
+async fn fetch_project_id(http: &reqwest::Client, token: &str) -> String {
+    let response = http
+        .post(LOAD_CODE_ASSIST_ENDPOINT)
+        .header("Authorization", format!("Bearer {token}"))
+        .header("Content-Type", "application/json")
+        .header("User-Agent", USER_AGENT)
+        .header("x-request-source", "local")
+        .json(&json!({ "metadata": client_metadata() }))
+        .timeout(std::time::Duration::from_secs(6))
+        .send()
+        .await;
+
+    if let Ok(response) = response {
+        if response.status().is_success() {
+            if let Ok(data) = response.json::<Value>().await {
+                match data.get("cloudaicompanionProject") {
+                    Some(Value::String(project)) => return project.clone(),
+                    Some(Value::Object(project)) => {
+                        return project
+                            .get("id")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_string()
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    String::new()
+}
+
+/// Exchanges an authorization code (or a pasted callback URL / `ya29.` access
+/// token) for Antigravity credentials plus the Google profile and project id.
+pub async fn exchange_code(
+    state: &AppState,
+    raw_input: &str,
+    redirect_uri: &str,
+) -> Result<Value, String> {
+    let code = crate::util::extract_oauth_code(raw_input);
+    let effective_redirect = if redirect_uri.trim().is_empty() {
+        REDIRECT_URI
+    } else {
+        redirect_uri.trim()
+    };
+
+    if code.starts_with("ya29.") {
+        let access_token = code;
+        let (email, name, avatar_url) = fetch_google_profile(&state.http, &access_token).await;
+        let project_id = fetch_project_id(&state.http, &access_token).await;
+        return Ok(json!({
+            "accessToken": access_token,
+            "email": email,
+            "name": name,
+            "avatarUrl": avatar_url,
+            "projectId": project_id,
+        }));
+    }
+
+    let form = [
+        ("grant_type", "authorization_code".to_string()),
+        ("client_id", client_id(&state.config)),
+        ("client_secret", client_secret(&state.config)),
+        ("code", code),
+        ("redirect_uri", effective_redirect.to_string()),
+    ];
+
+    let response = state
+        .http
+        .post(TOKEN_URL)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .header("Accept", "application/json")
+        .form(&form)
+        .timeout(std::time::Duration::from_secs(15))
+        .send()
+        .await
+        .map_err(|error| error.to_string())?;
+
+    if !response.status().is_success() {
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+        return Err(format!("Token exchange failed (HTTP {status}): {text}"));
+    }
+
+    let tokens: Value = response.json().await.map_err(|error| error.to_string())?;
+    let access_token = tokens
+        .get("access_token")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| "No access_token returned in exchange response".to_string())?
+        .to_string();
+
+    let (email, name, avatar_url) = fetch_google_profile(&state.http, &access_token).await;
+    let project_id = fetch_project_id(&state.http, &access_token).await;
+
+    let mut result = serde_json::Map::new();
+    result.insert("accessToken".into(), json!(access_token));
+    if let Some(refresh) = tokens.get("refresh_token").and_then(Value::as_str) {
+        result.insert("refreshToken".into(), json!(refresh));
+    }
+    if let Some(expires_in) = tokens.get("expires_in").and_then(Value::as_i64) {
+        result.insert("expiresIn".into(), json!(expires_in));
+    }
+    result.insert("email".into(), json!(email));
+    result.insert("name".into(), json!(name));
+    result.insert("avatarUrl".into(), json!(avatar_url));
+    result.insert("projectId".into(), json!(project_id));
+
+    Ok(Value::Object(result))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn auth_url_contains_expected_params() {
+        let url = build_auth_url_with("cid", "http://localhost/cb", "st_1");
+        assert!(url.starts_with(AUTHORIZE_URL));
+        assert!(url.contains("client_id=cid"));
+        assert!(url.contains("redirect_uri=http%3A%2F%2Flocalhost%2Fcb"));
+        assert!(url.contains("state=st_1"));
+        assert!(url.contains("access_type=offline"));
+        assert!(url.contains("prompt=consent"));
+    }
 
     #[test]
     fn headers_match_typescript_shape() {

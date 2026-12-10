@@ -1,5 +1,6 @@
 pub mod antigravity;
 pub mod auth;
+pub mod bandelbanget;
 pub mod client_auth;
 pub mod codex;
 pub mod compat;
