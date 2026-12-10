@@ -479,6 +479,53 @@ async fn model_status_lists_metrics_and_filters() {
 }
 
 #[actix_web::test]
+async fn large_request_bodies_are_not_rejected_with_413() {
+    let (_dir, db, _state, app) = seeded_app!();
+    let (server, base_url) = start_mock_upstream();
+
+    sqlx::query("UPDATE upstream_keys SET base_url = ? WHERE id = 'up_test'")
+        .bind(&base_url)
+        .execute(&db.write)
+        .await
+        .unwrap();
+
+    // ~1 MB of input: above actix's 256 KB Bytes limit and far below the
+    // configured 128 MB ceiling.
+    let big = "x".repeat(1024 * 1024);
+
+    let req = test::TestRequest::post()
+        .uri("/v1/chat/completions")
+        .insert_header(("Authorization", "Bearer sk-neko-allowed"))
+        .set_json(json!({
+            "model": "m1",
+            "messages": [{ "role": "user", "content": big.clone() }]
+        }))
+        .to_request();
+    let res = test::call_service(&app, req).await;
+    assert_eq!(
+        res.status().as_u16(),
+        200,
+        "large chat body must be accepted"
+    );
+
+    let req = test::TestRequest::post()
+        .uri("/v1/messages")
+        .insert_header(("x-api-key", "sk-neko-allowed"))
+        .set_json(json!({
+            "model": "claude-m",
+            "max_tokens": 8,
+            "messages": [{ "role": "user", "content": big }]
+        }))
+        .to_request();
+    let res = test::call_service(&app, req).await;
+    // No Anthropic upstream is configured here, but the body itself must not
+    // be rejected with 413 by the HTTP layer.
+    assert_ne!(res.status().as_u16(), 413);
+
+    server.stop(true).await;
+}
+
+#[actix_web::test]
 async fn cached_response_is_replayed_after_upstream_is_gone() {
     let (_dir, db, _state, app) = seeded_app!();
     let (server, base_url) = start_mock_upstream();
