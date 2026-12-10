@@ -20,7 +20,11 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         .configure(routes::telemetry::configure)
         .configure(routes::admin::configure)
         .configure(routes::models::configure)
-        .configure(routes::proxy::configure);
+        // The `/v1/tools` scope must be registered before the broader `/v1`
+        // scope: actix's router does not search sideways after a prefix match.
+        .configure(routes::tools::configure)
+        .configure(routes::proxy::configure)
+        .configure(routes::mcp::configure);
 }
 
 async fn health() -> impl Responder {

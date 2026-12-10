@@ -254,6 +254,47 @@ pub fn spawn_increment_client_key_tokens(
     });
 }
 
+/// One `tool_logs` row, mirroring `LogToolTelemetryParams`.
+#[derive(Debug, Clone, Default)]
+pub struct ToolTelemetryEvent {
+    pub client_key_id: Option<String>,
+    pub client_key_name: Option<String>,
+    pub tool_type: String,
+    pub provider: Option<String>,
+    pub query: Option<String>,
+    pub url: Option<String>,
+    pub status_code: i64,
+    pub duration_ms: i64,
+    pub result_count: Option<i64>,
+    pub content_length: Option<i64>,
+    pub error_message: Option<String>,
+}
+
+/// Fire-and-forget tool telemetry, like `recordToolTelemetry`.
+pub fn record_tool_telemetry(databases: &crate::db::Databases, event: ToolTelemetryEvent) {
+    let pool = databases.write.clone();
+    tokio::spawn(async move {
+        let log = crate::db::models::ToolLog {
+            id: format!("tool_{}", uuid::Uuid::new_v4().simple()),
+            client_key_id: event.client_key_id,
+            client_key_name: event.client_key_name,
+            tool_type: event.tool_type,
+            provider: event.provider,
+            query: event.query,
+            url: event.url,
+            status_code: event.status_code,
+            duration_ms: event.duration_ms,
+            result_count: event.result_count.unwrap_or(0),
+            content_length: event.content_length.unwrap_or(0),
+            error_message: event.error_message,
+            created_at: now_ms(),
+        };
+        if let Err(error) = repo::insert_tool_log(&pool, &log).await {
+            tracing::error!(%error, "failed to record tool telemetry");
+        }
+    });
+}
+
 pub async fn delete_error_logs(pool: &SqlitePool) -> Result<u64, sqlx::Error> {
     let result = sqlx::query("DELETE FROM telemetry_logs WHERE status_code >= 400")
         .execute(pool)
