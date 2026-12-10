@@ -45,3 +45,31 @@ jobs:
 
       - name: Tests
         run: cargo test
+
+  static:
+    name: Static musl binary
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - name: Install musl toolchain
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      # The production VPS has glibc 2.34 (AlmaLinux 9), so the deployable
+      # artifact must be fully static.
+      - name: Build static binary
+        run: cargo build --release --target x86_64-unknown-linux-musl
