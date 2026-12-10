@@ -1,6 +1,7 @@
 //! Telemetry reads (stats, logs) plus the in-flight request registry.
 
 pub mod active;
+pub mod retention;
 
 pub use active::{ActiveRequest, ActiveRequestGuard, ActiveRequests};
 

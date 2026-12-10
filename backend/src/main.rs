@@ -5,8 +5,10 @@ use actix_web::{web, App, HttpServer};
 use neko_router::config::Config;
 use neko_router::db::Databases;
 use neko_router::middleware::security::security_headers;
+use neko_router::services::telemetry::retention;
 use neko_router::state::AppState;
-use neko_router::{app, web as web_frontend};
+use neko_router::{app, env_watch, web as web_frontend};
+use std::path::PathBuf;
 
 fn build_cors(origins: &[String]) -> Cors {
     // Same-origin by default: with an empty allowlist every cross-origin
@@ -53,6 +55,13 @@ async fn main() -> std::io::Result<()> {
         .map_err(|error| std::io::Error::other(error.to_string()))?;
     let state = AppState::new(config.clone(), databases, jwt_secret);
 
+    // Retention housekeeping: once at startup, then hourly. The response
+    // cache is pruned even when log retention is disabled.
+    if config.telemetry_retention_hours <= 0.0 {
+        tracing::info!("[Telemetry] Auto-pruning disabled — keeping full request history.");
+    }
+    retention::spawn_housekeeping(state.db.clone(), config.telemetry_retention_hours);
+
     let dist = web_frontend::dist_dir();
     let origins = config.cors_origins.clone();
     let host = config.host.clone();
@@ -60,7 +69,7 @@ async fn main() -> std::io::Result<()> {
 
     tracing::info!("Neko-Router (Rust) listening on http://{host}:{port}");
 
-    HttpServer::new(move || {
+    let server = HttpServer::new(move || {
         let dist = dist.clone();
         App::new()
             .wrap(build_cors(&origins))
@@ -71,6 +80,22 @@ async fn main() -> std::io::Result<()> {
     })
     .shutdown_timeout(30)
     .bind((host.as_str(), port))?
-    .run()
-    .await
+    .run();
+
+    // Restart on `.env` changes, matching `src/index.ts`: shut down
+    // gracefully (exit 0) and let the supervisor/container start a fresh
+    // process that reloads the configuration.
+    let (env_tx, env_rx) = tokio::sync::oneshot::channel();
+    env_watch::spawn_env_watcher(PathBuf::from(".env"), move || {
+        let _ = env_tx.send(());
+    });
+    let handle = server.handle();
+    tokio::spawn(async move {
+        if env_rx.await.is_ok() {
+            tracing::warn!("⚙️  [.env] Configuration change detected! Restarting...");
+            handle.stop(true).await;
+        }
+    });
+
+    server.await
 }

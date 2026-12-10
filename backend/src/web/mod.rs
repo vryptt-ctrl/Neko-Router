@@ -10,6 +10,13 @@ use actix_web::http::Method;
 use actix_web::{web, Error, HttpRequest, HttpResponse};
 
 pub fn dist_dir() -> PathBuf {
+    // Prefer the path relative to the process working directory so packaged
+    // deployments (Docker runs from /app with src/web/dist) work; fall back to
+    // the repository layout when running from inside `backend/`.
+    let local = PathBuf::from("src/web/dist");
+    if local.is_dir() {
+        return local;
+    }
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../src/web/dist")
 }
 
