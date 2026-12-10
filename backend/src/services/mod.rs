@@ -1,0 +1,13 @@
+pub mod auth;
+pub mod client_auth;
+pub mod compat;
+pub mod database_admin;
+pub mod failover;
+pub mod keys;
+pub mod model_aliases;
+pub mod model_catalog;
+pub mod optimizer;
+pub mod proxy;
+pub mod routing;
+pub mod telemetry;
+pub mod upstreams;
