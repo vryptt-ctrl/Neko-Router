@@ -23,6 +23,31 @@ pub async fn recent_logs(
     .await
 }
 
+pub async fn insert_tool_log(pool: &SqlitePool, log: &ToolLog) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO tool_logs
+         (id, client_key_id, client_key_name, tool_type, provider, query, url, status_code,
+          duration_ms, result_count, content_length, error_message, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(&log.id)
+    .bind(&log.client_key_id)
+    .bind(&log.client_key_name)
+    .bind(&log.tool_type)
+    .bind(&log.provider)
+    .bind(&log.query)
+    .bind(&log.url)
+    .bind(log.status_code)
+    .bind(log.duration_ms)
+    .bind(log.result_count)
+    .bind(log.content_length)
+    .bind(&log.error_message)
+    .bind(log.created_at)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 pub async fn recent_tool_logs(
     pool: &SqlitePool,
     limit: i64,
