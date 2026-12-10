@@ -20,7 +20,6 @@ actix-web = "4"
 base64 = "0.22"
 bcrypt = "0.17"
 bytes = "1"
-dashmap = "6"
 dotenvy = "0.15"
 futures-util = "0.3"
 hex = "0.4"
@@ -43,3 +42,15 @@ uuid = { version = "1", features = ["v4"] }
 [dev-dependencies]
 actix-rt = "2"
 tempfile = "3"
+
+# Pre-existing lint debt inherited from the initial rewrite. These are
+# allowed so CI can enforce `-D warnings` for everything else; each one should
+# be removed as the code is cleaned up (mostly `AppError` being large).
+[lints.clippy]
+result_large_err = "allow"
+manual_split_once = "allow"
+too_many_arguments = "allow"
+manual_pattern_char_comparison = "allow"
+unnecessary_filter_map = "allow"
+needless_borrows_for_generic_args = "allow"
+

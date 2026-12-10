@@ -6,6 +6,10 @@ Neko-Router is a single Bun process that serves three things:
 2. A **management API** (`/api/*`) protected by sessions or router keys.
 3. A **React dashboard**, bundled in memory at startup by `Bun.build`.
 
+A Rust rewrite of the backend lives in `backend/` (actix-web + sqlx) and is
+being brought to feature parity; the Bun process remains the reference during
+the parallel run.
+
 Data lives in SQLite (`bun:sqlite`) in WAL mode, accessed through Drizzle ORM.
 
 ## Backend layout
@@ -54,6 +58,64 @@ src/
    (`services/proxy/stream-telemetry.ts`) so chunks reach the client
    immediately while usage is parsed for telemetry.
 5. `services/telemetry` records per-request logs and lifetime aggregates.
+
+## Rust backend (`backend/`)
+
+`backend/` is a single Rust crate (library + thin binary, `actix-web` +
+`sqlx`) that reimplements the Bun backend as a drop-in replacement. The
+decision record lives in `backend/DESIGN.md`.
+
+```text
+backend/src/
+├── main.rs          # env, DB init, housekeeping, HTTP server, graceful shutdown
+├── app.rs           # shared route/middleware wiring (also used by tests)
+├── config.rs        # typed env, same parsing rules as src/config/env.ts
+├── state.rs         # AppState: config, read/write pools, HTTP client, registries
+├── auth/            # bcrypt, JWT, session/router/client guards, rate limits
+├── db/              # read/write pools, migrations, models, repo/*
+├── routes/          # /api/* management API + /v1/* proxy entrypoints
+├── services/        # proxy pipeline, routing/failover, optimizer, telemetry, compat
+├── middleware/      # security headers
+├── shared/          # token pricing and other cross-cutting types
+└── web/             # static dashboard + SPA fallback
+```
+
+Runtime notes:
+
+- The bootstrap runs retention housekeeping on startup and then hourly:
+  `telemetry_logs`/`tool_logs` follow `TELEMETRY_RETENTION_HOURS` (0 keeps
+  everything), while `response_cache` always drops expired rows and trims to
+  1000 entries, oldest first.
+- `.env` is polled with a 300 ms debounce; a change triggers a graceful
+  shutdown so the supervisor restarts the process with fresh configuration.
+- `DB_PATH` defaults to `data/router.db`. Both backends share the schema but
+  must never write the same SQLite file concurrently.
+
+### Running both backends during migration
+
+```bash
+# Bun reference (dashboard + API) on :3000
+bun run dev
+
+# Rust backend on :3200 against a separate copy of the database
+cd backend && DB_PATH=../data/router-rust.db PORT=3200 cargo run
+```
+
+The parity harness is planned under `scripts/parity/`; until it exists, point
+clients at one backend at a time and diff responses manually. Keep the
+dashboard on the Bun backend until the Rust API reaches parity.
+
+### Rust tooling
+
+| Command (in `backend/`) | Purpose |
+|---|---|
+| `cargo check --all-targets` | Fast type check |
+| `cargo test` | Unit + integration tests |
+| `cargo fmt` / `cargo fmt --check` | Format / verify formatting |
+| `cargo clippy -- -D warnings` | Lints, warnings are errors |
+
+CI: `.github/workflows/rust.yml` runs formatting, clippy and tests; the
+existing `.github/workflows/ci.yml` keeps the Bun checks green.
 
 ## Frontend layout
 

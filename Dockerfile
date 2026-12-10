@@ -1,28 +1,50 @@
-FROM oven/bun:alpine
+# syntax=docker/dockerfile:1
+
+# ---- Builder: compile the Rust backend ------------------------------------
+FROM rust:1-bookworm AS builder
+
+WORKDIR /build
+
+# Cargo manifest first so dependency compilation is cached across source edits.
+COPY backend/Cargo.toml backend/Cargo.lock backend/rust-toolchain.toml ./backend/
+RUN mkdir -p backend/src \
+    && printf 'fn main() {}\n' > backend/src/main.rs \
+    && printf '' > backend/src/lib.rs \
+    && cargo build --release --manifest-path backend/Cargo.toml \
+    && rm -rf backend/src
+
+COPY backend ./backend
+RUN cargo build --release --manifest-path backend/Cargo.toml
+
+# Optional prebuilt dashboard. The frontend is built separately into
+# src/web/dist; without it the image exposes only the API.
+COPY src/web ./src/web
+RUN mkdir -p /out/web \
+    && if [ -d src/web/dist ]; then cp -r src/web/dist /out/web/dist; fi
+
+# ---- Runtime: slim Debian with the single binary --------------------------
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-ENV NODE_ENV=production
-ENV HOST=0.0.0.0
-ENV PORT=3000
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=3000 \
+    DB_PATH=data/router.db
 
-# Install dependencies first so this layer is cached across source changes.
-# No lockfile is committed, so a plain `bun install` is used (a frozen install
-# would fail). Dev dependencies are not needed at runtime: the frontend is
-# bundled by Bun from committed sources and `src/web/compiled.css`.
-COPY package.json ./
-RUN bun install --production
-
-# Application sources (see .dockerignore for exclusions).
-COPY . .
+COPY --from=builder /build/backend/target/release/neko-router /usr/local/bin/neko-router
+COPY --from=builder /out/web /app/src/web/dist
 
 # SQLite database lives here by default (DB_PATH=data/router.db).
-RUN mkdir -p data
+RUN mkdir -p /app/data
 
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD bun -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD curl -fsS "http://127.0.0.1:${PORT:-3000}/health" || exit 1
 
-# No --watch in production: it keeps a file watcher (and extra memory) alive.
-CMD ["bun", "src/index.ts"]
+CMD ["neko-router"]

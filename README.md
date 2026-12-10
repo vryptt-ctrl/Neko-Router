@@ -4,7 +4,7 @@
 
 <h1 align="center">Neko-Router</h1>
 
-High-performance, ultra-low overhead headless AI Gateway & Router designed for OpenAI and Anthropic compatible endpoints, built with **Bun**, **ElysiaJS**, native `bun:sqlite` with **Drizzle ORM** (WAL mode), with native **Elysia Eden** type-safe RPC client support.
+High-performance, ultra-low overhead headless AI Gateway & Router designed for OpenAI and Anthropic compatible endpoints, built with **Bun**, **ElysiaJS**, native `bun:sqlite` with **Drizzle ORM** (WAL mode), with native **Elysia Eden** type-safe RPC client support. The backend is being migrated to Rust (`backend/`, actix-web + sqlx) while the Bun implementation keeps running as the reference during the parallel run.
 
 ---
 
@@ -25,7 +25,7 @@ High-performance, ultra-low overhead headless AI Gateway & Router designed for O
 - **SQLite Database Management**: Export checkpointed `.sqlite` backups; import databases with automatic SQLite magic header and schema integrity checks.
 - **HTTPS-Only API Enforcement**: Optional global switch in Settings to reject unencrypted HTTP requests to AI proxy endpoints, enforcing TLS encryption and inspecting `X-Forwarded-Proto` reverse proxy headers.
 - **Interactive API Documentation**: Built-in Swagger/OpenAPI UI available at `/swagger` and complete integration docs in `API_Docs.md`.
-- **Pure Zero-Build Docker Deployment**: Instant deployment using lightweight `oven/bun:alpine` with volume bind mounts.
+- **Docker Deployment**: Multi-stage Rust backend build with a slim Debian runtime and a `./data` volume for the SQLite database.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the module layout, request lifecycle, and engineering conventions.
 
@@ -54,6 +54,17 @@ Neko-Router/
 │   │   ├── model-catalog.ts    # Model listing, status & capabilities
 │   │   └── ...                 # router, proxy, telemetry, optimizer, tools, auth
 │   └── index.ts                # Bootstrap: config, DB, routes, listen
+├── backend/                    # Rust backend (migration target)
+│   ├── Cargo.toml              # One crate: library + thin binary
+│   ├── DESIGN.md               # Architecture & migration decisions
+│   ├── src/
+│   │   ├── main.rs             # Bootstrap: env, DB, housekeeping, server, shutdown
+│   │   ├── config.rs           # Typed environment configuration
+│   │   ├── db/                 # Pools, migrations, models, repositories
+│   │   ├── routes/             # /api/* and /v1/* handlers
+│   │   ├── services/           # proxy, routing, optimizer, telemetry, compat
+│   │   └── web/                # Static dashboard serving + SPA fallback
+│   └── tests/                  # Integration tests (actix_web::test)
 ├── tests/                      # Unit test suites (bun test)
 ├── data/                       # Local SQLite storage folder
 │   └── router.db               # Persisted SQLite database (WAL mode)
@@ -72,6 +83,7 @@ Neko-Router/
 
 ### Prerequisites
 - [Bun](https://bun.sh) (v1.1+) installed locally, OR Docker & Docker Compose.
+- [Rust](https://rustup.rs) stable (only needed to run the `backend/` rewrite).
 
 ### 1. Local Development
 
@@ -95,6 +107,43 @@ Server endpoints:
 - **Interactive Swagger OpenAPI Docs**: [http://localhost:3000/swagger](http://localhost:3000/swagger)
 - **Health Check**: [http://localhost:3000/health](http://localhost:3000/health)
 
+### 2. Rust backend (migration target)
+
+The Rust backend lives in `backend/` and is a drop-in replacement for the Bun
+server (same schema, endpoints, cookies and error envelopes). It needs a Rust
+stable toolchain (see `backend/rust-toolchain.toml`).
+
+```bash
+cp .env.example .env
+cd backend
+
+# During the migration both backends run side by side, each against its own
+# copy of the SQLite file (never two writers on the same file).
+DB_PATH=../data/router-rust.db PORT=3200 cargo run
+
+# Meanwhile the Bun reference backend keeps serving the dashboard on :3000:
+cd .. && bun run dev
+```
+
+The dashboard is served by the Rust backend from `src/web/dist` when that
+folder exists (built separately, see `backend/src/web`). The `.env` file is
+watched: any change triggers a graceful shutdown after 300 ms; run the process
+under a supervisor (or `bun scripts/dev.ts`-style reload) to restart it.
+
+#### Rust tooling commands
+
+| Command (in `backend/`) | Purpose |
+|---|---|
+| `cargo run` | Start the Rust backend |
+| `cargo check --all-targets` | Fast type check including tests |
+| `cargo test` | Unit + integration tests |
+| `cargo fmt` / `cargo fmt --check` | Apply / verify `rustfmt` |
+| `cargo clippy -- -D warnings` | Lints, warnings are errors |
+| `cargo build --release` | Production binary |
+
+CI for the Rust backend runs `cargo fmt --check`, `cargo clippy -- -D warnings`
+and `cargo test` (`.github/workflows/rust.yml`).
+
 ### Quality & tooling scripts
 
 | Command | Purpose |
@@ -115,7 +164,11 @@ Server endpoints:
 
 ## Docker Deployment
 
-The Docker setup uses a clean `oven/bun:alpine` runtime without in-container builds:
+The `Dockerfile` is a multi-stage build: a `rust:1-bookworm` builder compiles
+the Rust backend (`backend/`), and a slim `debian:bookworm-slim` runtime ships
+only the binary. The dashboard is built separately into `src/web/dist` (it is
+copied into the image when present); without it the container serves the API
+only.
 
 ```bash
 # 1. Prepare environment
@@ -125,7 +178,8 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-The entire repository (including `node_modules` and `./data`) is bind-mounted directly to `/app`, giving near-instant container startup and minimal disk footprint.
+`docker-compose.yml` bind-mounts `./data` to `/app/data`, so the SQLite
+database (`DB_PATH=data/router.db`) survives container rebuilds.
 
 ---
 
