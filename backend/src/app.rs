@@ -5,8 +5,15 @@ use actix_web::{web, Responder};
 use crate::util::now_ms;
 use crate::{docs, routes};
 
+/// Maximum request body size, matching the Bun server default
+/// (`Bun.serve` maxRequestBodySize = 128 MB). Actix defaults to 256 KB for
+/// `web::Bytes` and 2 MB for `web::Json`, which rejected large AI requests.
+pub const MAX_REQUEST_BODY_BYTES: usize = 128 * 1024 * 1024;
+
 pub fn configure(cfg: &mut web::ServiceConfig) {
-    cfg.route("/health", web::get().to(health))
+    cfg.app_data(web::PayloadConfig::new(MAX_REQUEST_BODY_BYTES))
+        .app_data(web::JsonConfig::default().limit(MAX_REQUEST_BODY_BYTES))
+        .route("/health", web::get().to(health))
         .configure(routes::auth::configure)
         .configure(routes::users::configure)
         .configure(routes::invites::configure)
