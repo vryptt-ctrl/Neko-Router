@@ -61,14 +61,6 @@ pub async fn create_user(
 
     let password_hash = password::hash(password_text.to_string()).await?;
 
-    // Re-check after the async hash. Check + insert below run on the single
-    // writer connection, so only one first-owner setup can win.
-    if only_if_no_users && users::has_any_user(read).await? {
-        return Ok(CreateUserOutcome::Failed(
-            "Setup has already been completed".to_string(),
-        ));
-    }
-
     let user = User {
         id: format!("usr_{}", uuid::Uuid::new_v4()),
         username,
@@ -79,6 +71,27 @@ pub async fn create_user(
         created_at: now_ms(),
         last_login_at: None,
     };
+
+    // First-owner setup must be atomic. The Bun backend relied on its
+    // single-threaded event loop; here two concurrent setup requests could
+    // both pass a separate "any user?" check. The writer pool has exactly one
+    // connection, so the transaction serializes the check and the insert.
+    if only_if_no_users {
+        let mut tx = write.begin().await?;
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+            .fetch_one(&mut *tx)
+            .await?;
+        if count > 0 {
+            tx.rollback().await?;
+            return Ok(CreateUserOutcome::Failed(
+                "Setup has already been completed".to_string(),
+            ));
+        }
+
+        users::insert_user_on(&mut tx, &user).await?;
+        tx.commit().await?;
+        return Ok(CreateUserOutcome::Created(user));
+    }
 
     users::insert_user(write, &user).await?;
     Ok(CreateUserOutcome::Created(user))

@@ -50,6 +50,14 @@ pub async fn list_users(pool: &SqlitePool) -> Result<Vec<User>, sqlx::Error> {
 }
 
 pub async fn insert_user(pool: &SqlitePool, user: &User) -> Result<(), sqlx::Error> {
+    let mut conn = pool.acquire().await?;
+    insert_user_on(&mut conn, user).await
+}
+
+pub async fn insert_user_on(
+    conn: &mut sqlx::SqliteConnection,
+    user: &User,
+) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO users (id, username, password_hash, role, is_active, token_version, created_at, last_login_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -62,7 +70,7 @@ pub async fn insert_user(pool: &SqlitePool, user: &User) -> Result<(), sqlx::Err
     .bind(user.token_version)
     .bind(user.created_at)
     .bind(user.last_login_at)
-    .execute(pool)
+    .execute(conn)
     .await?;
     Ok(())
 }
