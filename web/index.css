@@ -1,0 +1,276 @@
+@import "tailwindcss" source(none);
+@import "./src/styles/tokens.css";
+
+@source "./src";
+@source not "./compiled.css";
+
+/* Motion: short, purposeful enter animations. The reduced-motion media query
+   at the bottom of this file collapses them for users who ask for less motion. */
+@theme {
+  --animate-backdrop-in: backdrop-in 160ms var(--ease-standard);
+  --animate-modal-in: modal-in 180ms var(--ease-standard);
+  --animate-toast-in: toast-in 200ms var(--ease-standard);
+  --animate-fade-in: fade-in 180ms var(--ease-standard);
+
+  @keyframes backdrop-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes modal-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--border-default);
+  }
+
+  body {
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--selection);
+    color: var(--text-primary);
+  }
+
+  ::placeholder {
+    color: var(--text-tertiary);
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Flat surface presets. They keep their historical class names so existing
+   markup does not need to change, but elevation now comes from surface steps
+   and a single hairline border instead of inset highlights and drop shadows. */
+.skeuo-card {
+  border-radius: 0.5rem; /* rounded-lg (8px) */
+  background: var(--surface-1);
+  border: 1px solid var(--border-default);
+}
+
+.skeuo-card-subtle {
+  border-radius: 0.375rem; /* rounded-md (6px) */
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+}
+
+.skeuo-btn {
+  border-radius: 0.375rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease;
+}
+.skeuo-btn:hover {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+}
+.skeuo-btn:active {
+  background: var(--surface-4);
+}
+
+.skeuo-btn-primary {
+  border-radius: 0.375rem;
+  background: var(--brand);
+  border: 1px solid var(--brand-700);
+  color: #ffffff;
+  transition: background-color 0.12s ease;
+}
+.skeuo-btn-primary:hover {
+  background: var(--brand-hover);
+}
+.skeuo-btn-primary:active {
+  background: var(--brand-pressed);
+}
+
+.skeuo-btn-danger {
+  background: var(--danger-solid);
+  color: #ffffff;
+  transition: background-color 0.12s ease;
+}
+.skeuo-btn-danger:hover {
+  background: color-mix(in srgb, var(--danger-solid) 82%, #000000);
+}
+.skeuo-btn-danger:active {
+  background: color-mix(in srgb, var(--danger-solid) 68%, #000000);
+}
+
+.skeuo-inset {
+  border-radius: 0.375rem;
+  background: var(--bg-base);
+  border: 1px solid var(--border-input);
+  color: var(--text-primary);
+}
+
+.skeuo-popover {
+  background: var(--surface-2);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-popover);
+}
+
+.skeuo-modal {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-modal);
+}
+
+.skeuo-scrim {
+  background: var(--scrim);
+}
+
+/* Glass surface shared by the topbar and the mobile sidebar scrim.
+   Backdrop blur over scrolling content is expensive on mid-range phones,
+   so small screens get an opaque-enough translucent fill and the frosted
+   effect only turns on from the md breakpoint up. Consumers may override
+   --topbar-surface-bg (fill) and --topbar-blur (blur radius). */
+.topbar-surface {
+  background-color: var(--topbar-surface-bg, var(--bg-subtle));
+}
+
+/* Nearly opaque on small screens: no blur, but the content behind still
+   reads as a soft tint rather than a hard block. */
+@supports (color: color-mix(in lab, red, red)) {
+  .topbar-surface {
+    background-color: color-mix(
+      in srgb,
+      var(--topbar-surface-bg, var(--bg-subtle)) 96%,
+      transparent
+    );
+  }
+}
+
+@media (min-width: 768px) {
+  .topbar-surface {
+    background-color: var(--topbar-surface-bg, var(--bg-subtle));
+    -webkit-backdrop-filter: blur(var(--topbar-blur, 12px));
+    backdrop-filter: blur(var(--topbar-blur, 12px));
+  }
+  @supports (color: color-mix(in lab, red, red)) {
+    .topbar-surface {
+      background-color: color-mix(
+        in srgb,
+        var(--topbar-surface-bg, var(--bg-subtle)) 90%,
+        transparent
+      );
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .topbar-surface {
+    background-color: var(--topbar-surface-bg, var(--bg-subtle));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Continuous corners (squircle) with graceful fallback.
+   Browsers without corner-shape support simply keep the standard
+   border-radius. Circles/pills are intentionally excluded. */
+@supports (corner-shape: squircle) {
+  :where([class*="rounded"]):not([class*="rounded-full"]) {
+    corner-shape: squircle;
+  }
+
+  :where(
+    .skeuo-card,
+    .skeuo-card-subtle,
+    .skeuo-btn,
+    .skeuo-btn-primary,
+    .skeuo-btn-danger,
+    .skeuo-inset,
+    .skeuo-popover,
+    .skeuo-modal
+  ) {
+    corner-shape: squircle;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--surface-4);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+@keyframes routerFlow {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.router-flow-active {
+  stroke-dasharray: 5 5;
+  animation: routerFlow 1.4s linear infinite;
+}
+
+/* Respect the user's motion preference: keep state changes, drop animation. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

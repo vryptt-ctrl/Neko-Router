@@ -2,12 +2,14 @@ use actix_cors::Cors;
 use actix_web::http::header::{self, HeaderName};
 use actix_web::middleware::from_fn;
 use actix_web::{web, App, HttpServer};
+use neko_router::app;
 use neko_router::config::Config;
-use neko_router::db::Databases;
-use neko_router::middleware::security::security_headers;
-use neko_router::services::telemetry::retention;
+use neko_router::features::telemetry::service::retention;
+use neko_router::platform::db::Databases;
+use neko_router::platform::env_watch;
+use neko_router::platform::http::middleware::security::security_headers;
+use neko_router::platform::http::web as web_frontend;
 use neko_router::state::AppState;
-use neko_router::{app, env_watch, web as web_frontend};
 use std::path::PathBuf;
 
 fn build_cors(origins: &[String]) -> Cors {
@@ -50,7 +52,7 @@ async fn main() -> std::io::Result<()> {
     let databases = Databases::initialize(&config)
         .await
         .map_err(|error| std::io::Error::other(error.to_string()))?;
-    let jwt_secret = neko_router::db::jwt_secret(&databases.read)
+    let jwt_secret = neko_router::platform::db::jwt_secret(&databases.read)
         .await
         .map_err(|error| std::io::Error::other(error.to_string()))?;
     let state = AppState::new(config.clone(), databases, jwt_secret);

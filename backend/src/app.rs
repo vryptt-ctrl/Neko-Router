@@ -2,8 +2,9 @@
 
 use actix_web::{web, Responder};
 
-use crate::util::now_ms;
-use crate::{docs, routes};
+use crate::features;
+use crate::platform::http::docs;
+use crate::platform::util::now_ms;
 
 /// Maximum request body size, matching the Bun server default
 /// (`Bun.serve` maxRequestBodySize = 128 MB). Actix defaults to 256 KB for
@@ -14,24 +15,24 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.app_data(web::PayloadConfig::new(MAX_REQUEST_BODY_BYTES))
         .app_data(web::JsonConfig::default().limit(MAX_REQUEST_BODY_BYTES))
         .route("/health", web::get().to(health))
-        .configure(routes::auth::configure)
-        .configure(routes::users::configure)
-        .configure(routes::invites::configure)
-        .configure(routes::keys::configure)
-        .configure(routes::router_keys::configure)
-        .configure(routes::upstream_oauth::configure)
-        .configure(routes::upstreams::configure)
-        .configure(routes::api_providers::configure)
-        .configure(routes::playground::configure)
-        .configure(routes::model_aliases::configure)
-        .configure(routes::telemetry::configure)
-        .configure(routes::admin::configure)
-        .configure(routes::models::configure)
+        .configure(features::auth::routes::configure)
+        .configure(features::auth::users::configure)
+        .configure(features::auth::invites::configure)
+        .configure(features::keys::client_keys::configure)
+        .configure(features::keys::router_keys::configure)
+        .configure(features::providers::upstream_oauth::configure)
+        .configure(features::providers::upstreams::configure)
+        .configure(features::providers::api_providers::configure)
+        .configure(features::playground::routes::configure)
+        .configure(features::models::aliases_routes::configure)
+        .configure(features::telemetry::routes::configure)
+        .configure(features::admin::routes::configure)
+        .configure(features::models::routes::configure)
         // The `/v1/tools` scope must be registered before the broader `/v1`
         // scope: actix's router does not search sideways after a prefix match.
-        .configure(routes::tools::configure)
-        .configure(routes::proxy::configure)
-        .configure(routes::mcp::configure)
+        .configure(features::tools::routes::configure)
+        .configure(features::proxy::routes::configure)
+        .configure(features::mcp::routes::configure)
         .configure(docs::configure);
 }
 

@@ -38,9 +38,9 @@ jobs:
       - name: Verify compiled CSS is up to date
         run: |
           bun run css:build
-          git diff --exit-code -- src/web/compiled.css
+          git diff --exit-code -- web/compiled.css
 
       - name: Check web bundle budget
         run: |
-          NODE_ENV=production bun scripts/build-web.ts
+          NODE_ENV=production bun tooling/build-web.ts
           bun run budget

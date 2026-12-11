@@ -1,5 +1,5 @@
 <p align="center">
-<img src="src/web/public/android-chrome-192x192.png" alt="Neko-Router" width="128" height="128" />
+<img src="web/public/android-chrome-192x192.png" alt="Neko-Router" width="128" height="128" />
 </p>
 
 <h1 align="center">Neko-Router</h1>
@@ -24,10 +24,10 @@ High-performance, ultra-low overhead headless AI Gateway & Router for OpenAI- an
 - **Multi-User Auth with Invite Codes**: Owner-created invite codes let team members register with a username and password. Roles (`owner`, `admin`) gate access, sessions are signed HTTP-only JWT cookies, and passwords are hashed with bcrypt (compatible with existing `Bun.password` hashes).
 - **SQLite Database Management**: Export checkpointed `.sqlite` backups; import databases with automatic SQLite magic header and schema integrity checks.
 - **HTTPS-Only API Enforcement**: Optional global switch in Settings to reject unencrypted HTTP requests to AI proxy endpoints, enforcing TLS encryption and inspecting `X-Forwarded-Proto` reverse proxy headers.
-- **Interactive API Documentation**: Built-in Swagger/OpenAPI UI available at `/swagger` and complete integration docs in `API_Docs.md`.
+- **Interactive API Documentation**: Built-in Swagger/OpenAPI UI available at `/swagger` and complete integration docs in `docs/API.md`.
 - **Docker Deployment**: Multi-stage Rust backend build with a slim Debian runtime and a `./data` volume for the SQLite database.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the module layout, request lifecycle, and engineering conventions.
+See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module layout, request lifecycle, and engineering conventions.
 
 ---
 
@@ -35,32 +35,61 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the module layout, request lifecycle,
 
 ```text
 Neko-Router/
-├── backend/                    # Rust backend (actix-web + sqlx)
+├── backend/                    # Rust gateway (actix-web + sqlx)
 │   ├── Cargo.toml              # One crate: library + thin binary
-│   ├── DESIGN.md               # Architecture decisions
+│   ├── DESIGN.md               # Architecture decision record
 │   ├── src/
 │   │   ├── main.rs             # Bootstrap: env, DB, housekeeping, server, shutdown
+│   │   ├── app.rs              # Route wiring shared by server and tests
 │   │   ├── config.rs           # Typed environment configuration
-│   │   ├── auth/               # JWT, bcrypt, session/router/client guards
-│   │   ├── db/                 # Pools, migrations, models, repositories
-│   │   ├── routes/             # /api/*, /v1/*, /mcp, /swagger
-│   │   ├── services/           # proxy, routing, compat, tools, MCP, telemetry
-│   │   ├── shared/             # token pricing
-│   │   ├── docs.rs             # OpenAPI document + Swagger UI
-│   │   └── web/                # Static dashboard serving + SPA fallback
+│   │   ├── state.rs            # AppState: config, pools, HTTP client, registries
+│   │   ├── error.rs            # AppError + legacy-compatible envelopes
+│   │   ├── features/           # Vertical slices
+│   │   │   ├── proxy/          # /v1/* proxy, routing, failover, stream, cache
+│   │   │   ├── compat/         # Anthropic <-> OpenAI bridge
+│   │   │   ├── providers/      # Upstreams, OAuth, Copilot, Codex, Antigravity, BB
+│   │   │   ├── keys/           # Client keys + router integration keys
+│   │   │   ├── models/         # Catalog, context limits, aliases
+│   │   │   ├── telemetry/      # Stats, logs, active requests, retention
+│   │   │   ├── tools/          # Web search + readable fetch
+│   │   │   ├── mcp/            # MCP JSON-RPC server + tool registry
+│   │   │   ├── admin/          # Optimizers, cache, DB export/import
+│   │   │   ├── playground/     # Dashboard chat testing
+│   │   │   └── auth/           # Login, users, invites
+│   │   └── platform/           # Cross-cutting infrastructure
+│   │       ├── db/             # Pools, migrations, models, shared repos
+│   │       ├── security/       # Guards, JWT, bcrypt, sessions, client auth
+│   │       ├── http/           # Middleware, OpenAPI, static dashboard
+│   │       ├── pricing.rs      # Token cost estimate
+│   │       ├── sse.rs          # Incremental SSE parser
+│   │       ├── util.rs         # JS-compatible helpers
+│   │       └── env_watch.rs    # .env reload watcher
 │   └── tests/                  # Integration tests (actix_web::test)
-├── src/                        # Frontend-only TypeScript
-│   ├── web/                    # React dashboard (Tailwind, components, hooks)
-│   ├── shared/token-pricing.ts  # Cost table shared with the dashboard
-│   └── styles/tokens.css        # Design tokens
-├── scripts/
-│   ├── build-web.ts            # Bundles the dashboard into src/web/dist
+├── web/                        # React dashboard (Tailwind 4)
+│   ├── index.css               # Tailwind entry
+│   ├── compiled.css            # Committed Tailwind output
+│   ├── DESIGN.md               # Design system notes
+│   ├── src/
+│   │   ├── main.tsx            # React root
+│   │   ├── app/                # Shell: App, Sidebar, Topbar, TabContent, UserMenu
+│   │   ├── pages/              # One folder per tab (dashboard, keys, providers, ...)
+│   │   ├── components/ui/      # Shared primitives
+│   │   ├── lib/api/            # Typed API client + shared types
+│   │   ├── hooks/              # Reusable hooks
+│   │   └── styles/tokens.css   # Design tokens
+│   ├── public/                 # Favicons, fonts, manifest
+│   ├── tests/                  # Frontend tests (bun test)
+│   └── dist/                   # Build output (gitignored)
+├── tooling/
+│   ├── build-web.ts            # Bundles the dashboard into web/dist
+│   ├── check-web-budget.ts     # Enforces the JS/CSS size budget
 │   ├── dev.ts                  # Builds the dashboard and runs the Rust backend
+│   ├── release.ts              # Version bump + release tag
+│   ├── deploy/                 # deploy.sh + systemd unit
 │   └── parity/                 # Differential parity harness
-├── tests/                      # Frontend tests (bun test)
+├── docs/                       # Architecture, API, design, performance, deployment
 ├── data/                       # Local SQLite storage folder
 │   └── router.db               # Persisted SQLite database (WAL mode)
-├── API_Docs.md                # Complete API integration manual
 ├── Dockerfile                  # Multi-stage Rust + dashboard build
 ├── docker-compose.yml          # Volume mapping for ./data
 ├── biome.json                  # Formatter & linter configuration
@@ -94,7 +123,7 @@ cp .env.example .env
 bun run dev
 ```
 
-`bun run dev` builds the React dashboard into `src/web/dist` and then runs the
+`bun run dev` builds the React dashboard into `web/dist` and then runs the
 Rust server, restarting it when the process exits. The `.env` file is watched:
 a change triggers a graceful shutdown after 300 ms so the runner can restart
 with the new configuration.
@@ -113,7 +142,7 @@ former Bun backend.
 | Command | Purpose |
 |---|---|
 | `bun run dev` | Build the dashboard and run the backend (auto-restart) |
-| `bun run web:build` | Build the dashboard into `src/web/dist` |
+| `bun run web:build` | Build the dashboard into `web/dist` |
 | `bun run start` | Production run (`cargo run --release`) |
 | `bun run rust:test` | Rust unit + integration tests |
 | `bun run rust:clippy` | Clippy with `-D warnings` |
@@ -122,7 +151,7 @@ former Bun backend.
 | `bun run typecheck` | TypeScript check (`tsc --noEmit`) |
 | `bun test` | Frontend tests |
 | `bun run lint` / `format` | Biome lint / format |
-| `bun run css:build` / `css:watch` | Rebuild `src/web/compiled.css` |
+| `bun run css:build` / `css:watch` | Rebuild `web/compiled.css` |
 
 ### Security-related environment variables
 - `JWT_SECRET` — optional. Leave blank to auto-generate a strong secret persisted in the database. Weak/known placeholders are ignored.
@@ -183,7 +212,7 @@ database (`DB_PATH=data/router.db`) survives container rebuilds.
 ## API Documentation & Clients
 
 The interactive Swagger UI lives at `/swagger` and the machine-readable
-OpenAPI document at `/swagger/openapi.json`. `API_Docs.md` contains the full
+OpenAPI document at `/swagger/openapi.json`. `docs/API.md` contains the full
 integration manual with request/response examples.
 
 The former Elysia Eden type export no longer exists with the Rust backend.

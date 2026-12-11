@@ -1,5 +1,5 @@
 use neko_router::config::Config;
-use neko_router::db::{self, Databases};
+use neko_router::platform::db::{self, Databases};
 use tempfile::tempdir;
 
 fn test_config(dir: &tempfile::TempDir) -> Config {

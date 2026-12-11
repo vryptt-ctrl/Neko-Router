@@ -6,11 +6,11 @@ use std::time::Duration;
 
 use parking_lot::Mutex;
 
-use crate::auth::rate_limit::LoginRateLimiter;
 use crate::config::Config;
-use crate::db::Databases;
-use crate::services::routing::RouterState;
-use crate::services::telemetry::ActiveRequests;
+use crate::features::proxy::routing::RouterState;
+use crate::features::telemetry::service::ActiveRequests;
+use crate::platform::db::Databases;
+use crate::platform::security::rate_limit::LoginRateLimiter;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -30,7 +30,8 @@ pub struct AppState {
     /// `lastPollMap` in `src/services/copilot.ts`.
     pub copilot_polls: Arc<Mutex<HashMap<String, (i64, serde_json::Value)>>>,
     /// Pending OpenAI Codex PKCE sessions keyed by OAuth state.
-    pub codex_sessions: Arc<Mutex<HashMap<String, crate::services::codex::CodexSession>>>,
+    pub codex_sessions:
+        Arc<Mutex<HashMap<String, crate::features::providers::codex::CodexSession>>>,
     /// Guards against binding the local Codex callback listener twice.
     pub codex_callback_started: Arc<std::sync::atomic::AtomicBool>,
     pub started_at: std::time::Instant,

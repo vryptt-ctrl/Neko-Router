@@ -52,6 +52,10 @@ deterministik.
 
 ## 4. Layout repository
 
+> Catatan: pohon di bawah adalah draft awal rewrite. Struktur aktual kini
+> feature-first (`backend/src/features/` + `backend/src/platform/`) dan
+> frontend berada di `web/`; lihat `docs/ARCHITECTURE.md` untuk layout terkini.
+
 ```text
 Neko-Router/
 ├── src/                     # backend TypeScript lama (dipertahankan selama transisi)
@@ -102,7 +106,7 @@ Neko-Router/
 │   │   ├── mcp/            # JSON-RPC MCP server
 │   │   └── web/            # serve dashboard statis + SPA fallback
 │   └── tests/               # integration test (actix_web::test)
-├── scripts/parity/          # harness differential (dijalankan dengan Bun/Node)
+├── tooling/parity/          # harness differential (dijalankan dengan Bun/Node)
 └── ...
 ```
 
@@ -333,13 +337,13 @@ direkam dari backend lama.
 
 ## 12. Frontend
 
-- Dashboard tetap React. Build produksi menghasilkan `src/web/dist`.
+- Dashboard tetap React. Build produksi menghasilkan `web/dist`.
 - Rust hanya menyajikan file statis + fallback SPA ke `index.html`.
 - Selama parallel run, dashboard tetap di-serve backend lama; Rust cukup
   endpoint API-nya.
 - Konsekuensi: export tipe `App` untuk Elysia Eden hilang. Pengganti: OpenAPI
   (`/swagger`) + generated client. Ini breaking change untuk konsumen TS dan
-  harus didokumentasikan di README/API_Docs saat cutover.
+  harus didokumentasikan di README/docs/API.md saat cutover.
 
 ## 13. Envelope error & response parity
 
@@ -366,12 +370,12 @@ direkam dari backend lama.
 
 ### 14.2 Parity harness
 
-`scripts/parity/` (Bun/TS, boleh memakai SDK yang sudah ada):
+`tooling/parity/` (Bun/TS, boleh memakai SDK yang sudah ada):
 
 1. Ambil snapshot `data/router.db` → dua salinan.
 2. Boot backend lama di `:3100` dan Rust di `:3200`.
 3. Seed data deterministik (user, router key, client key, upstream mock).
-4. Jalankan matriks request dari `API_Docs.md` terhadap kedua server.
+4. Jalankan matriks request dari `docs/API.md` terhadap kedua server.
 5. Normalisasi field non-deterministik (id, timestamp, durasi, urutan acak).
 6. Diff JSON; untuk stream, diff urutan event setelah normalisasi.
 7. Exit code non-zero jika ada perbedaan.
@@ -379,7 +383,7 @@ direkam dari backend lama.
 ### 14.3 Exit criteria cutover
 
 - [ ] 19 suite test lama terpetakan dan hijau di Rust.
-- [ ] Matriks parity dari `API_Docs.md` 100% sama (kecuali field yang
+- [ ] Matriks parity dari `docs/API.md` 100% sama (kecuali field yang
       didokumentasikan non-deterministik).
 - [ ] Golden SSE OpenAI→Anthropic dan Anthropic→OpenAI sama event-per-event.
 - [ ] TTFT p95 tidak lebih buruk >5% dari baseline Bun.
@@ -397,10 +401,10 @@ direkam dari backend lama.
 | 4 | Compat bridge dua arah + optimizer/cache + key pool | Golden SSE hijau |
 | 5 | Tools, MCP, playground | Parity endpoint |
 | 6 | Parity harness penuh, benchmark, Docker multi-stage, CI | Exit criteria cutover |
-| 7 | Cutover: hapus backend TS, perbarui README/ARCHITECTURE/API_Docs | Main hanya Rust |
+| 7 | Cutover: hapus backend TS, perbarui README/docs/ARCHITECTURE.md/docs/API.md | Main hanya Rust |
 
 Docker final: multi-stage (`rust:...` builder, `debian-slim`/distroless runtime),
-satu binary + folder `data` + `src/web/dist`.
+satu binary + folder `data` + `web/dist`.
 
 ## 16. Risiko & mitigasi
 

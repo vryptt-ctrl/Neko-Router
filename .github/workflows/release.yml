@@ -47,7 +47,7 @@ jobs:
           VERSION="${TAG#v}"
           CARGO_VERSION="$(grep -m1 '^version = ' backend/Cargo.toml | cut -d'"' -f2)"
           if [ "$VERSION" != "$CARGO_VERSION" ]; then
-            echo "::error::Tag '$TAG' does not match backend/Cargo.toml version '$CARGO_VERSION'. Run 'bun scripts/release.ts $VERSION' first."
+            echo "::error::Tag '$TAG' does not match backend/Cargo.toml version '$CARGO_VERSION'. Run 'bun tooling/release.ts $VERSION' first."
             exit 1
           fi
 
@@ -122,7 +122,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: web-dist
-          path: src/web/dist
+          path: web/dist
           retention-days: 7
 
   binary:
@@ -159,10 +159,10 @@ jobs:
         run: |
           TAG="${{ needs.prepare.outputs.tag }}"
           PKG="neko-router-${TAG}-linux-x86_64-musl"
-          mkdir -p "dist/${PKG}/src/web"
+          mkdir -p "dist/${PKG}/web"
           cp backend/target/x86_64-unknown-linux-musl/release/neko-router "dist/${PKG}/"
-          cp -r web-dist "dist/${PKG}/src/web/dist"
-          cp README.md API_Docs.md .env.example "dist/${PKG}/"
+          cp -r web-dist "dist/${PKG}/web/dist"
+          cp README.md docs/API.md .env.example "dist/${PKG}/"
           tar -C dist -czf "dist/${PKG}.tar.gz" "${PKG}"
           (cd dist && sha256sum "${PKG}.tar.gz" > "${PKG}.tar.gz.sha256")
 

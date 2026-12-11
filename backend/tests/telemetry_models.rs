@@ -1,9 +1,9 @@
 use actix_web::{test, web, App};
 use neko_router::app;
 use neko_router::config::Config;
-use neko_router::db::Databases;
+use neko_router::platform::db::Databases;
+use neko_router::platform::util::now_ms;
 use neko_router::state::AppState;
-use neko_router::util::now_ms;
 use serde_json::Value;
 
 macro_rules! seeded_app {
@@ -14,7 +14,9 @@ macro_rules! seeded_app {
         config.setup_token = String::new();
         config.jwt_secret = String::new();
         let databases = Databases::initialize(&config).await.unwrap();
-        let jwt_secret = neko_router::db::jwt_secret(&databases.read).await.unwrap();
+        let jwt_secret = neko_router::platform::db::jwt_secret(&databases.read)
+            .await
+            .unwrap();
 
         sqlx::query(
             "INSERT INTO api_keys (id, name, key, description, is_active, created_at, last_used_at)

@@ -1,6 +1,6 @@
 use neko_router::config::Config;
-use neko_router::db::Databases;
-use neko_router::services::database_admin::{self, ImportError};
+use neko_router::features::admin::database_admin::{self, ImportError};
+use neko_router::platform::db::Databases;
 
 fn config_for(dir: &tempfile::TempDir) -> Config {
     let mut config = Config::from_env();
