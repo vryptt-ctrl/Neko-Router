@@ -154,6 +154,10 @@ const html = `<!doctype html>
 />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>TENRouter | High Performance AI Gateway</title>
+<meta property="og:title" content="TENRouter | High Performance AI Gateway" />
+<meta property="og:description" content="Self-hosted AI gateway for OpenAI- and Anthropic-compatible clients." />
+<meta property="og:image" content="/og-image.png" />
+<meta name="twitter:card" content="summary_large_image" />
 <link rel="stylesheet" href="/public/fonts.css" />
 <link rel="stylesheet" href="/_web/${css.name}" />
 </head>

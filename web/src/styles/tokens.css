@@ -14,8 +14,8 @@
   --border-default: #2A3142;
   --border-strong: #3A4358;
   --border-input: #667088;
-  --focus-ring: #8F97FF;
-  --selection: rgba(99, 102, 241, 0.28);
+  --focus-ring: #34D399;
+  --selection: rgba(52, 211, 153, 0.26);
   --scrim: rgba(5, 6, 10, 0.72);
 
   /* teks */
@@ -24,23 +24,23 @@
   --text-tertiary: #8A93A8;
   --text-disabled: #5A6277;
   --text-inverse: #0B0D12;
-  --text-link: #8F97FF;
+  --text-link: #34D399;
 
-  /* brand (indigo) */
-  --brand-50: #EEF0FF;
-  --brand-100: #E0E4FF;
-  --brand-200: #C7CDFF;
-  --brand-300: #A9B1FF;
-  --brand-400: #8F97FF;
-  --brand-500: #6366F1;
-  --brand-600: #5254E0;
-  --brand-700: #4343C2;
-  --brand-800: #373799;
-  --brand-900: #2E2F78;
-  --brand-950: #1D1E4D;
-  --brand: var(--brand-600);
-  --brand-hover: #5A5DE8;
-  --brand-pressed: var(--brand-700);
+  /* brand (emerald/teal, from the TENRouter brand kit) */
+  --brand-50: #ECFDF5;
+  --brand-100: #D1FAE5;
+  --brand-200: #A7F3D0;
+  --brand-300: #6EE7B7;
+  --brand-400: #34D399;
+  --brand-500: #10B981;
+  --brand-600: #059669;
+  --brand-700: #047857;
+  --brand-800: #065F46;
+  --brand-900: #064E3B;
+  --brand-950: #042F2A;
+  --brand: var(--brand-700);
+  --brand-hover: var(--brand-800);
+  --brand-pressed: var(--brand-900);
   --brand-subtle: var(--brand-950);
 
   /* status */
@@ -62,9 +62,9 @@
   --info-solid: #0EA5E9;
 
   /* chart: kategori */
-  --chart-1: #6366F1;
-  --chart-2: #22D3EE;
-  --chart-3: #34D399;
+  --chart-1: #34D399;
+  --chart-2: #2DD4BF;
+  --chart-3: #60A5FA;
   --chart-4: #FBBF24;
   --chart-5: #F472B6;
   --chart-6: #A78BFA;
@@ -72,11 +72,11 @@
   --chart-8: #94A3B8;
 
   /* chart: sekuensial dan divergen */
-  --seq-1: #1E1F4D;
-  --seq-2: #3B3DA8;
-  --seq-3: #6366F1;
-  --seq-4: #A9B1FF;
-  --seq-5: #E0E4FF;
+  --seq-1: #042F2A;
+  --seq-2: #065F46;
+  --seq-3: #10B981;
+  --seq-4: #6EE7B7;
+  --seq-5: #ECFDF5;
   --div-neg-3: #F87171;
   --div-neg-2: #C24A52;
   --div-neg-1: #7A2630;
@@ -91,7 +91,7 @@
   --chart-crosshair: #3A4358;
   --chart-tick: #8A93A8;
   --chart-tooltip: #1A1F2B;
-  --chart-area: rgba(99, 102, 241, 0.16);
+  --chart-area: rgba(52, 211, 153, 0.16);
 
   /* elevasi */
   --highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.04);
