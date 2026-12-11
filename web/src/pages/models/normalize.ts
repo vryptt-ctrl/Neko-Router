@@ -46,7 +46,7 @@ export function normalizeModelForView(model: RouterModelItem): RouterModelItem {
     id: model.id || "",
     name: model.name || model.id || "",
     root: model.root || model.id || "",
-    provider: model.provider || "NekoRouter",
+    provider: model.provider || "TENRouter",
     type: model.type || "chat",
     status: model.status || "idle",
     context_source: model.context_source ?? "default",

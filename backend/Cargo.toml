@@ -1,15 +1,15 @@
 [package]
-name = "neko-router"
+name = "tenrouter"
 version = "0.4.1"
 edition = "2021"
 publish = false
 
 [lib]
-name = "neko_router"
+name = "ten_router"
 path = "src/lib.rs"
 
 [[bin]]
-name = "neko-router"
+name = "tenrouter"
 path = "src/main.rs"
 
 [dependencies]

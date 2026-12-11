@@ -5,7 +5,7 @@
 
 import { spawn } from "node:child_process";
 
-console.log("\x1b[36m%s\x1b[0m", "🐱 [Neko-Router] Starting Rust backend + dashboard...");
+console.log("\x1b[36m%s\x1b[0m", "🐱 [TENRouter] Starting Rust backend + dashboard...");
 console.log(
   "\x1b[32m%s\x1b[0m",
   "• Dashboard: http://localhost:3000 (rebuild with `bun run web:build`)\n",

@@ -1,13 +1,13 @@
 use actix_web::dev::ServerHandle;
 use actix_web::{test, web, App, HttpResponse, HttpServer};
-use neko_router::app;
-use neko_router::config::Config;
-use neko_router::features::proxy::routing::{
+use serde_json::{json, Value};
+use ten_router::app;
+use ten_router::config::Config;
+use ten_router::features::proxy::routing::{
     filter_self_referencing_upstreams, select_upstream_candidates, SelectionError,
 };
-use neko_router::platform::db::Databases;
-use neko_router::state::AppState;
-use serde_json::{json, Value};
+use ten_router::platform::db::Databases;
+use ten_router::state::AppState;
 
 async fn mock_chat(body: web::Json<Value>) -> HttpResponse {
     if body.get("fail").and_then(Value::as_bool).unwrap_or(false) {
@@ -102,7 +102,7 @@ macro_rules! seeded_app {
         config.db_path = dir.path().join("router.db").to_string_lossy().into_owned();
         config.jwt_secret = String::new();
         let databases = Databases::initialize(&config).await.unwrap();
-        let jwt_secret = neko_router::platform::db::jwt_secret(&databases.read).await.unwrap();
+        let jwt_secret = ten_router::platform::db::jwt_secret(&databases.read).await.unwrap();
 
         sqlx::query(
             "INSERT INTO upstream_keys
@@ -643,10 +643,9 @@ async fn messages_proxies_non_stream_stream_and_counts_tokens() {
 async fn routing_selects_by_model_and_permissions() {
     let (_dir, db, state, _app) = seeded_app!();
 
-    let active =
-        neko_router::features::providers::repo::list_active_by_provider(&db.read, "openai")
-            .await
-            .unwrap();
+    let active = ten_router::features::providers::repo::list_active_by_provider(&db.read, "openai")
+        .await
+        .unwrap();
 
     let result =
         select_upstream_candidates(&state.router, &active, "openai", Some("m1"), None, 3, true);
@@ -657,7 +656,7 @@ async fn routing_selects_by_model_and_permissions() {
         select_upstream_candidates(&state.router, &active, "openai", Some("m2"), None, 3, true);
     assert_eq!(result.error, Some(SelectionError::ModelNotEnabled));
 
-    let none_key = neko_router::features::keys::repo::find_client_key(&db.read, "ck_none")
+    let none_key = ten_router::features::keys::repo::find_client_key(&db.read, "ck_none")
         .await
         .unwrap()
         .unwrap();
@@ -689,10 +688,9 @@ async fn self_referencing_upstream_is_blocked() {
     .await
     .unwrap();
 
-    let active =
-        neko_router::features::providers::repo::list_active_by_provider(&db.read, "openai")
-            .await
-            .unwrap();
+    let active = ten_router::features::providers::repo::list_active_by_provider(&db.read, "openai")
+        .await
+        .unwrap();
 
     let mut headers = actix_web::http::header::HeaderMap::new();
     headers.insert(
@@ -721,10 +719,9 @@ async fn round_robin_advances_only_on_real_selection() {
     .await
     .unwrap();
 
-    let active =
-        neko_router::features::providers::repo::list_active_by_provider(&db.read, "openai")
-            .await
-            .unwrap();
+    let active = ten_router::features::providers::repo::list_active_by_provider(&db.read, "openai")
+        .await
+        .unwrap();
     assert_eq!(active.len(), 2);
 
     // Previews never advance the rotation counter.

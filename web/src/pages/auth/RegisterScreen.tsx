@@ -73,14 +73,14 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onRegisterSucces
       <section className="w-full max-w-sm rounded-card border border-line bg-surface-1 p-6 sm:p-7">
         <div className="mb-6 flex flex-col items-center text-center">
           <img
-            src="/android-chrome-192x192.png"
-            alt="Neko-Router"
+            src="/tenrouter.svg"
+            alt="TENRouter"
             width={40}
             height={40}
             decoding="async"
             className="mb-3 h-10 w-10 rounded-control border border-line bg-surface-2"
           />
-          <h1 className="text-page font-semibold tracking-tight text-fg">Join Neko-Router</h1>
+          <h1 className="text-page font-semibold tracking-tight text-fg">Join TENRouter</h1>
           <p className="mt-1 text-meta text-fg-subtle">
             Create your account with an invite code from the owner
           </p>

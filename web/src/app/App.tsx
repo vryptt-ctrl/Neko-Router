@@ -302,7 +302,7 @@ export const App: React.FC = () => {
   const currentMeta = PAGE_META[activeTab] || {
     group: "Workspace",
     title: "Gateway Dashboard",
-    description: "Neko-Router Control Panel",
+    description: "TENRouter Control Panel",
   };
 
   return (

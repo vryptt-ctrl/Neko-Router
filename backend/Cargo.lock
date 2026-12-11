@@ -1651,44 +1651,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
-name = "neko-router"
-version = "0.4.1"
-dependencies = [
- "actix-cors",
- "actix-files",
- "actix-multipart",
- "actix-rt",
- "actix-web",
- "base64 0.22.1",
- "bcrypt",
- "bytes",
- "dotenvy",
- "encoding_rs",
- "futures-util",
- "hex",
- "jsonwebtoken",
- "parking_lot",
- "rand 0.9.5",
- "reqwest",
- "scraper",
- "serde",
- "serde_json",
- "sha2",
- "sqlx",
- "tempfile",
- "thiserror",
- "tokio",
- "tokio-stream",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
- "url",
- "utoipa",
- "utoipa-swagger-ui",
- "uuid",
-]
-
-[[package]]
 name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2898,6 +2860,44 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5fed54709c5b3a53d09bb1c113ea4f5ceafd1e772ddcb0030a82e1d56c087b08"
 dependencies = [
  "new_debug_unreachable",
+]
+
+[[package]]
+name = "tenrouter"
+version = "0.4.1"
+dependencies = [
+ "actix-cors",
+ "actix-files",
+ "actix-multipart",
+ "actix-rt",
+ "actix-web",
+ "base64 0.22.1",
+ "bcrypt",
+ "bytes",
+ "dotenvy",
+ "encoding_rs",
+ "futures-util",
+ "hex",
+ "jsonwebtoken",
+ "parking_lot",
+ "rand 0.9.5",
+ "reqwest",
+ "scraper",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "utoipa",
+ "utoipa-swagger-ui",
+ "uuid",
 ]
 
 [[package]]

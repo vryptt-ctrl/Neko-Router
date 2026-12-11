@@ -1,7 +1,7 @@
 services:
-  neko-router:
+  tenrouter:
     build: .
-    container_name: neko-router
+    container_name: tenrouter
     restart: unless-stopped
     network_mode: "host"
     env_file:

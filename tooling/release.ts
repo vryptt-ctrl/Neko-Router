@@ -54,6 +54,6 @@ const git = (...args: string[]) => {
 
 git("add", "backend/Cargo.toml", "backend/Cargo.lock");
 git("commit", "-m", `chore(release): ${tag}`);
-git("tag", "-a", tag, "-m", `Neko-Router ${tag}`);
+git("tag", "-a", tag, "-m", `TENRouter ${tag}`);
 
 console.log(`\nCreated ${tag}. Publish it with:\n  git push && git push origin ${tag}`);

@@ -78,7 +78,7 @@ impl Databases {
     }
 }
 
-const WEAK_JWT_MARKERS: [&str; 2] = ["change-me", "neko-router-default-secret"];
+const WEAK_JWT_MARKERS: [&str; 2] = ["change-me", "tenrouter-default-secret"];
 
 pub fn is_strong_jwt_secret(value: &str) -> bool {
     let value = value.trim();
@@ -150,7 +150,7 @@ mod tests {
             "change-me-please-this-is-long-enough"
         ));
         assert!(!is_strong_jwt_secret(
-            &"a".repeat(40).replace('a', "neko-router-default-secret")
+            &"a".repeat(40).replace('a', "tenrouter-default-secret")
         ));
         assert!(is_strong_jwt_secret(&"a".repeat(32)));
     }

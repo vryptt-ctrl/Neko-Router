@@ -1,6 +1,6 @@
 # Architecture
 
-Neko-Router is a single Rust process (`actix-web`) that serves three things:
+TENRouter is a single Rust process (`actix-web`) that serves three things:
 
 1. An **AI gateway** (`/v1/*`) for OpenAI- and Anthropic-compatible clients.
 2. A **management API** (`/api/*`) protected by sessions or router keys.

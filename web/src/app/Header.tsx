@@ -47,8 +47,8 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Brand */}
           <div className="flex min-w-0 items-center gap-2.5">
             <img
-              src="/android-chrome-192x192.png"
-              alt="Neko-Router"
+              src="/tenrouter.svg"
+              alt="TENRouter"
               width={32}
               height={32}
               decoding="async"
@@ -57,7 +57,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="truncate text-section font-semibold tracking-tight text-fg">
-                  Neko<span className="font-light text-fg-muted">Router</span>
+                  TEN<span className="font-light text-fg-muted">Router</span>
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-1 text-micro font-medium uppercase tracking-wider text-success-fg">
                   <Radio className="h-2.5 w-2.5 animate-pulse" />

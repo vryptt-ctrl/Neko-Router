@@ -1,6 +1,6 @@
-# Design System: Neko-Router
+# Design System: TENRouter
 
-> Design language for the Neko-Router dashboard (React + Tailwind v4, dark-first, self-hosted).
+> Design language for the TENRouter dashboard (React + Tailwind v4, dark-first, self-hosted).
 > This document is the source of truth for UI work. It refines the existing "skeuo" look into a
 > calmer, more consistent product UI without changing the brand identity.
 

@@ -1,6 +1,6 @@
-# Neko-Router API Documentation
+# TENRouter API Documentation
 
-Comprehensive API integration documentation for **Neko-Router**, a high-performance, ultra-low overhead AI Gateway & Router featuring stream-passthrough architecture designed for **OpenAI** and **Anthropic Claude** compatible endpoints.
+Comprehensive API integration documentation for **TENRouter**, a high-performance, ultra-low overhead AI Gateway & Router featuring stream-passthrough architecture designed for **OpenAI** and **Anthropic Claude** compatible endpoints.
 
 ---
 
@@ -38,7 +38,7 @@ Comprehensive API integration documentation for **Neko-Router**, a high-performa
 
 ## 1. Overview & Base URLs
 
-Neko-Router acts as an intelligent, ultra-fast middleman between your client applications and upstream AI providers (OpenAI, Anthropic, Ollama, vLLM, OpenRouter, etc.).
+TENRouter acts as an intelligent, ultra-fast middleman between your client applications and upstream AI providers (OpenAI, Anthropic, Ollama, vLLM, OpenRouter, etc.).
 
 - **Default Server Base URL:** `http://localhost:3000`
 - **OpenAI-Compatible Base URL:** `http://localhost:3000/v1`
@@ -302,7 +302,7 @@ Supports the native Anthropic Claude Messages protocol for both non-streaming an
   "model": "claude-3-5-sonnet-20241022",
   "max_tokens": 1024,
   "messages": [
-    { "role": "user", "content": "Hello Claude via Neko-Router!" }
+    { "role": "user", "content": "Hello Claude via TENRouter!" }
   ],
   "stream": true
 }
@@ -384,7 +384,7 @@ Fetches a URL and extracts readable content from HTML, JSON, XML, or plain text.
 ```python
 from openai import OpenAI
 
-# Simply configure base_url to point to Neko-Router /v1
+# Simply configure base_url to point to TENRouter /v1
 client = OpenAI(
     api_key="sk-neko-your-client-key-here",
     base_url="http://localhost:3000/v1"
@@ -445,7 +445,7 @@ async function main() {
   const stream = await client.messages.create({
     model: "claude-3-5-sonnet-20241022",
     max_tokens: 1024,
-    messages: [{ role: "user", content: "Hello Claude via Neko-Router!" }],
+    messages: [{ role: "user", content: "Hello Claude via TENRouter!" }],
     stream: true,
   });
 
@@ -516,7 +516,7 @@ curl http://localhost:3000/v1/messages \
 
 ### F. Elysia Eden Treaty (TypeScript)
 
-If you are building a custom Web Dashboard, mobile app, microservice, or CLI tool with TypeScript/JavaScript, you can consume Neko-Router with **100% end-to-end type safety and autocomplete** using `@elysiajs/eden`:
+If you are building a custom Web Dashboard, mobile app, microservice, or CLI tool with TypeScript/JavaScript, you can consume TENRouter with **100% end-to-end type safety and autocomplete** using `@elysiajs/eden`:
 
 #### 1. Installation:
 ```bash
@@ -525,7 +525,7 @@ bun add @elysiajs/eden
 npm install @elysiajs/eden
 ```
 
-#### 2. Usage with Neko-Router `App` Type:
+#### 2. Usage with TENRouter `App` Type:
 ```typescript
 import { treaty } from "@elysiajs/eden";
 import type { App } from "./src/index"; // or export type from your build
@@ -773,7 +773,7 @@ Permanently deletes the secret key.
 ---
 
 ### B.2 Router Integration API Keys (`/api/router-keys`)
-Master API keys (`nr-api-...`) used to authenticate programmatic requests to Neko-Router's management APIs and manage downstream Secret Keys.
+Master API keys (`nr-api-...`) used to authenticate programmatic requests to TENRouter's management APIs and manage downstream Secret Keys.
 
 #### 1. List Router API Keys
 - **`GET /api/router-keys`**
@@ -833,7 +833,7 @@ Master API keys (`nr-api-...`) used to authenticate programmatic requests to Nek
 
 #### 3. Generate Random Alias
 - **`GET /api/upstreams/generate-alias`**
-- **Response:** `{ "alias": "stellar-neko-92" }`
+- **Response:** `{ "alias": "stellar-ten-92" }`
 
 #### 4. Test Upstream Connectivity
 - **`POST /api/upstreams/:id/test`**
@@ -1129,7 +1129,7 @@ Manage upstream OpenAI and Anthropic API providers, configure multiple keys per 
 #### 1. Export SQLite Database
 - **`GET /api/admin/db/export`**
 - Executes `PRAGMA wal_checkpoint(TRUNCATE)` and streams the complete `.sqlite` snapshot.
-- **Response Headers:** `Content-Type: application/x-sqlite3`, `Content-Disposition: attachment; filename="neko-router-backup-YYYY-MM-DD-HHmm.sqlite"`
+- **Response Headers:** `Content-Type: application/x-sqlite3`, `Content-Disposition: attachment; filename="tenrouter-backup-YYYY-MM-DD-HHmm.sqlite"`
 
 #### 2. Import SQLite Database
 - **`POST /api/admin/db/import`**
@@ -1290,7 +1290,7 @@ context window.
 
 ## 6. Response Codes & Error Handling
 
-Neko-Router adheres to standard HTTP status codes and OpenAI / Anthropic error object conventions:
+TENRouter adheres to standard HTTP status codes and OpenAI / Anthropic error object conventions:
 
 | Status Code | Error Type | Description / Root Cause |
 |---|---|---|
@@ -1309,7 +1309,7 @@ Standard JSON Error Format:
 ```json
 {
   "error": {
-    "message": "No active OpenAI upstream key configured in Neko-Router",
+    "message": "No active OpenAI upstream key configured in TENRouter",
     "type": "router_error",
     "code": "no_upstream_key"
   }
@@ -1320,7 +1320,7 @@ Standard JSON Error Format:
 
 ## 7. MCP Server (Model Context Protocol)
 
-Neko-Router exposes an MCP server over **Streamable HTTP** at `POST /mcp` (stateless, JSON-RPC 2.0). It lets MCP-capable AI clients inspect and manage the router with the same credentials as the management API.
+TENRouter exposes an MCP server over **Streamable HTTP** at `POST /mcp` (stateless, JSON-RPC 2.0). It lets MCP-capable AI clients inspect and manage the router with the same credentials as the management API.
 
 - **URL:** `/mcp`
 - **Method:** `POST` (`GET`/`DELETE` return `405`; no SSE stream or sessions)
@@ -1369,7 +1369,7 @@ Example MCP client configuration (Streamable HTTP transport):
 ```json
 {
   "mcpServers": {
-    "neko-router": {
+    "tenrouter": {
       "type": "http",
       "url": "http://localhost:3000/mcp",
       "headers": { "x-api-key": "nr-api-your-router-key" }

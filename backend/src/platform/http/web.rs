@@ -96,7 +96,7 @@ fn serve(req: &HttpRequest, dist: &Path) -> Result<HttpResponse, Error> {
     } else {
         Ok(HttpResponse::NotFound()
             .content_type("text/plain; charset=utf-8")
-            .body("Neko-Router frontend build not found"))
+            .body("TENRouter frontend build not found"))
     }
 }
 

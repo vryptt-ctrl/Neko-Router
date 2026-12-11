@@ -1,8 +1,8 @@
 <p align="center">
-<img src="web/public/android-chrome-192x192.png" alt="Neko-Router" width="128" height="128" />
+<img src="web/public/tenrouter.svg" alt="TENRouter" width="128" height="128" />
 </p>
 
-<h1 align="center">Neko-Router</h1>
+<h1 align="center">TENRouter</h1>
 
 High-performance, ultra-low overhead headless AI Gateway & Router for OpenAI- and Anthropic-compatible endpoints, built with **Rust** (`actix-web` + `sqlx`, SQLite WAL) and a **React** dashboard. The former Bun/Elysia backend has been retired in favour of the Rust implementation in [`backend/`](backend/).
 
@@ -17,7 +17,7 @@ High-performance, ultra-low overhead headless AI Gateway & Router for OpenAI- an
   - **RTK (Repeated Token Knowledge) Compression**: Prunes duplicate consecutive lines, redundant sentences, and repetitive chat history bloat before forwarding upstream.
   - **Caveman Mode**: Injects ultra-dense conciseness directives to strip conversational fluff, preambles, greetings, and apologies, slashing completion tokens.
   - **Whitespace & Prompt Minifier**: Normalizes excessive line breaks and trailing whitespace before tokenizer processing.
-- **Client Key Management & Token Quota Limiting**: Generate client access keys with standard `sk-neko-...` prefix, protected by both a requests-per-minute rate limiter and a total cumulative **Token Quota Limiter** (HTTP 429 `insufficient_quota` on exhaustion).
+- **Client Key Management & Token Quota Limiting**: Generate client access keys with the `sk-neko-...` prefix (retained for compatibility with existing keys), protected by both a requests-per-minute rate limiter and a total cumulative **Token Quota Limiter** (HTTP 429 `insufficient_quota` on exhaustion).
 - **Built-in Playground**: Chat-test any routed model from the dashboard using OpenAI Chat or Anthropic Messages format, with streaming, per-response latency, TTFT, token, TPS and cost metrics. Client keys stay server-side.
 - **Upstream Providers, Multi-Key Pools & Model Routing**: Configure OpenAI and Anthropic providers with multi-key pools for automatic key rotation and load balancing, custom base URLs (e.g. Ollama, vLLM, OpenRouter), priority weights, request timeouts, and live connection testing.
 - **OpenAPI / Swagger**: Self-hosted Swagger UI at `/swagger` with the generated OpenAPI document at `/swagger/openapi.json`.
@@ -34,7 +34,7 @@ See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module layout, request lifec
 ## Project Structure
 
 ```text
-Neko-Router/
+TENRouter/
 ├── backend/                    # Rust gateway (actix-web + sqlx)
 │   ├── Cargo.toml              # One crate: library + thin binary
 │   ├── DESIGN.md               # Architecture decision record
@@ -110,8 +110,8 @@ Neko-Router/
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-username/Neko-Router.git
-cd Neko-Router
+git clone https://github.com/your-username/TENRouter.git
+cd TENRouter
 
 # Frontend/tooling dependencies
 bun install
@@ -180,7 +180,7 @@ The `Release` workflow (`.github/workflows/release.yml`) then:
 3. builds the production dashboard,
 4. builds the Linux x86_64 binary tarball (with dashboard and docs) and
    checksums,
-5. builds and pushes `ghcr.io/<owner>/neko-router` (tag + `latest` for stable
+5. builds and pushes `ghcr.io/<owner>/tenrouter` (tag + `latest` for stable
    releases; amd64 only by default),
 6. publishes the GitHub Release with generated notes and the tarball.
 
@@ -272,7 +272,7 @@ const client = new Anthropic({
 const response = await client.messages.create({
   model: "claude-3-5-sonnet-20241022",
   max_tokens: 1024,
-  messages: [{ role: "user", content: "Hello Claude via Neko-Router!" }],
+  messages: [{ role: "user", content: "Hello Claude via TENRouter!" }],
   stream: true,
 });
 

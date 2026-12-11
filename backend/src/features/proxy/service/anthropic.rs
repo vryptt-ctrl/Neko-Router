@@ -224,7 +224,7 @@ pub(crate) async fn proxy_anthropic_messages_inner(
             return Ok(error_response(
                 StatusCode::BAD_REQUEST,
                 "router_error",
-                "Upstream provider points back to Neko-Router's own endpoint (routing loop detected). Change its Base URL to a real upstream provider.",
+                "Upstream provider points back to TENRouter's own endpoint (routing loop detected). Change its Base URL to a real upstream provider.",
             ));
         }
 
@@ -247,7 +247,7 @@ pub(crate) async fn proxy_anthropic_messages_inner(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "router_error",
                 selection.message.clone().unwrap_or_else(|| {
-                    "No active Anthropic upstream key configured in Neko-Router".to_string()
+                    "No active Anthropic upstream key configured in TENRouter".to_string()
                 }),
             ),
         };

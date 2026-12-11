@@ -539,7 +539,7 @@ const TopologyCanvas = memo(function TopologyCanvas({
           </svg>
         )}
 
-        {/* Center Core Node: NekoRouter (Placed dead center at 0,0) */}
+        {/* Center Core Node: TENRouter (Placed dead center at 0,0) */}
         <div
           className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
           style={{ left: "0px", top: "0px" }}
@@ -551,8 +551,8 @@ const TopologyCanvas = memo(function TopologyCanvas({
           >
             <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-control border border-line bg-surface-3">
               <img
-                src="/favicon-32x32.png"
-                alt="Neko-Router"
+                src="/tenrouter.svg"
+                alt="TENRouter"
                 width={32}
                 height={32}
                 decoding="async"
@@ -560,7 +560,7 @@ const TopologyCanvas = memo(function TopologyCanvas({
               />
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-meta font-semibold tracking-wide text-fg">NekoRouter</span>
+              <span className="text-meta font-semibold tracking-wide text-fg">TENRouter</span>
               <span
                 aria-hidden="true"
                 className={`inline-block h-2 w-2 rounded-full transition-colors ${

@@ -225,7 +225,7 @@ pub(crate) async fn proxy_openai_chat_completions_inner(
         if !self_loop_upstreams.is_empty() {
             return Ok(error_response(
                 StatusCode::BAD_REQUEST,
-                "Upstream provider points back to Neko-Router's own endpoint (routing loop detected). Change its Base URL to a real upstream provider.",
+                "Upstream provider points back to TENRouter's own endpoint (routing loop detected). Change its Base URL to a real upstream provider.",
                 "router_error",
                 Some("upstream_self_loop"),
             ));
@@ -253,7 +253,7 @@ pub(crate) async fn proxy_openai_chat_completions_inner(
                 "router_error",
                 Some("no_upstream_key"),
                 selection.message.clone().unwrap_or_else(|| {
-                    "No active OpenAI upstream provider configured in Neko-Router".to_string()
+                    "No active OpenAI upstream provider configured in TENRouter".to_string()
                 }),
             ),
         };

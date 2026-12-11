@@ -40,7 +40,7 @@ ENV NODE_ENV=production \
     PORT=3000 \
     DB_PATH=data/router.db
 
-COPY --from=builder /build/backend/target/release/neko-router /usr/local/bin/neko-router
+COPY --from=builder /build/backend/target/release/tenrouter /usr/local/bin/tenrouter
 COPY --from=web-builder /web/web/dist /app/web/dist
 
 # SQLite database lives here by default (DB_PATH=data/router.db).
@@ -51,4 +51,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD curl -fsS "http://127.0.0.1:${PORT:-3000}/health" || exit 1
 
-CMD ["neko-router"]
+CMD ["tenrouter"]

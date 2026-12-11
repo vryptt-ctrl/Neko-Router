@@ -1,9 +1,9 @@
 use actix_web::{http::header, test, web, App};
-use neko_router::app;
-use neko_router::config::Config;
-use neko_router::platform::db::Databases;
-use neko_router::state::AppState;
 use serde_json::{json, Value};
+use ten_router::app;
+use ten_router::config::Config;
+use ten_router::platform::db::Databases;
+use ten_router::state::AppState;
 
 macro_rules! test_app {
     () => {{
@@ -13,7 +13,7 @@ macro_rules! test_app {
         config.setup_token = String::new();
         config.jwt_secret = String::new();
         let databases = Databases::initialize(&config).await.unwrap();
-        let jwt_secret = neko_router::platform::db::jwt_secret(&databases.read)
+        let jwt_secret = ten_router::platform::db::jwt_secret(&databases.read)
             .await
             .unwrap();
         let state = web::Data::new(AppState::new(config, databases.clone(), jwt_secret));
@@ -147,7 +147,7 @@ async fn invite_registration_and_login() {
 
     // Create an invite through the domain service.
     let (code, _invite) =
-        neko_router::features::auth::service::create_invite(&db.write, "usr_owner", "admin", 48)
+        ten_router::features::auth::service::create_invite(&db.write, "usr_owner", "admin", 48)
             .await
             .unwrap();
 
@@ -198,7 +198,7 @@ async fn invite_registration_and_login() {
 async fn concurrent_setup_creates_only_one_owner() {
     let (_dir, db, _app) = test_app!();
 
-    let first = neko_router::features::auth::service::create_user(
+    let first = ten_router::features::auth::service::create_user(
         &db.read,
         &db.write,
         "first",
@@ -206,7 +206,7 @@ async fn concurrent_setup_creates_only_one_owner() {
         "owner",
         true,
     );
-    let second = neko_router::features::auth::service::create_user(
+    let second = ten_router::features::auth::service::create_user(
         &db.read,
         &db.write,
         "second",
@@ -221,7 +221,7 @@ async fn concurrent_setup_creates_only_one_owner() {
         .filter(|outcome| {
             matches!(
                 outcome,
-                neko_router::features::auth::service::CreateUserOutcome::Created(_)
+                ten_router::features::auth::service::CreateUserOutcome::Created(_)
             )
         })
         .count();

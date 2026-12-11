@@ -1,6 +1,6 @@
 # Production deployment
 
-Target: the production VPS running `neko-router.service`.
+Target: the production VPS running `tenrouter.service`.
 
 ## Current state (inspected 2026-12-10)
 
@@ -11,9 +11,9 @@ Target: the production VPS running `neko-router.service`.
 | RAM | 256 MB |
 | Disk | 44 GB free |
 | Installed runtimes | `bun` only (no `cargo`, no Docker) |
-| Service | `neko-router.service`, user `neko`, `ExecStart=/usr/local/bin/bun src/index.ts` |
-| Code | git checkout at `/opt/Neko-Router` (old pre-Rust commit) |
-| Data | `/opt/Neko-Router/data/router.db` (+ `-wal`, `-shm`) |
+| Service | `tenrouter.service`, user `ten`, `ExecStart=/usr/local/bin/bun src/index.ts` |
+| Code | git checkout at `/opt/TENRouter` (old pre-Rust commit) |
+| Data | `/opt/TENRouter/data/router.db` (+ `-wal`, `-shm`) |
 
 `git pull` is **no longer a safe update method**: `main` is now Rust-only and
 `src/index.ts` no longer exists. The VPS also cannot build Rust comfortably
@@ -30,7 +30,7 @@ GitHub Actions (tag vX.Y.Z)
        └─ GHCR image                              → optional Docker path
 
 VPS
-  /opt/Neko-Router/
+  /opt/TENRouter/
   ├── data/router.db              # persistent, never replaced by deploys
   ├── .env                        # local overrides (read by systemd)
   ├── deploy.sh                   # this directory
@@ -44,7 +44,7 @@ VPS
 `deploy.sh`:
 
 1. resolves the requested tag (or the latest release),
-2. downloads `neko-router-vX.Y.Z-linux-x86_64-musl.tar.gz` + `.sha256`,
+2. downloads `tenrouter-vX.Y.Z-linux-x86_64-musl.tar.gz` + `.sha256`,
 3. verifies the checksum and extracts to `releases/vX.Y.Z`,
 4. stops the service and copies `router.db*` to `backups/<timestamp>/`,
 5. switches `current` with `ln` + `mv -Tf` (atomic rename),
@@ -63,25 +63,25 @@ Run as root on the VPS **after** a release with the musl asset exists
 
 ```bash
 # 1. Create the deployment layout (keep the existing data directory!)
-mkdir -p /opt/Neko-Router/{releases,backups}
+mkdir -p /opt/TENRouter/{releases,backups}
 
 # 2. Install the deploy script and the new unit
-install -m 755 deploy.sh /opt/Neko-Router/deploy.sh
-install -m 644 neko-router.service /etc/systemd/system/neko-router.service
+install -m 755 deploy.sh /opt/TENRouter/deploy.sh
+install -m 644 tenrouter.service /etc/systemd/system/tenrouter.service
 systemctl daemon-reload
 
 # 3. Make sure the service user owns the data
-chown -R neko:neko /opt/Neko-Router/data
+chown -R ten:ten /opt/TENRouter/data
 
 # 4. Deploy the first Rust release (stops Bun, backs up the DB, starts Rust)
-/opt/Neko-Router/deploy.sh v0.1.1
+/opt/TENRouter/deploy.sh v0.1.1
 
 # 5. Verify
-systemctl status neko-router --no-pager
+systemctl status tenrouter --no-pager
 curl -fsS http://127.0.0.1:3000/health
 ```
 
-After verification, the old TypeScript checkout inside `/opt/Neko-Router`
+After verification, the old TypeScript checkout inside `/opt/TENRouter`
 (`src/`, `node_modules/`, `package.json`, ...) can be moved away or deleted.
 **Never delete `data/`.**
 
@@ -89,25 +89,25 @@ After verification, the old TypeScript checkout inside `/opt/Neko-Router`
 
 ```bash
 # Deploy the latest published release
-/opt/Neko-Router/deploy.sh
+/opt/TENRouter/deploy.sh
 
 # Deploy a specific version
-/opt/Neko-Router/deploy.sh v0.2.0
+/opt/TENRouter/deploy.sh v0.2.0
 
 # Roll back (re-points the symlink; the DB backup stays untouched)
-/opt/Neko-Router/deploy.sh v0.1.1
+/opt/TENRouter/deploy.sh v0.1.1
 ```
 
 Manual rollback without a deploy:
 
 ```bash
-ln -sfn releases/v0.1.1 /opt/Neko-Router/current.new
-mv -Tf /opt/Neko-Router/current.new /opt/Neko-Router/current
-systemctl restart neko-router
+ln -sfn releases/v0.1.1 /opt/TENRouter/current.new
+mv -Tf /opt/TENRouter/current.new /opt/TENRouter/current
+systemctl restart tenrouter
 ```
 
 If a bad version migrated the database in a non-additive way, stop the
-service and restore from `/opt/Neko-Router/backups/<timestamp>/`.
+service and restore from `/opt/TENRouter/backups/<timestamp>/`.
 
 ## Automation (optional)
 

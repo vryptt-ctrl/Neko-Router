@@ -125,7 +125,7 @@ export const KeysHeader: React.FC<KeysHeaderProps> = ({
             Router keys <code className="font-mono text-micro text-fg-muted">nr-api-...</code>
           </p>
           <p className="text-meta leading-relaxed text-fg-subtle">
-            Authenticate against Neko-Router&apos;s programmatic management API (
+            Authenticate against TENRouter&apos;s programmatic management API (
             <code className="font-mono text-micro text-fg-muted">/api/...</code>). One router key
             can own and manage multiple secret keys.
           </p>

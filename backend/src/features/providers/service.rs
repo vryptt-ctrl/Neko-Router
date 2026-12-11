@@ -697,7 +697,7 @@ pub fn generate_random_alias() -> String {
         "ultra", "prime", "shadow", "cosmic", "emerald",
     ];
     const NOUNS: [&str; 14] = [
-        "falcon", "lynx", "neko", "panther", "router", "gateway", "pulse", "engine", "spark",
+        "falcon", "lynx", "ten", "panther", "router", "gateway", "pulse", "engine", "spark",
         "node", "core", "vertex", "nexus", "orbit",
     ];
 

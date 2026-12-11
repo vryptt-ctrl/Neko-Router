@@ -158,9 +158,9 @@ jobs:
       - name: Package tarball
         run: |
           TAG="${{ needs.prepare.outputs.tag }}"
-          PKG="neko-router-${TAG}-linux-x86_64-musl"
+          PKG="tenrouter-${TAG}-linux-x86_64-musl"
           mkdir -p "dist/${PKG}/web"
-          cp backend/target/x86_64-unknown-linux-musl/release/neko-router "dist/${PKG}/"
+          cp backend/target/x86_64-unknown-linux-musl/release/tenrouter "dist/${PKG}/"
           cp -r web-dist "dist/${PKG}/web/dist"
           cp README.md docs/API.md .env.example "dist/${PKG}/"
           tar -C dist -czf "dist/${PKG}.tar.gz" "${PKG}"
@@ -197,7 +197,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/neko-router
+          images: ghcr.io/${{ github.repository_owner }}/tenrouter
           tags: |
             type=raw,value=${{ needs.prepare.outputs.tag }}
             type=raw,value=latest,enable=${{ needs.prepare.outputs.prerelease == 'false' }}
@@ -231,7 +231,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
-          name: Neko-Router ${{ needs.prepare.outputs.tag }}
+          name: TENRouter ${{ needs.prepare.outputs.tag }}
           generate_release_notes: true
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
           files: dist/*

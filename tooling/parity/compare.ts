@@ -120,7 +120,7 @@ export interface ReportMeta {
 
 export function renderReport(comparisons: Comparison[], meta: ReportMeta): string {
   const lines: string[] = [];
-  lines.push("Neko-Router differential parity report");
+  lines.push("TENRouter differential parity report");
   lines.push("=======================================");
   lines.push(`mode:          ${meta.mode}`);
   if (meta.legacyLabel) lines.push(`legacy:        ${meta.legacyLabel}`);

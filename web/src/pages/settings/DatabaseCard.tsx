@@ -51,7 +51,7 @@ export const DatabaseCard: React.FC<DatabaseCardProps> = ({
     </CardHeader>
     <CardBody className="space-y-4">
       <p className="text-body-sm leading-relaxed text-fg-muted">
-        Neko-Router runs on native <code className="font-mono text-micro text-fg">bun:sqlite</code>{" "}
+        TENRouter runs on native <code className="font-mono text-micro text-fg">bun:sqlite</code>{" "}
         with Write-Ahead Logging (
         <code className="font-mono text-micro text-fg">PRAGMA journal_mode = WAL</code>) for high
         concurrent throughput.

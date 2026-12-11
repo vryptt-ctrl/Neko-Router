@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Atomic artifact deploy for Neko-Router.
+# Atomic artifact deploy for TENRouter.
 #
 # Runs ON THE PRODUCTION VPS as root:
-#   /opt/Neko-Router/deploy.sh [vX.Y.Z|latest]
+#   /opt/TENRouter/deploy.sh [vX.Y.Z|latest]
 #
 # Downloads the static musl tarball from the GitHub release, verifies its
 # checksum, backs up the SQLite database, switches the `current` symlink and
@@ -10,9 +10,9 @@
 
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/Neko-Router}"
-SERVICE="${SERVICE:-neko-router}"
-REPO="${REPO:-vryptt-ctrl/Neko-Router}"
+APP_DIR="${APP_DIR:-/opt/TENRouter}"
+SERVICE="${SERVICE:-tenrouter}"
+REPO="${REPO:-vryptt-ctrl/TENRouter}"
 VERSION="${1:-latest}"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:3000/health}"
@@ -37,10 +37,10 @@ case "$TAG" in
   *) TAG="v$TAG" ;;
 esac
 
-ASSET="neko-router-${TAG}-${ASSET_ARCH}.tar.gz"
+ASSET="tenrouter-${TAG}-${ASSET_ARCH}.tar.gz"
 BASE="https://github.com/${REPO}/releases/download/${TAG}"
 
-WORK="$(mktemp -d /tmp/neko-deploy.XXXXXX)"
+WORK="$(mktemp -d /tmp/ten-deploy.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
 
 log "downloading ${ASSET}"
@@ -50,14 +50,14 @@ curl -fsSL -o "$WORK/$ASSET.sha256" "$BASE/$ASSET.sha256"
 (cd "$WORK" && sha256sum -c "$ASSET.sha256")
 
 tar -xzf "$WORK/$ASSET" -C "$WORK"
-SRC="$WORK/neko-router-${TAG}-${ASSET_ARCH}"
-[ -x "$SRC/neko-router" ] || die "archive does not contain the neko-router binary"
+SRC="$WORK/tenrouter-${TAG}-${ASSET_ARCH}"
+[ -x "$SRC/tenrouter" ] || die "archive does not contain the tenrouter binary"
 
 mkdir -p "$APP_DIR/releases" "$APP_DIR/backups"
 RELEASE_DIR="$APP_DIR/releases/$TAG"
 rm -rf "$RELEASE_DIR"
 cp -a "$SRC" "$RELEASE_DIR"
-chown -R neko:neko "$RELEASE_DIR" 2>/dev/null || true
+chown -R ten:ten "$RELEASE_DIR" 2>/dev/null || true
 
 PREVIOUS="$(readlink -f "$APP_DIR/current" 2>/dev/null || true)"
 

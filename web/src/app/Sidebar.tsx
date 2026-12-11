@@ -124,7 +124,7 @@ const SidebarComponent: React.FC<SidebarProps> = ({
           <div className="flex w-full items-center justify-between">
             <div className={`flex min-w-0 items-center gap-2.5 ${collapsed ? "lg:mx-auto" : ""}`}>
               <img
-                src="/favicon-32x32.png"
+                src="/tenrouter.svg"
                 alt=""
                 width={28}
                 height={28}
@@ -133,7 +133,7 @@ const SidebarComponent: React.FC<SidebarProps> = ({
               />
               <div className={`min-w-0 ${collapsed ? "lg:hidden" : ""}`}>
                 <div className="truncate text-body-sm font-semibold tracking-tight text-fg">
-                  Neko<span className="font-normal text-fg-muted">Router</span>
+                  TEN<span className="font-normal text-fg-muted">Router</span>
                 </div>
                 <div className="truncate text-micro text-fg-subtle">AI Gateway</div>
               </div>

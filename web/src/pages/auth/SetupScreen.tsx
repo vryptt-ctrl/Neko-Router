@@ -84,8 +84,8 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
           </div>
           <h1 className="text-page font-semibold tracking-tight text-fg">First Setup Required</h1>
           <p className="mt-1 text-meta text-fg-subtle">
-            No accounts exist yet. Create the first owner account to secure this Neko-Router
-            instance. Additional members can join later with an invite code.
+            No accounts exist yet. Create the first owner account to secure this TENRouter instance.
+            Additional members can join later with an invite code.
           </p>
         </div>
 
@@ -117,7 +117,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className={AUTH_INPUT}
-                placeholder="e.g. neko"
+                placeholder="e.g. ten"
               />
               <UserRound className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-fg-subtle" />
             </div>

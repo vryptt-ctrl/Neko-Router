@@ -217,7 +217,7 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
               {displayedPermUpstreams.length === 0 ? (
                 <EmptyState
                   className="py-8"
-                  title="No upstream providers configured in Neko-Router."
+                  title="No upstream providers configured in TENRouter."
                 />
               ) : (
                 displayedPermUpstreams.map((u) => {

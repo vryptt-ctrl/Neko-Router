@@ -628,7 +628,7 @@ pub fn spec_json() -> Value {
     json!({
         "openapi": "3.1.0",
         "info": {
-            "title": "Neko-Router API Gateway",
+            "title": "TENRouter API Gateway",
             "version": "1.0.0",
             "description": "Ultra-low latency AI Gateway & Router for OpenAI and Anthropic compatible endpoints.",
         },

@@ -91,7 +91,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               <p className="mt-0.5 leading-relaxed">
                 Listening on{" "}
                 <code className="font-mono text-fg-muted">http://localhost:{localPort}</code>. Once
-                approved in your browser, Neko-Router will automatically complete the connection.
+                approved in your browser, TENRouter will automatically complete the connection.
               </p>
             </div>
           </div>

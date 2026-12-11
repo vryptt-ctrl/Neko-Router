@@ -149,7 +149,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }
           </button>
 
           <div className="mt-1 border-t border-line-subtle px-2.5 pb-1 pt-2 font-mono text-micro text-fg-subtle">
-            Neko-Router v1.0.0
+            TENRouter
           </div>
         </div>
       )}

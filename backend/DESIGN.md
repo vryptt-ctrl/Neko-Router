@@ -1,4 +1,4 @@
-# Neko-Router Rust Backend Rewrite
+# TENRouter Rust Backend Rewrite
 
 > Status: **draft desain** (belum ada kode).
 > Branch: `feat/backend-rewrite-rust`.
@@ -7,7 +7,7 @@
 
 ## 1. Tujuan
 
-Menulis ulang seluruh backend Neko-Router (saat ini Bun + Elysia, ~15.9k LOC)
+Menulis ulang seluruh backend TENRouter (saat ini Bun + Elysia, ~15.9k LOC)
 dalam Rust sebagai **drop-in replacement**:
 
 - Endpoint, header, cookie, dan envelope error identik dengan versi sekarang.
@@ -57,7 +57,7 @@ deterministik.
 > frontend berada di `web/`; lihat `docs/ARCHITECTURE.md` untuk layout terkini.
 
 ```text
-Neko-Router/
+TENRouter/
 ├── src/                     # backend TypeScript lama (dipertahankan selama transisi)
 ├── backend/                 # backend Rust baru
 │   ├── Cargo.toml
@@ -232,7 +232,7 @@ OpenAI vs Anthropic.
 - Setelah cutover, hash baru boleh memakai argon2id (upgrade on login).
   Selama parallel run, tetap tulis bcrypt agar backend lama bisa login.
 - JWT secret dibootstrap ke tabel `settings` dengan aturan weak-marker yang
-  sama (`change-me`, `neko-router-default-secret`, panjang < 32).
+  sama (`change-me`, `tenrouter-default-secret`, panjang < 32).
 
 ## 9. Pipeline proxy
 

@@ -39,4 +39,4 @@ jobs:
             -o StrictHostKeyChecking=accept-new \
             -o ConnectTimeout=15 \
             "$VPS_USER@$VPS_HOST" \
-            "/opt/Neko-Router/deploy.sh $TAG"
+            "/opt/TENRouter/deploy.sh $TAG"

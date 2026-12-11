@@ -53,7 +53,7 @@ async fn db_export(req: HttpRequest, auth: AuthContext) -> Result<HttpResponse, 
 
     let bytes = database_admin::export_database(&state.db, &state.config.db_path).await?;
     let filename = format!(
-        "neko-router-backup-{}.sqlite",
+        "tenrouter-backup-{}.sqlite",
         crate::platform::util::now_ms()
     );
 

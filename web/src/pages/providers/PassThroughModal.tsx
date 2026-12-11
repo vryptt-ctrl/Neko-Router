@@ -55,7 +55,7 @@ export const PassThroughModal: React.FC<PassThroughModalProps> = ({
               Requests to BandelBanget models are forwarded transparently using client-supplied
               credentials (pass-through). Model validation is bypassed to follow upstream directly.{" "}
               <strong className="text-fg">
-                Neko-Router does not require, store, or rotate API keys
+                TENRouter does not require, store, or rotate API keys
               </strong>{" "}
               for this mode.
             </p>

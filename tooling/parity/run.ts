@@ -54,7 +54,7 @@ const defaultLegacyEntry = join(repoRoot, "src/index.ts");
 const sharedJwtSecret = "parity-harness-shared-secret-0123456789abcdef";
 
 function usage(): string {
-  return `Neko-Router differential parity harness
+  return `TENRouter differential parity harness
 
 Usage: bun tooling/parity/run.ts [options]
 
@@ -63,7 +63,7 @@ Options:
   --legacy-port <n>     Port for the Bun backend (default: 3100)
   --rust-port <n>       Port for the Rust backend (default: 3200)
   --legacy-entry <p>    Entry file for the Bun backend (default: src/index.ts)
-  --rust-bin <path>     Rust binary (default: backend/target/{debug,release}/neko-router)
+  --rust-bin <path>     Rust binary (default: backend/target/{debug,release}/tenrouter)
   --filter <text>       Only compare steps whose name contains <text> (all steps still run)
   --report <path>       Write the readable report to a file as well
   --update              Refresh tooling/parity/golden.json from the legacy backend
@@ -203,8 +203,8 @@ function resolveRustBinary(options: CliOptions): string {
   const candidates = [
     options.rustBin,
     process.env.RUST_BIN ? resolve(process.env.RUST_BIN) : null,
-    join(repoRoot, "backend/target/debug/neko-router"),
-    join(repoRoot, "backend/target/release/neko-router"),
+    join(repoRoot, "backend/target/debug/tenrouter"),
+    join(repoRoot, "backend/target/release/tenrouter"),
   ].filter((candidate): candidate is string => Boolean(candidate));
 
   const found = candidates.find((candidate) => existsSync(candidate));
@@ -319,7 +319,7 @@ function buildComparisons(options: {
 async function main(): Promise<number> {
   const options = parseArgs(process.argv.slice(2));
   const golden = options.goldenMode ? loadGolden(options.goldenPath) : null;
-  const runDir = mkdtempSync(join(tmpdir(), "neko-parity-"));
+  const runDir = mkdtempSync(join(tmpdir(), "ten-parity-"));
   const legacyDb = join(runDir, "legacy.db");
   const rustDb = join(runDir, "rust.db");
 

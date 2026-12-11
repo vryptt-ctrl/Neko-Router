@@ -12,7 +12,7 @@ use super::types::{
 use crate::state::AppState;
 
 pub const MCP_PROTOCOL_VERSION: &str = "2025-06-18";
-pub const MCP_SERVER_NAME: &str = "neko-router";
+pub const MCP_SERVER_NAME: &str = "tenrouter";
 pub const MCP_SERVER_VERSION: &str = "1.1.0";
 
 fn ok(id: Value, result: Value) -> Value {
@@ -68,7 +68,7 @@ pub async fn handle_mcp_message(
                 "protocolVersion": MCP_PROTOCOL_VERSION,
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": MCP_SERVER_NAME, "version": MCP_SERVER_VERSION },
-                "instructions": "Neko-Router gateway. Use tools to inspect or manage models, keys, upstreams, aliases, users, settings and telemetry, or to search and fetch the web. Mutating tools are marked with annotations.",
+                "instructions": "TENRouter gateway. Use tools to inspect or manage models, keys, upstreams, aliases, users, settings and telemetry, or to search and fetch the web. Mutating tools are marked with annotations.",
             }),
         )),
 
@@ -216,7 +216,7 @@ mod tests {
         .unwrap();
         assert_eq!(response["id"], 1);
         assert_eq!(response["result"]["protocolVersion"], MCP_PROTOCOL_VERSION);
-        assert_eq!(response["result"]["serverInfo"]["name"], "neko-router");
+        assert_eq!(response["result"]["serverInfo"]["name"], "tenrouter");
 
         let response = handle_mcp_message(
             &state,

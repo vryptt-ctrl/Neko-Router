@@ -1,10 +1,10 @@
 use actix_web::{test, web, App};
-use neko_router::app;
-use neko_router::config::Config;
-use neko_router::platform::db::Databases;
-use neko_router::platform::util::now_ms;
-use neko_router::state::AppState;
 use serde_json::Value;
+use ten_router::app;
+use ten_router::config::Config;
+use ten_router::platform::db::Databases;
+use ten_router::platform::util::now_ms;
+use ten_router::state::AppState;
 
 macro_rules! seeded_app {
     () => {{
@@ -14,7 +14,7 @@ macro_rules! seeded_app {
         config.setup_token = String::new();
         config.jwt_secret = String::new();
         let databases = Databases::initialize(&config).await.unwrap();
-        let jwt_secret = neko_router::platform::db::jwt_secret(&databases.read)
+        let jwt_secret = ten_router::platform::db::jwt_secret(&databases.read)
             .await
             .unwrap();
 

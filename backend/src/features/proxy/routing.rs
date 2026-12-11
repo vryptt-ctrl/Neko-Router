@@ -319,7 +319,7 @@ pub fn select_upstream_candidates(
             upstreams: Vec::new(),
             error: Some(SelectionError::NoUpstreams),
             message: Some(format!(
-                "No active {} upstream providers configured in Neko-Router.",
+                "No active {} upstream providers configured in TENRouter.",
                 provider.to_uppercase()
             )),
         };
@@ -335,7 +335,7 @@ pub fn select_upstream_candidates(
                 upstreams: Vec::new(),
                 error: Some(SelectionError::NoAllowedProviders),
                 message: Some(format!(
-                    "Client Key \"{}\" has no permitted upstream providers (Default: OFF all providers). Please enable providers for this key in the Neko-Router dashboard.",
+                    "Client Key \"{}\" has no permitted upstream providers (Default: OFF all providers). Please enable providers for this key in the TENRouter dashboard.",
                     client_key.name
                 )),
             };

@@ -1,4 +1,4 @@
-//! Neko-Router backend, Rust rewrite.
+//! TENRouter backend, Rust rewrite.
 //!
 //! The crate is split into a library and a thin binary so integration tests
 //! can build the same `App` the server runs without spawning a process.

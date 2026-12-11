@@ -221,7 +221,7 @@ export const SecretKeysTable: React.FC<SecretKeysTableProps> = ({
                   <EmptyState
                     icon={<Key className="h-8 w-8" />}
                     title="No secret keys configured yet"
-                    description="Generate a secret key to grant AI clients access to Neko-Router's proxy endpoints."
+                    description="Generate a secret key to grant AI clients access to TENRouter's proxy endpoints."
                     action={
                       <Button variant="primary" size="sm" onClick={openCreateSecretModal}>
                         <Plus className="h-3.5 w-3.5" />

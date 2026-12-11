@@ -236,12 +236,12 @@ async fn list(
                         .map(js_string)
                         .filter(|value| !value.is_empty())
                 })
-                .unwrap_or_else(|| "NekoRouter".to_string());
+                .unwrap_or_else(|| "TENRouter".to_string());
             let owned_by = model
                 .get("owned_by")
                 .map(js_string)
                 .filter(|value| !value.is_empty())
-                .unwrap_or_else(|| "NekoRouter".to_string());
+                .unwrap_or_else(|| "TENRouter".to_string());
             let description = model.get("description").map(js_string).unwrap_or_default();
             let model_type = model
                 .get("type")

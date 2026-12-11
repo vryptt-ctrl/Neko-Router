@@ -279,7 +279,7 @@ async fn fetch_github_user(http: &reqwest::Client, token: &str) -> (String, Stri
             .get(USER_INFO_URL)
             .header("Authorization", authorization)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "Neko-Router-OAuth/1.0")
+            .header("User-Agent", "TENRouter-OAuth/1.0")
             .header("x-github-api-version", "2022-11-28")
             .timeout(std::time::Duration::from_secs(5))
             .send()

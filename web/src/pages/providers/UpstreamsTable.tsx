@@ -64,7 +64,7 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
               <EmptyState
                 icon={<Layers className="h-7 w-7" />}
                 title="No upstream providers configured"
-                description="Add at least one OpenAI or Anthropic API key pool to allow Neko-Router to serve proxy requests."
+                description="Add at least one OpenAI or Anthropic API key pool to allow TENRouter to serve proxy requests."
               />
             </Td>
           </Tr>

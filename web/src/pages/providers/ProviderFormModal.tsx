@@ -180,7 +180,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
               </div>
               <p className="text-micro leading-relaxed text-fg-subtle">
                 Connect Google accounts via Cloud Code OAuth. Store multiple accounts below and
-                Neko-Router rotates requests across active accounts.
+                TENRouter rotates requests across active accounts.
               </p>
               <div className="space-y-1 rounded-control border border-line-subtle bg-canvas p-2.5 text-micro text-fg-subtle">
                 <div className="font-medium text-fg-muted">How to connect</div>
@@ -218,7 +218,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
               </div>
               <p className="text-micro leading-relaxed text-fg-subtle">
                 Connect OpenAI accounts via Codex CLI OAuth. Store multiple ChatGPT accounts below
-                and Neko-Router rotates requests across active accounts.
+                and TENRouter rotates requests across active accounts.
               </p>
               <div className="space-y-1 rounded-control border border-line-subtle bg-canvas p-2.5 text-micro text-fg-subtle">
                 <div className="font-medium text-fg-muted">How to connect</div>
@@ -256,7 +256,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
               </div>
               <p className="text-micro leading-relaxed text-fg-subtle">
                 Connect GitHub accounts via device code OAuth. Store multiple Copilot accounts below
-                and Neko-Router rotates requests across active accounts.
+                and TENRouter rotates requests across active accounts.
               </p>
               <div className="space-y-1 rounded-control border border-line-subtle bg-canvas p-2.5 text-micro text-fg-subtle">
                 <div className="font-medium text-fg-muted">How to connect</div>

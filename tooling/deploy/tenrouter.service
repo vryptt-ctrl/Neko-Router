@@ -1,21 +1,21 @@
 [Unit]
-Description=Neko-Router AI Gateway (Rust)
-Documentation=https://github.com/vryptt-ctrl/Neko-Router
+Description=TENRouter AI Gateway (Rust)
+Documentation=https://github.com/vryptt-ctrl/TENRouter
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=neko
-Group=neko
-WorkingDirectory=/opt/Neko-Router/current
+User=ten
+Group=ten
+WorkingDirectory=/opt/TENRouter/current
 Environment=NODE_ENV=production
 Environment=HOST=0.0.0.0
 Environment=PORT=3000
-Environment=DB_PATH=/opt/Neko-Router/data/router.db
+Environment=DB_PATH=/opt/TENRouter/data/router.db
 # Later entries win: put local overrides in .env (optional).
-EnvironmentFile=-/opt/Neko-Router/.env
-ExecStart=/opt/Neko-Router/current/neko-router
+EnvironmentFile=-/opt/TENRouter/.env
+ExecStart=/opt/TENRouter/current/tenrouter
 Restart=always
 RestartSec=5
 LimitNOFILE=65535
@@ -26,14 +26,14 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=true
-ReadWritePaths=/opt/Neko-Router
+ReadWritePaths=/opt/TENRouter
 # Enable only when the app binds a port below 1024 (e.g. 80/443):
 #AmbientCapabilities=CAP_NET_BIND_SERVICE
 #CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 
 StandardOutput=journal
 StandardError=journal
-SyslogIdentifier=neko-router
+SyslogIdentifier=tenrouter
 
 [Install]
 WantedBy=multi-user.target

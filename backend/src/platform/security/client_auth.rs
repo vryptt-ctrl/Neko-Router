@@ -79,13 +79,13 @@ pub async fn authenticate_client_key(
         }
         return Err(match format {
             ClientAuthFormat::OpenAi => AppError::unauthorized(
-                "Missing API key. Pass your Neko-Router key via 'Authorization: Bearer <key>' or 'x-api-key: <key>'.",
+                "Missing API key. Pass your TENRouter key via 'Authorization: Bearer <key>' or 'x-api-key: <key>'.",
             )
             .openai()
             .with_type("invalid_request_error")
             .with_code("invalid_api_key"),
             ClientAuthFormat::Anthropic => AppError::unauthorized(
-                "Missing API key. Pass your Neko-Router key via 'x-api-key: <key>' or 'Authorization: Bearer <key>'.",
+                "Missing API key. Pass your TENRouter key via 'x-api-key: <key>' or 'Authorization: Bearer <key>'.",
             )
             .anthropic(),
         });
@@ -94,7 +94,7 @@ pub async fn authenticate_client_key(
     let Some(client_key) = users::validate_client_key(pool, &key).await? else {
         let message = options
             .invalid_message
-            .unwrap_or_else(|| "Invalid or inactive Neko-Router API key.".to_string());
+            .unwrap_or_else(|| "Invalid or inactive TENRouter API key.".to_string());
         let mut error = match format {
             ClientAuthFormat::OpenAi => AppError::unauthorized(message)
                 .openai()

@@ -1,6 +1,6 @@
-use neko_router::config::Config;
-use neko_router::platform::db::{self, Databases};
 use tempfile::tempdir;
+use ten_router::config::Config;
+use ten_router::platform::db::{self, Databases};
 
 fn test_config(dir: &tempfile::TempDir) -> Config {
     let mut config = Config::from_env();

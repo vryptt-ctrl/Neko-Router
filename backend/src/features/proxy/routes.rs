@@ -107,7 +107,7 @@ async fn directory(req: HttpRequest) -> Result<HttpResponse, AppError> {
 
     Ok(HttpResponse::Ok().json(json!({
         "status": "online",
-        "gateway": "Neko-Router",
+        "gateway": "TENRouter",
         "version": "1.0.0",
         "motivation": { "quote": quote, "author": author },
         "server": {

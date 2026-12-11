@@ -438,7 +438,7 @@ async fn serve_callback(
                 &render_result_page(
                     true,
                     &format!(
-                        "Connected successfully as {}! You can return to Neko-Router.",
+                        "Connected successfully as {}! You can return to TENRouter.",
                         tokens.email.as_deref().unwrap_or("OpenAI Account")
                     ),
                 ),

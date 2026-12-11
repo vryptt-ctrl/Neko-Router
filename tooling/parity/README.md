@@ -42,7 +42,7 @@ bun install
 
 # Rust backend
 cargo build --manifest-path backend/Cargo.toml
-# binary: backend/target/debug/neko-router
+# binary: backend/target/debug/tenrouter
 ```
 
 Then:
@@ -149,7 +149,7 @@ bun tooling/parity/run.ts --keep
 --legacy-port <n>     Port for the Bun backend (default: 3100)
 --rust-port <n>       Port for the Rust backend (default: 3200)
 --legacy-entry <p>    Entry file for the Bun backend (default: src/index.ts)
---rust-bin <path>     Rust binary (default: backend/target/{debug,release}/neko-router)
+--rust-bin <path>     Rust binary (default: backend/target/{debug,release}/tenrouter)
 --filter <text>       Only compare steps whose name contains <text>
 --report <path>       Write the readable report to a file
 --update              Refresh tooling/parity/golden.json from the legacy backend

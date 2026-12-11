@@ -131,7 +131,7 @@ pub fn enrich_model(prefix: &str, model: &Value, default_created: Option<i64>) -
     let description = match source.get("description") {
         Some(value) if js_truthy(value) => js_string(value),
         _ => format!(
-            "{clean_id} routed via Neko-Router{}",
+            "{clean_id} routed via TENRouter{}",
             if prefix.is_empty() {
                 String::new()
             } else {
@@ -144,7 +144,7 @@ pub fn enrich_model(prefix: &str, model: &Value, default_created: Option<i64>) -
     } else {
         match source.get("provider") {
             Some(value) if js_truthy(value) => js_string(value),
-            _ => "NekoRouter".to_string(),
+            _ => "TENRouter".to_string(),
         }
     };
 
@@ -152,7 +152,7 @@ pub fn enrich_model(prefix: &str, model: &Value, default_created: Option<i64>) -
     object.insert("id".into(), json!(full_id));
     object.insert("object".into(), json!("model"));
     object.insert("created".into(), json!(created));
-    object.insert("owned_by".into(), json!("NekoRouter"));
+    object.insert("owned_by".into(), json!("TENRouter"));
     object.insert("name".into(), json!(name));
     object.insert("description".into(), json!(description));
     object.insert("provider".into(), json!(provider));
@@ -583,7 +583,7 @@ pub async fn available_models(
                                 .iter()
                                 .map(|item| {
                                     let mut object = item.as_object().cloned().unwrap_or_default();
-                                    object.insert("owned_by".into(), json!("NekoRouter"));
+                                    object.insert("owned_by".into(), json!("TENRouter"));
                                     let limits =
                                         crate::features::models::limits::resolve_context_limit(
                                             &object,
@@ -688,7 +688,7 @@ mod tests {
         assert_eq!(enriched["id"], "hive/deepseek-chat");
         assert_eq!(enriched["root"], "deepseek-chat");
         assert_eq!(enriched["created"], 123);
-        assert_eq!(enriched["owned_by"], "NekoRouter");
+        assert_eq!(enriched["owned_by"], "TENRouter");
     }
 
     #[test]
