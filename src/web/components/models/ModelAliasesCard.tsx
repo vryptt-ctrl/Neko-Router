@@ -2,7 +2,19 @@ import { AlertTriangle, Check, Plus, Tag, Trash2 } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, type ModelAliasItem, type RouterModelItem } from "../../lib/api";
-import { Badge, Button, Card, EmptyState, IconButton, Input, Toggle, useConfirm } from "../ui";
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Field,
+  IconButton,
+  Input,
+  Toggle,
+  useConfirm,
+} from "../ui";
 
 interface ModelAliasesCardProps {
   models: RouterModelItem[];
@@ -100,116 +112,153 @@ export const ModelAliasesCard: React.FC<ModelAliasesCardProps> = ({ models }) =>
   };
 
   return (
-    <Card className="p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-bold text-fg flex items-center space-x-2">
-            <Tag className="w-4 h-4 text-brand-400" />
-            <span>Model Aliases</span>
-            <Badge>{aliases.length}</Badge>
-          </h3>
-          <p className="text-[11px] text-fg-subtle mt-0.5">
-            Public names that resolve to a real model before routing. Aliases replace the original
-            entry in <code className="font-mono">/v1/models</code>.
-          </p>
+    <Card>
+      <CardHeader>
+        <div className="flex min-w-0 items-center gap-2">
+          <Tag className="h-4 w-4 shrink-0 text-fg-subtle" />
+          <CardTitle>Model Aliases</CardTitle>
         </div>
-      </div>
+        <span className="font-mono text-micro text-fg-subtle">{aliases.length}</span>
+      </CardHeader>
 
-      {(error || success) && (
-        <div
-          className={`p-2.5 rounded-md text-xs flex items-center space-x-2 border ${error ? "bg-danger-bg border-danger-border text-danger-fg" : "bg-success-bg border-success-border text-success-fg"}`}
-        >
-          {error ? (
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-          ) : (
-            <Check className="w-3.5 h-3.5 shrink-0" />
-          )}
-          <span>{error || success}</span>
-        </div>
-      )}
+      <CardBody className="space-y-4">
+        <p className="max-w-prose text-meta text-fg-subtle">
+          Public names that resolve to a real model before routing. Aliases replace the original
+          entry in <code className="font-mono">/v1/models</code>.
+        </p>
 
-      <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-12 gap-2 text-xs">
-        <Input
-          type="text"
-          value={alias}
-          onChange={(e) => setAlias(e.target.value)}
-          placeholder="Alias (e.g. fast-chat)"
-          required
-          className="md:col-span-3 font-mono"
-        />
-        <Input
-          type="text"
-          value={target}
-          onChange={(e) => setTarget(e.target.value)}
-          placeholder="Target model id"
-          required
-          list="model-alias-targets"
-          className="md:col-span-4 font-mono"
-        />
-        <Input
-          type="text"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Description (optional)"
-          className="md:col-span-3"
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={busy}
-          className="md:col-span-2 font-semibold"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>{busy ? "Saving..." : "Add Alias"}</span>
-        </Button>
-      </form>
+        {(error || success) && (
+          <div
+            className={`flex items-center gap-2 rounded-control border px-3 py-2 text-meta ${
+              error
+                ? "border-danger-border bg-danger-bg text-danger-fg"
+                : "border-success-border bg-success-bg text-success-fg"
+            }`}
+          >
+            {error ? (
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <Check className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>{error || success}</span>
+          </div>
+        )}
 
-      <datalist id="model-alias-targets">
-        {models.map((m) => (
-          <option key={m.id} value={m.id} />
-        ))}
-      </datalist>
+        <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          <Field label="Alias" htmlFor="model-alias-name" className="md:col-span-3">
+            <Input
+              id="model-alias-name"
+              type="text"
+              value={alias}
+              onChange={(e) => setAlias(e.target.value)}
+              placeholder="fast-chat"
+              required
+              className="font-mono"
+            />
+          </Field>
+          <Field label="Target model" htmlFor="model-alias-target" className="md:col-span-4">
+            <Input
+              id="model-alias-target"
+              type="text"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              placeholder="provider/model-id"
+              required
+              list="model-alias-targets"
+              className="font-mono"
+            />
+          </Field>
+          <Field label="Description" htmlFor="model-alias-description" className="md:col-span-3">
+            <Input
+              id="model-alias-description"
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Optional"
+            />
+          </Field>
+          <div className="flex items-end md:col-span-2">
+            <Button type="submit" variant="primary" disabled={busy} className="w-full">
+              <Plus className="h-3.5 w-3.5" />
+              <span>{busy ? "Saving…" : "Add alias"}</span>
+            </Button>
+          </div>
+        </form>
 
-      {aliases.length === 0 ? (
-        <EmptyState
-          className="py-3"
-          title="No aliases yet"
-          description="Create one to expose a friendlier model name to clients."
-        />
-      ) : (
-        <div className="divide-y divide-line-subtle border border-line rounded-lg overflow-hidden">
-          {aliases.map((row) => (
-            <div key={row.alias} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
-              <code className="font-mono font-semibold text-fg">{row.alias}</code>
-              <span className="text-fg-subtle">→</span>
-              <code className="font-mono text-fg-muted truncate max-w-[280px]">{row.target}</code>
-              {row.description && (
-                <span className="text-[10px] text-fg-subtle truncate max-w-[220px]">
-                  {row.description}
-                </span>
-              )}
-              <Badge tone={row.enabled ? "success" : "neutral"} className="uppercase">
-                {row.enabled ? "enabled" : "off"}
-              </Badge>
-              <div className="ml-auto flex items-center space-x-1">
-                <Toggle
-                  checked={Boolean(row.enabled)}
-                  onChange={() => handleToggle(row)}
-                  label={row.enabled ? "Disable alias" : "Enable alias"}
-                />
-                <IconButton
-                  variant="secondary"
-                  size="sm"
-                  label="Delete alias"
-                  onClick={() => handleDelete(row)}
-                  className="text-fg-subtle hover:text-danger-fg hover:bg-danger-bg"
-                  icon={<Trash2 className="w-3.5 h-3.5" />}
-                />
-              </div>
-            </div>
+        <datalist id="model-alias-targets">
+          {models.map((m) => (
+            <option key={m.id} value={m.id} />
           ))}
-        </div>
-      )}
+        </datalist>
+
+        {aliases.length === 0 ? (
+          <EmptyState
+            className="py-4"
+            title="No aliases yet"
+            description="Create one to expose a friendlier model name to clients."
+          />
+        ) : (
+          <div className="overflow-hidden rounded-control border border-line">
+            <div className="hidden grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 border-b border-line bg-surface-2 px-3 py-2 text-micro uppercase tracking-wider text-fg-subtle sm:grid">
+              <span>Alias</span>
+              <span>Target</span>
+              <span>Description</span>
+              <span className="text-right">Actions</span>
+            </div>
+            <div className="divide-y divide-line-subtle">
+              {aliases.map((row) => (
+                <div
+                  key={row.alias}
+                  className="grid grid-cols-1 items-center gap-2 px-3 py-2.5 text-meta sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:gap-3"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <code
+                      className="truncate font-mono text-micro font-semibold text-fg"
+                      title={row.alias}
+                    >
+                      {row.alias}
+                    </code>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 text-micro ${
+                        row.enabled ? "text-success-fg" : "text-fg-subtle"
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          row.enabled ? "bg-success-solid" : "bg-surface-4"
+                        }`}
+                      />
+                      {row.enabled ? "enabled" : "off"}
+                    </span>
+                  </div>
+                  <code className="truncate font-mono text-micro text-fg-muted" title={row.target}>
+                    {row.target}
+                  </code>
+                  <span className="truncate text-micro text-fg-subtle">
+                    {row.description || "—"}
+                  </span>
+                  <div className="flex items-center justify-end gap-2">
+                    <Toggle
+                      checked={Boolean(row.enabled)}
+                      onChange={() => handleToggle(row)}
+                      label={row.enabled ? "Disable alias" : "Enable alias"}
+                    />
+                    <span className="h-5 w-px bg-line" aria-hidden="true" />
+                    <IconButton
+                      variant="ghost"
+                      size="sm"
+                      label="Delete alias"
+                      onClick={() => handleDelete(row)}
+                      className="text-fg-subtle hover:bg-danger-bg hover:text-danger-fg"
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </CardBody>
     </Card>
   );
 };

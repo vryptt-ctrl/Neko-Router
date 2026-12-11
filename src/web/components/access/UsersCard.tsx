@@ -1,7 +1,25 @@
-import { KeyRound, Power, ShieldCheck, Trash2, Users } from "lucide-react";
+import { KeyRound, Power, Trash2, Users } from "lucide-react";
 import type React from "react";
+import { Fragment } from "react";
 import type { AuthUser } from "../../lib/api";
-import { Badge, Button, Card, IconButton, Input, Select } from "../ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  cn,
+  EmptyState,
+  IconButton,
+  Input,
+  Select,
+  TableBody,
+  TableHead,
+  TableShell,
+  Td,
+  Th,
+  Tr,
+} from "../ui";
 import { roleBadgeTone } from "./utils";
 
 interface UsersCardProps {
@@ -19,6 +37,18 @@ interface UsersCardProps {
   onSubmitResetPassword: (id: string) => Promise<void> | void;
 }
 
+const StatusDot: React.FC<{ active: boolean }> = ({ active }) => (
+  <span className="inline-flex items-center gap-1.5 text-meta text-fg-muted">
+    <span
+      className={cn("h-1.5 w-1.5 rounded-full", active ? "bg-success-solid" : "bg-fg-disabled")}
+    />
+    {active ? "Active" : "Disabled"}
+  </span>
+);
+
+const rowActionsClass =
+  "flex items-center justify-end gap-1.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100";
+
 export const UsersCard: React.FC<UsersCardProps> = ({
   users,
   currentUser,
@@ -30,113 +60,144 @@ export const UsersCard: React.FC<UsersCardProps> = ({
   onResetPasswordChange,
   onSubmitResetPassword,
 }) => (
-  <Card className="p-6 space-y-4">
-    <div className="flex items-center space-x-2 pb-2 border-b border-line">
-      <Users className="w-5 h-5 text-info-fg" />
-      <h3 className="text-sm font-semibold text-fg">Dashboard Users</h3>
-    </div>
+  <Card>
+    <CardHeader>
+      <div className="flex items-center gap-2">
+        <Users className="h-4 w-4 text-fg-subtle" />
+        <CardTitle>Dashboard Users</CardTitle>
+      </div>
+      <span className="text-meta text-fg-subtle">
+        {users.length} {users.length === 1 ? "account" : "accounts"}
+      </span>
+    </CardHeader>
 
-    <div className="space-y-2">
-      {users.map((u) => (
-        <div
-          key={u.id}
-          className="skeuo-card-subtle p-3 rounded-md flex flex-wrap items-center gap-3 text-xs"
-        >
-          <div className="flex items-center space-x-2 min-w-0 flex-1">
-            <ShieldCheck className="w-4 h-4 text-fg-subtle shrink-0" />
-            <div className="min-w-0">
-              <div className="font-semibold text-fg truncate">
-                {u.username}
-                {u.id === currentUser.id && (
-                  <span className="ml-2 text-[10px] text-fg-subtle">(you)</span>
+    {users.length === 0 ? (
+      <EmptyState
+        title="No dashboard users."
+        description="Invite a member to give them dashboard access."
+      />
+    ) : (
+      <TableShell>
+        <TableHead>
+          <tr>
+            <Th>User</Th>
+            <Th>Role</Th>
+            <Th>Status</Th>
+            <Th>Last login</Th>
+            <Th className="text-right">Actions</Th>
+          </tr>
+        </TableHead>
+        <TableBody>
+          {users.map((u) => {
+            const isSelf = u.id === currentUser.id;
+            return (
+              <Fragment key={u.id}>
+                <Tr className="group">
+                  <Td>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-fg">{u.username}</span>
+                      {isSelf && <span className="text-micro text-fg-subtle">(you)</span>}
+                    </div>
+                  </Td>
+                  <Td>
+                    <Badge tone={roleBadgeTone(u.role)} className="uppercase tracking-wider">
+                      {u.role}
+                    </Badge>
+                  </Td>
+                  <Td>
+                    <StatusDot active={u.isActive} />
+                  </Td>
+                  <Td>
+                    <span className="text-meta text-fg-subtle">
+                      {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "Never"}
+                    </span>
+                  </Td>
+                  <Td>
+                    {isSelf ? (
+                      <div className="text-right text-meta text-fg-subtle">Current account</div>
+                    ) : (
+                      <div className={rowActionsClass}>
+                        <Select
+                          value={u.role}
+                          onChange={(e) =>
+                            onUpdateUser(u.id, {
+                              role: e.target.value as "owner" | "admin",
+                            })
+                          }
+                          aria-label={`Role for ${u.username}`}
+                          className="h-7 w-auto px-2 text-micro"
+                        >
+                          <option value="admin">Admin</option>
+                          <option value="owner">Owner</option>
+                        </Select>
+
+                        <IconButton
+                          variant="secondary"
+                          size="sm"
+                          label={u.isActive ? "Disable user" : "Enable user"}
+                          onClick={() => onUpdateUser(u.id, { isActive: !u.isActive })}
+                          icon={
+                            <Power
+                              className={cn(
+                                "h-3.5 w-3.5",
+                                u.isActive ? "text-success-fg" : "text-fg-subtle",
+                              )}
+                            />
+                          }
+                        />
+
+                        <IconButton
+                          variant="secondary"
+                          size="sm"
+                          label="Reset password"
+                          onClick={() => {
+                            onResetTargetChange(resetTarget === u.id ? null : u.id);
+                            onResetPasswordChange("");
+                          }}
+                          icon={<KeyRound className="h-3.5 w-3.5" />}
+                        />
+
+                        <IconButton
+                          variant="secondary"
+                          size="sm"
+                          label="Delete user"
+                          onClick={() => onDeleteUser(u.id, u.username)}
+                          className="text-danger-fg"
+                          icon={<Trash2 className="h-3.5 w-3.5" />}
+                        />
+                      </div>
+                    )}
+                  </Td>
+                </Tr>
+
+                {resetTarget === u.id && (
+                  <Tr className="bg-surface-2 hover:bg-surface-2">
+                    <Td colSpan={5}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Input
+                          type="password"
+                          value={resetPassword}
+                          onChange={(e) => onResetPasswordChange(e.target.value)}
+                          placeholder="New password (min 8)"
+                          aria-label={`New password for ${u.username}`}
+                          className="min-w-0 flex-1"
+                        />
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => onSubmitResetPassword(u.id)}
+                        >
+                          Save
+                        </Button>
+                      </div>
+                    </Td>
+                  </Tr>
                 )}
-              </div>
-              <div className="text-[10px] text-fg-subtle">
-                {u.lastLoginAt
-                  ? `Last login ${new Date(u.lastLoginAt).toLocaleString()}`
-                  : "Never logged in"}
-              </div>
-            </div>
-          </div>
-
-          <Badge tone={roleBadgeTone(u.role)} className="uppercase">
-            {u.role}
-          </Badge>
-
-          <Badge tone={u.isActive ? "success" : "neutral"} className="uppercase">
-            {u.isActive ? "active" : "disabled"}
-          </Badge>
-
-          {u.id !== currentUser.id && (
-            <>
-              <Select
-                value={u.role}
-                onChange={(e) =>
-                  onUpdateUser(u.id, {
-                    role: e.target.value as "owner" | "admin",
-                  })
-                }
-                className="w-auto px-2 text-[11px]"
-              >
-                <option value="admin">Admin</option>
-                <option value="owner">Owner</option>
-              </Select>
-
-              <IconButton
-                variant="secondary"
-                size="sm"
-                label={u.isActive ? "Disable user" : "Enable user"}
-                onClick={() => onUpdateUser(u.id, { isActive: !u.isActive })}
-                icon={
-                  <Power
-                    className={`w-3.5 h-3.5 ${u.isActive ? "text-success-fg" : "text-fg-subtle"}`}
-                  />
-                }
-              />
-
-              <IconButton
-                variant="secondary"
-                size="sm"
-                label="Reset password"
-                onClick={() => {
-                  onResetTargetChange(resetTarget === u.id ? null : u.id);
-                  onResetPasswordChange("");
-                }}
-                icon={<KeyRound className="w-3.5 h-3.5" />}
-              />
-
-              <IconButton
-                variant="secondary"
-                size="sm"
-                label="Delete user"
-                onClick={() => onDeleteUser(u.id, u.username)}
-                className="text-danger-fg"
-                icon={<Trash2 className="w-3.5 h-3.5" />}
-              />
-            </>
-          )}
-
-          {resetTarget === u.id && (
-            <div className="w-full flex items-center gap-2 pt-2 border-t border-line">
-              <Input
-                type="password"
-                value={resetPassword}
-                onChange={(e) => onResetPasswordChange(e.target.value)}
-                placeholder="New password (min 8)"
-                className="min-w-0 flex-1"
-              />
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => onSubmitResetPassword(u.id)}
-                className="font-semibold"
-              >
-                Save
-              </Button>
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
+              </Fragment>
+            );
+          })}
+        </TableBody>
+      </TableShell>
+    )}
   </Card>
 );

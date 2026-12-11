@@ -1,46 +1,46 @@
 import { Server } from "lucide-react";
 import type React from "react";
 import type { SystemInfo } from "../../lib/api";
-import { Card, CardTitle } from "../ui";
+import { Card, CardBody, CardHeader, CardTitle } from "../ui";
 import { formatBytes, formatUptime } from "./format";
 
 interface SystemDiagnosticsCardProps {
   systemInfo: SystemInfo | null;
 }
 
-export const SystemDiagnosticsCard: React.FC<SystemDiagnosticsCardProps> = ({ systemInfo }) => (
-  <Card className="lg:col-span-2 p-6 space-y-4">
-    <div className="flex items-center justify-between pb-2 border-b border-line">
-      <div className="flex items-center space-x-2">
-        <Server className="w-5 h-5 text-success-fg" />
-        <CardTitle>Runtime Diagnostics & Engine</CardTitle>
-      </div>
-    </div>
+export const SystemDiagnosticsCard: React.FC<SystemDiagnosticsCardProps> = ({ systemInfo }) => {
+  const items = [
+    { label: "Bun Runtime", value: systemInfo ? `v${systemInfo.bunVersion}` : "..." },
+    { label: "Memory (RSS)", value: `${systemInfo?.memory?.rssMb || 0} MB` },
+    {
+      label: "Database Size",
+      value: systemInfo ? formatBytes(systemInfo.dbSizeBytes) : "...",
+    },
+    { label: "Uptime", value: systemInfo ? formatUptime(systemInfo.uptimeSeconds) : "..." },
+  ];
 
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-      <Card className="skeuo-card-subtle p-3">
-        <span className="text-fg-subtle block text-[10px]">Bun Runtime</span>
-        <span className="font-mono font-bold text-fg">v{systemInfo?.bunVersion || "..."}</span>
-      </Card>
-
-      <Card className="skeuo-card-subtle p-3">
-        <span className="text-fg-subtle block text-[10px]">Memory (RSS)</span>
-        <span className="font-mono font-bold text-fg">{systemInfo?.memory?.rssMb || 0} MB</span>
-      </Card>
-
-      <Card className="skeuo-card-subtle p-3">
-        <span className="text-fg-subtle block text-[10px]">Database Size</span>
-        <span className="font-mono font-bold text-fg">
-          {systemInfo ? formatBytes(systemInfo.dbSizeBytes) : "..."}
-        </span>
-      </Card>
-
-      <Card className="skeuo-card-subtle p-3">
-        <span className="text-fg-subtle block text-[10px]">Uptime</span>
-        <span className="font-mono font-bold text-fg">
-          {systemInfo ? formatUptime(systemInfo.uptimeSeconds) : "..."}
-        </span>
-      </Card>
-    </div>
-  </Card>
-);
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Server className="h-4 w-4 text-fg-subtle" />
+          <CardTitle>Runtime Diagnostics</CardTitle>
+        </div>
+      </CardHeader>
+      <CardBody>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4 lg:grid-cols-2">
+          {items.map((item) => (
+            <div key={item.label} className="min-w-0">
+              <dt className="text-micro font-medium uppercase tracking-wider text-fg-subtle">
+                {item.label}
+              </dt>
+              <dd className="mt-1 truncate font-mono text-body-sm tabular-nums text-fg">
+                {item.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </CardBody>
+    </Card>
+  );
+};

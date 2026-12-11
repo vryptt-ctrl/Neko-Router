@@ -1,7 +1,7 @@
 import { Activity, KeyRound, Search, ShieldCheck, Shuffle } from "lucide-react";
 import type React from "react";
 import type { ClientKeyItem } from "../../lib/api";
-import { Badge, Card, Field, Input, Select } from "../ui";
+import { Input, Select, Toolbar } from "../ui";
 import { formatCompact } from "./format";
 
 interface ModelsFiltersProps {
@@ -28,104 +28,103 @@ export const ModelsFilters: React.FC<ModelsFiltersProps> = ({
   providers,
 }) => {
   return (
-    <Card className="p-4 space-y-3">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <Field className="lg:col-span-5" label="Filter by Client Key" htmlFor="model-key-filter">
-          <div className="relative">
-            <KeyRound className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+    <div className="space-y-2">
+      <Toolbar
+        left={
+          <>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-subtle" />
+              <Input
+                id="model-search"
+                type="text"
+                name="model-search"
+                aria-label="Search models"
+                value={search}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Search id, name, provider…"
+                className="w-56 max-w-full pl-8"
+              />
+            </div>
+
             <Select
-              id="model-key-filter"
-              value={selectedKeyId}
-              onChange={(e) => onKeyChange(e.target.value)}
-              className="bg-surface-2 pl-8 pr-3"
+              id="model-provider-filter"
+              aria-label="Filter by provider"
+              value={providerFilter}
+              onChange={(e) => onProviderFilterChange(e.target.value)}
+              className="w-44 max-w-full"
             >
-              <option value="">All Models — no key filter</option>
-              {keys.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name} — {k.displayKey}
-                  {k.isActive ? "" : " (inactive)"}
-                  {k.isFollowUpstream ? " · pass-through" : ""}
+              <option value="all">All providers ({providers.length})</option>
+              {providers.map((provider) => (
+                <option key={provider} value={provider}>
+                  {provider}
                 </option>
               ))}
             </Select>
-          </div>
-        </Field>
 
-        <Field className="lg:col-span-4" label="Search Model" htmlFor="model-search">
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              id="model-search"
-              type="text"
-              name="model-search"
-              value={search}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search id, name, provider..."
-              className="bg-surface-2 pl-8 pr-3"
-            />
-          </div>
-        </Field>
+            <div className="relative">
+              <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-subtle" />
+              <Select
+                id="model-key-filter"
+                aria-label="Filter by client key"
+                value={selectedKeyId}
+                onChange={(e) => onKeyChange(e.target.value)}
+                className="w-60 max-w-full pl-8"
+              >
+                <option value="">All models — no key filter</option>
+                {keys.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.name} — {k.displayKey}
+                    {k.isActive ? "" : " (inactive)"}
+                    {k.isFollowUpstream ? " · pass-through" : ""}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </>
+        }
+      />
 
-        <Field className="lg:col-span-3" label="Provider" htmlFor="model-provider-filter">
-          <Select
-            id="model-provider-filter"
-            value={providerFilter}
-            onChange={(e) => onProviderFilterChange(e.target.value)}
-            className="bg-surface-2"
-          >
-            <option value="all">All providers ({providers.length})</option>
-            {providers.map((provider) => (
-              <option key={provider} value={provider}>
-                {provider}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-
-      {/* Selected key summary */}
       {selectedKey ? (
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line text-[11px]">
-          <span className="inline-flex items-center space-x-1.5 font-semibold text-fg">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-fg-subtle">
+          <span className="inline-flex items-center gap-1.5 text-fg-muted">
             <span
-              className={`w-1.5 h-1.5 rounded-full ${selectedKey.isActive ? "bg-success-solid" : "bg-surface-4"}`}
+              className={`h-1.5 w-1.5 rounded-full ${
+                selectedKey.isActive ? "bg-success-solid" : "bg-surface-4"
+              }`}
             />
-            <span>{selectedKey.name}</span>
+            {selectedKey.name}
           </span>
-          <code className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-3 text-fg-muted">
-            {selectedKey.displayKey}
-          </code>
-          <Badge>
+          <code className="font-mono text-micro text-fg-subtle">{selectedKey.displayKey}</code>
+          <span>
             {(selectedKey.allowedProviders || []).length} provider
             {(selectedKey.allowedProviders || []).length === 1 ? "" : "s"} enabled
-          </Badge>
-          {selectedKey.isFollowUpstream && (
-            <Badge tone="warning">
-              <Shuffle className="w-3 h-3" />
-              <span>pass-through</span>
-            </Badge>
-          )}
-          {!selectedKey.isFollowUpstream && (
-            <Badge>
-              <ShieldCheck className="w-3 h-3" />
-              <span>{selectedKey.roundRobinProviders ? "round-robin" : "primary only"}</span>
-            </Badge>
+          </span>
+          {selectedKey.isFollowUpstream ? (
+            <span className="inline-flex items-center gap-1">
+              <Shuffle className="h-3 w-3" />
+              pass-through
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1">
+              <ShieldCheck className="h-3 w-3" />
+              {selectedKey.roundRobinProviders ? "round-robin" : "primary only"}
+            </span>
           )}
           {selectedKey.tokenLimit ? (
-            <span className="text-fg-subtle">
+            <span className="font-mono tabular-nums">
               quota {formatCompact(selectedKey.usedTokens)} /{" "}
               {formatCompact(selectedKey.tokenLimit)} tokens
             </span>
           ) : null}
         </div>
       ) : (
-        <div className="flex items-center space-x-1.5 pt-2 border-t border-line text-[11px] text-fg-subtle">
-          <Activity className="w-3.5 h-3.5" />
+        <div className="flex items-center gap-1.5 text-meta text-fg-subtle">
+          <Activity className="h-3.5 w-3.5" />
           <span>
             Showing every model available across all active upstream providers (no key scoping).
           </span>
         </div>
       )}
-    </Card>
+    </div>
   );
 };

@@ -1,4 +1,3 @@
-import { Activity } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
@@ -14,7 +13,7 @@ import { MetricsCards } from "./dashboard/MetricsCards";
 import { ModelBreakdown } from "./dashboard/ModelBreakdown";
 import { RouterTopology } from "./dashboard/RouterTopology";
 import type { TimeFilter } from "./dashboard/utils";
-import { Button, Skeleton } from "./ui";
+import { Button, PageHeader, Skeleton } from "./ui";
 
 const TIME_FILTERS: TimeFilter[] = ["Today", "24h", "7D", "30D", "All"];
 
@@ -199,62 +198,46 @@ export const DashboardTab: React.FC = () => {
   if (loading && !stats) {
     return (
       <div aria-busy="true" className="space-y-6">
-        {/* Base URL bar */}
-        <Skeleton className="h-14 w-full" />
-
-        {/* Header + metric cards */}
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-48" />
-              <Skeleton className="h-3 w-72" />
-            </div>
-            <Skeleton className="h-7 w-64" />
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            {Array.from({ length: 5 }, (_, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
-              <div key={index} className="skeuo-card p-3.5 space-y-2">
-                <Skeleton className="h-2.5 w-2/3" />
-                <Skeleton className="h-6 w-1/2" />
-                <Skeleton className="h-2.5 w-3/4" />
-              </div>
-            ))}
-          </div>
+        {/* Page header */}
+        <div className="space-y-3">
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-3 w-72" />
         </div>
 
-        {/* Router topology canvas */}
-        <div className="skeuo-card overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[460px]">
-            <div className="lg:col-span-8 p-6 flex items-center justify-center">
-              <Skeleton className="h-[340px] w-full max-w-md rounded-full" />
+        {/* Base URL bar */}
+        <Skeleton className="h-16 w-full" />
+
+        {/* KPI row */}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          {Array.from({ length: 5 }, (_, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
+            <div key={index} className="space-y-2 rounded-card border border-line bg-surface-1 p-4">
+              <Skeleton className="h-2.5 w-2/3" />
+              <Skeleton className="h-6 w-1/2" />
+              <Skeleton className="h-2.5 w-3/4" />
             </div>
-            <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-line-subtle p-4 space-y-3">
-              {Array.from({ length: 6 }, (_, index) => (
+          ))}
+        </div>
+
+        {/* Topology + model distribution */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-4 rounded-card border border-line bg-surface-1 p-4 lg:col-span-8">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-[300px] w-full" />
+            <div className="space-y-2">
+              {Array.from({ length: 4 }, (_, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
-                <div key={index} className="flex items-center gap-3">
-                  <Skeleton className="h-7 w-7 rounded-full" />
-                  <Skeleton className="h-3 flex-1" />
-                  <Skeleton className="h-4 w-12" />
-                </div>
+                <Skeleton key={index} className="h-9 w-full" />
               ))}
             </div>
           </div>
-        </div>
-
-        {/* Model breakdown */}
-        <div className="skeuo-card p-5 space-y-4">
-          <Skeleton className="h-4 w-64" />
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {Array.from({ length: 3 }, (_, index) => (
+          <div className="space-y-3 rounded-card border border-line bg-surface-1 p-4 lg:col-span-4">
+            <Skeleton className="h-5 w-36" />
+            {Array.from({ length: 5 }, (_, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
-              <div key={index} className="skeuo-card-subtle p-3.5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <Skeleton className="h-3 w-1/2" />
-                  <Skeleton className="h-4 w-14" />
-                </div>
-                <Skeleton className="h-3 w-3/4" />
-                <Skeleton className="h-2.5 w-2/3" />
+              <div key={index} className="space-y-1.5">
+                <Skeleton className="h-3 w-2/3" />
+                <Skeleton className="h-1.5 w-full" />
               </div>
             ))}
           </div>
@@ -265,51 +248,43 @@ export const DashboardTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* 1. Base URL Bar with Instant 1-Click Copy */}
-      <BaseUrlBar openAiBaseUrl={openAiBaseUrl} anthropicBaseUrl={anthropicBaseUrl} />
-
-      {/* 2. Top Header & Metrics Banner (9Router Style) */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center space-x-2">
-              <Activity className="w-5 h-5 text-warning-fg" />
-              <h2 className="text-xl font-bold tracking-tight text-fg">Usage & Analytics</h2>
-            </div>
-            <p className="text-xs text-fg-subtle">
-              Monitor your API usage, token consumption, and router topology
-            </p>
-          </div>
-
-          <div className="flex items-center space-x-2 self-start sm:self-auto">
-            {/* Time Filter Pills (Today, 24h, 7D, 30D, All) */}
-            <div className="flex items-center p-0.5 rounded-md skeuo-inset text-xs">
-              {TIME_FILTERS.map((t) => (
-                <Button
-                  key={t}
-                  size="sm"
-                  variant={timeFilter === t ? "secondary" : "ghost"}
-                  onClick={() => setTimeFilter(t)}
-                >
-                  {t === "All" ? "All Time" : t}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <MetricsCards stats={stats} timeFilter={timeFilter} totalCost={totalCost} />
-      </div>
-
-      {/* 3. Main Router Visualization Canvas (Topology & Recent Requests) */}
-      <RouterTopology
-        upstreams={upstreams}
-        activeUpstreamIds={activeUpstreamIds}
-        recentLogs={recentLogs}
+      <PageHeader
+        title="Usage & Analytics"
+        description="Monitor API usage, token consumption, and router topology."
+        actions={
+          <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-0.5 rounded-control border border-line bg-canvas p-0.5">
+            <legend className="sr-only">Time range</legend>
+            {TIME_FILTERS.map((t) => (
+              <Button
+                key={t}
+                size="sm"
+                variant={timeFilter === t ? "secondary" : "ghost"}
+                aria-pressed={timeFilter === t}
+                onClick={() => setTimeFilter(t)}
+              >
+                {t === "All" ? "All time" : t}
+              </Button>
+            ))}
+          </fieldset>
+        }
       />
 
-      {/* 4. Model Breakdown Section */}
-      <ModelBreakdown stats={stats} timeFilter={timeFilter} />
+      <BaseUrlBar openAiBaseUrl={openAiBaseUrl} anthropicBaseUrl={anthropicBaseUrl} />
+
+      <MetricsCards stats={stats} timeFilter={timeFilter} totalCost={totalCost} />
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          <RouterTopology
+            upstreams={upstreams}
+            activeUpstreamIds={activeUpstreamIds}
+            recentLogs={recentLogs}
+          />
+        </div>
+        <div className="lg:col-span-4">
+          <ModelBreakdown stats={stats} timeFilter={timeFilter} />
+        </div>
+      </div>
     </div>
   );
 };

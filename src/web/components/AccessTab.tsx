@@ -8,6 +8,7 @@ import { InvitesHistoryCard } from "./access/InvitesHistoryCard";
 import { MyAccountCard } from "./access/MyAccountCard";
 import { AccessStatusBanner } from "./access/StatusBanner";
 import { UsersCard } from "./access/UsersCard";
+import { PageHeader } from "./ui";
 import { useConfirm } from "./ui/ConfirmDialog";
 
 interface AccessTabProps {
@@ -186,12 +187,10 @@ export const AccessTab: React.FC<AccessTabProps> = ({ currentUser }) => {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
-      <div>
-        <h1 className="text-lg font-bold tracking-tight text-fg">Users & Invites</h1>
-        <p className="text-xs text-fg-subtle">
-          Manage dashboard accounts and one-time invite codes.
-        </p>
-      </div>
+      <PageHeader
+        title="Users & Invites"
+        description="Manage dashboard accounts and one-time invite codes."
+      />
 
       {status && <AccessStatusBanner status={status} />}
 

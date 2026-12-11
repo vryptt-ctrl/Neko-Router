@@ -11,7 +11,6 @@ pub mod keys;
 pub mod mcp;
 pub mod model_aliases;
 pub mod model_catalog;
-pub mod model_context;
 pub mod model_limits;
 pub mod optimizer;
 pub mod proxy;

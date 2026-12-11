@@ -45,30 +45,15 @@ export const CreateRouterKeyModal: React.FC<CreateRouterKeyModalProps> = ({
   };
 
   return (
-    <Modal open onClose={onClose} ariaLabel="Create Router Integration API Key" maxWidth="max-w-lg">
-      {/* macOS Dot Header */}
-      <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
-        <div className="flex items-center space-x-1.5">
-          <button
-            type="button"
-            onClick={() => onClose()}
-            className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-            title="Close"
-          />
-          <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
-          <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
-        </div>
-        <h3 className="text-sm font-bold text-fg">Create Router Integration API Key</h3>
-      </div>
-
+    <Modal open onClose={onClose} title="Create router API key" maxWidth="max-w-lg">
       {apiKeyError && (
-        <div className="mb-4 p-2.5 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs">
+        <div className="mb-4 rounded-control border border-danger-border bg-surface-1 px-3 py-2 text-meta text-danger-fg">
           {apiKeyError}
         </div>
       )}
 
-      <form onSubmit={handleCreateApiKey} className="space-y-4 text-xs">
-        <Field label="API Key Name / Purpose *" htmlFor="create-router-key-name">
+      <form onSubmit={handleCreateApiKey} className="space-y-4">
+        <Field label="API key name / purpose *" htmlFor="create-router-key-name">
           <Input
             id="create-router-key-name"
             type="text"
@@ -79,7 +64,7 @@ export const CreateRouterKeyModal: React.FC<CreateRouterKeyModalProps> = ({
           />
         </Field>
 
-        <Field label="Description / Note (optional)" htmlFor="create-router-key-description">
+        <Field label="Description / note (optional)" htmlFor="create-router-key-description">
           <Textarea
             id="create-router-key-description"
             rows={2}
@@ -89,19 +74,22 @@ export const CreateRouterKeyModal: React.FC<CreateRouterKeyModalProps> = ({
           />
         </Field>
 
-        <div>
-          <div className="flex items-center justify-between mb-1">
-            <label htmlFor="create-router-key-custom" className="font-medium text-fg-muted">
-              Custom Key String (optional)
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="create-router-key-custom"
+              className="block text-micro font-medium text-fg-muted"
+            >
+              Custom key string (optional)
             </label>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setNewCustomApiKey(generateRandomApiKey())}
-              className="h-auto gap-1 px-0 py-0 font-mono text-[11px] text-fg-subtle hover:bg-transparent hover:text-fg"
+              className="gap-1 font-mono text-micro text-fg-subtle hover:text-fg"
               title="Generate random nr-api- key"
             >
-              <Shuffle className="w-3 h-3" />
+              <Shuffle className="h-3 w-3" />
               <span>Random nr-api-</span>
             </Button>
           </div>
@@ -121,31 +109,22 @@ export const CreateRouterKeyModal: React.FC<CreateRouterKeyModalProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={() => setNewCustomApiKey("")}
-                className="absolute right-2.5 top-1/2 h-auto w-auto -translate-y-1/2 p-0 text-xs text-fg-subtle hover:text-fg"
+                className="absolute right-1 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-fg"
               />
             )}
           </div>
-          <p className="mt-1 text-[10px] text-fg-subtle">
+          <p className="text-micro text-fg-subtle">
             Custom key will be formatted with{" "}
             <code className="font-mono font-semibold">nr-api-</code> prefix automatically.
           </p>
         </div>
 
-        <div className="flex items-center justify-end space-x-2 pt-3 border-t border-line">
-          <Button
-            variant="secondary"
-            onClick={() => onClose()}
-            className="h-auto px-3.5 py-2 text-xs font-medium"
-          >
+        <div className="flex items-center justify-end gap-2 border-t border-line pt-3">
+          <Button variant="secondary" onClick={() => onClose()}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            loading={creatingApiKey}
-            className="h-auto px-4 py-2 text-xs font-semibold"
-          >
-            {creatingApiKey ? "Creating..." : "Create API Key"}
+          <Button type="submit" variant="primary" loading={creatingApiKey}>
+            {creatingApiKey ? "Creating..." : "Create API key"}
           </Button>
         </div>
       </form>

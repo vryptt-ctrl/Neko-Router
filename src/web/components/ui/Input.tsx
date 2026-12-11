@@ -3,7 +3,7 @@ import { cn } from "./cn";
 
 const CONTROL_BASE =
   "w-full rounded-control border border-line-input bg-canvas px-3 text-body-sm text-fg outline-none transition-colors " +
-  "placeholder:text-fg-subtle shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)] " +
+  "placeholder:text-fg-subtle " +
   "focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50";
 
 export const Input: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({
@@ -45,10 +45,7 @@ export const Field: React.FC<FieldProps> = ({
   children,
 }) => (
   <div className={cn("space-y-1", className)}>
-    <label
-      htmlFor={htmlFor}
-      className="block text-micro font-semibold uppercase tracking-wider text-fg-muted"
-    >
+    <label htmlFor={htmlFor} className="block text-micro font-medium text-fg-muted">
       {label}
     </label>
     {children}

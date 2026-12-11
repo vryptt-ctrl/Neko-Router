@@ -29,10 +29,16 @@ const AccessTab = lazy(() => import("./AccessTab").then((m) => ({ default: m.Acc
 
 /** Lightweight placeholder that mirrors the shape of a tab while it loads. */
 const TabFallback: React.FC = () => (
-  <div className="space-y-4" aria-busy="true" aria-live="polite">
+  <div className="space-y-5" aria-busy="true" aria-live="polite">
     <div className="space-y-2">
-      <Skeleton className="h-5 w-40" />
-      <Skeleton className="h-3 w-64" />
+      <Skeleton className="h-6 w-48" />
+      <Skeleton className="h-3 w-72" />
+    </div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {Array.from({ length: 4 }, (_, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
+        <Skeleton key={index} className="h-20" />
+      ))}
     </div>
     <SkeletonRows rows={4} />
   </div>

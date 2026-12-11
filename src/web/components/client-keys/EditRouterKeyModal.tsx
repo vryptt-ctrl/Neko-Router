@@ -44,33 +44,14 @@ export const EditRouterKeyModal: React.FC<EditRouterKeyModalProps> = ({
   };
 
   return (
-    <Modal
-      open
-      onClose={onClose}
-      ariaLabel={`Edit Router API Key: ${apiKey.name}`}
-      maxWidth="max-w-lg"
-    >
-      <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
-        <div className="flex items-center space-x-1.5">
-          <button
-            type="button"
-            onClick={() => onClose()}
-            className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-            title="Close"
-          />
-          <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
-          <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
-        </div>
-        <h3 className="text-sm font-bold text-fg">Edit Router API Key: {apiKey.name}</h3>
-      </div>
-
+    <Modal open onClose={onClose} title={`Edit router API key: ${apiKey.name}`} maxWidth="max-w-lg">
       {apiKeyEditError && (
-        <div className="mb-4 p-2.5 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs">
+        <div className="mb-4 rounded-control border border-danger-border bg-surface-1 px-3 py-2 text-meta text-danger-fg">
           {apiKeyEditError}
         </div>
       )}
 
-      <form onSubmit={handleSaveApiKeyEdit} className="space-y-4 text-xs">
+      <form onSubmit={handleSaveApiKeyEdit} className="space-y-4">
         <Field label="API Key Name / Purpose *" htmlFor="edit-router-key-name">
           <Input
             id="edit-router-key-name"
@@ -90,21 +71,12 @@ export const EditRouterKeyModal: React.FC<EditRouterKeyModalProps> = ({
           />
         </Field>
 
-        <div className="flex items-center justify-end space-x-2 pt-3 border-t border-line">
-          <Button
-            variant="secondary"
-            onClick={() => onClose()}
-            className="h-auto px-3.5 py-2 text-xs font-medium"
-          >
+        <div className="flex items-center justify-end gap-2 border-t border-line pt-3">
+          <Button variant="secondary" onClick={() => onClose()}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            loading={savingApiKeyEdit}
-            className="h-auto px-4 py-2 text-xs font-semibold"
-          >
-            {savingApiKeyEdit ? "Saving..." : "Save Changes"}
+          <Button type="submit" variant="primary" loading={savingApiKeyEdit}>
+            {savingApiKeyEdit ? "Saving..." : "Save changes"}
           </Button>
         </div>
       </form>

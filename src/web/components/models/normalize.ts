@@ -49,6 +49,7 @@ export function normalizeModelForView(model: RouterModelItem): RouterModelItem {
     provider: model.provider || "NekoRouter",
     type: model.type || "chat",
     status: model.status || "idle",
+    context_source: model.context_source ?? "default",
     capabilities: model.capabilities || {},
     latency_ms: num(model.latency_ms),
     tps: num(model.tps),

@@ -1,4 +1,12 @@
-import { ArrowRight, CheckCircle2, KeyRound, Lock, ShieldAlert, UserRound } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  Lock,
+  ShieldAlert,
+  UserRound,
+} from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../lib/api";
@@ -7,6 +15,9 @@ interface SetupScreenProps {
   onSetupSuccess: () => void;
   setupTokenRequired?: boolean;
 }
+
+const AUTH_INPUT =
+  "h-10 w-full rounded-control border border-line-input bg-canvas px-3 pl-9 text-body-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-ring focus:ring-2 focus:ring-ring/30";
 
 export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupTokenRequired }) => {
   const [username, setUsername] = useState("");
@@ -65,21 +76,25 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
-      <div className="w-full max-w-md skeuo-card p-8">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-lg bg-warning-bg text-warning-fg mb-4 border border-warning-border shadow-[var(--highlight-top)]">
-            <ShieldAlert className="w-7 h-7" />
+    <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
+      <section className="w-full max-w-sm rounded-card border border-line bg-surface-1 p-6 sm:p-7">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-control border border-line bg-surface-2 text-fg-muted">
+            <ShieldAlert className="h-5 w-5" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-fg">First Setup Required</h1>
-          <p className="mt-2 text-sm text-fg-subtle">
+          <h1 className="text-page font-semibold tracking-tight text-fg">First Setup Required</h1>
+          <p className="mt-1 text-meta text-fg-subtle">
             No accounts exist yet. Create the first owner account to secure this Neko-Router
             instance. Additional members can join later with an invite code.
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs flex items-center space-x-2">
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-control border border-danger-border/60 bg-danger-bg/40 px-3 py-2 text-meta text-danger-fg"
+          >
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{error}</span>
           </div>
         )}
@@ -88,7 +103,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
           <div>
             <label
               htmlFor="setup-username"
-              className="block text-xs font-medium text-fg-muted mb-1"
+              className="mb-1 block text-micro font-medium text-fg-muted"
             >
               Owner Username
             </label>
@@ -101,16 +116,19 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className={AUTH_INPUT}
                 placeholder="e.g. neko"
               />
-              <UserRound className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
+              <UserRound className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-fg-subtle" />
             </div>
           </div>
 
           {setupTokenRequired && (
             <div>
-              <label htmlFor="setup-token" className="block text-xs font-medium text-fg-muted mb-1">
+              <label
+                htmlFor="setup-token"
+                className="mb-1 block text-micro font-medium text-fg-muted"
+              >
                 Setup Token
               </label>
               <div className="relative">
@@ -120,10 +138,10 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
                   required
                   value={setupToken}
                   onChange={(e) => setSetupToken(e.target.value)}
-                  className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                  className={AUTH_INPUT}
                   placeholder="Token from SETUP_TOKEN"
                 />
-                <KeyRound className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
+                <KeyRound className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-fg-subtle" />
               </div>
             </div>
           )}
@@ -131,7 +149,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
           <div>
             <label
               htmlFor="setup-password"
-              className="block text-xs font-medium text-fg-muted mb-1"
+              className="mb-1 block text-micro font-medium text-fg-muted"
             >
               Owner Password (min 8 characters)
             </label>
@@ -144,17 +162,17 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className={AUTH_INPUT}
                 placeholder="••••••••"
               />
-              <Lock className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
+              <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-fg-subtle" />
             </div>
           </div>
 
           <div>
             <label
               htmlFor="setup-confirm-password"
-              className="block text-xs font-medium text-fg-muted mb-1"
+              className="mb-1 block text-micro font-medium text-fg-muted"
             >
               Confirm Password
             </label>
@@ -167,27 +185,27 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({ onSetupSuccess, setupT
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className={AUTH_INPUT}
                 placeholder="••••••••"
               />
-              <CheckCircle2 className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
+              <CheckCircle2 className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-fg-subtle" />
             </div>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-6 py-2.5 px-4 rounded-md skeuo-btn-primary font-medium text-sm flex items-center justify-center space-x-2 disabled:opacity-50"
+            className="mt-2 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-control border border-brand-700 bg-brand px-4 text-body font-medium text-white transition-colors hover:bg-brand-hover active:bg-brand-pressed disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span>{loading ? "Securing Router..." : "Create Owner & Launch Gateway"}</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="h-4 w-4" />
           </button>
         </form>
 
-        <div className="mt-6 text-center text-xs text-fg-subtle">
+        <div className="mt-6 text-center text-micro text-fg-subtle">
           Passwords are hashed with bcrypt on the local Bun runtime.
         </div>
-      </div>
+      </section>
     </div>
   );
 };

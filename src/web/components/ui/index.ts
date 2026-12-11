@@ -6,6 +6,7 @@ export { cn } from "./cn";
 export * from "./EmptyState";
 export * from "./Input";
 export * from "./Modal";
+export * from "./PageHeader";
 export * from "./Skeleton";
 export * from "./Table";
 export * from "./Toast";

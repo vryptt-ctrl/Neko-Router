@@ -118,7 +118,7 @@ export const Modal: React.FC<ModalProps> = ({
         aria-label={!title && ariaLabel ? ariaLabel : undefined}
         tabIndex={-1}
         className={cn(
-          "skeuo-modal w-full rounded-card p-5 outline-none sm:p-6",
+          "w-full rounded-modal border border-line-strong bg-surface-2 p-5 shadow-modal outline-none sm:p-6",
           "animate-modal-in",
           "max-h-[90vh] overflow-y-auto",
           maxWidth,

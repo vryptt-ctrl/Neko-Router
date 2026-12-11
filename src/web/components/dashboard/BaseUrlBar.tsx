@@ -1,7 +1,7 @@
 import { Check, Copy, Globe } from "lucide-react";
 import type React from "react";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
-import { Badge, Button, Card } from "../ui";
+import { Button, Card } from "../ui";
 
 interface BaseUrlBarProps {
   openAiBaseUrl: string;
@@ -12,43 +12,45 @@ export const BaseUrlBar: React.FC<BaseUrlBarProps> = ({ openAiBaseUrl, anthropic
   const { copied: copiedType, copy: copyBaseUrl } = useCopyToClipboard<"v1" | "root">();
 
   return (
-    <Card className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-surface-2 via-surface-2 to-surface-2">
-      <div className="flex items-center space-x-3.5">
-        <div className="w-9 h-9 rounded-lg bg-warning-bg border border-warning-border flex items-center justify-center text-warning-fg shadow-sm">
-          <Globe className="w-4 h-4" />
+    <Card className="flex flex-col justify-between gap-4 p-4 md:flex-row md:items-center">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-fg-muted">
+          <Globe aria-hidden="true" className="h-4 w-4" />
         </div>
-        <div>
-          <div className="flex items-center space-x-2">
-            <span className="text-xs font-semibold text-fg">Router Base URL</span>
-            <Badge tone="success" className="font-mono">
-              ACTIVE
-            </Badge>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-body-sm font-semibold text-fg">Router base URL</span>
+            <span className="flex items-center gap-1.5 text-micro text-fg-subtle">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-success-solid" />
+              Active
+            </span>
           </div>
-          <div className="text-xs font-mono text-fg-subtle mt-0.5 truncate max-w-md sm:max-w-xl">
+          <div
+            className="mt-0.5 max-w-md truncate font-mono text-micro text-fg-subtle sm:max-w-xl"
+            title={openAiBaseUrl}
+          >
             {openAiBaseUrl}
           </div>
         </div>
       </div>
 
-      {/* Copy Buttons for OpenAI and Anthropic */}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"
           size="sm"
           onClick={() => copyBaseUrl(openAiBaseUrl, "v1")}
-          className="hover:border-warning-border"
-          title="Copy OpenAI Compatible Base URL"
+          title="Copy OpenAI compatible base URL"
         >
           {copiedType === "v1" ? (
             <>
-              <Check className="w-3.5 h-3.5 text-success-fg" />
-              <span className="text-success-fg font-semibold">Copied OpenAI URL!</span>
+              <Check aria-hidden="true" className="h-3.5 w-3.5 text-success-fg" />
+              <span className="text-success-fg">Copied OpenAI URL</span>
             </>
           ) : (
             <>
-              <Copy className="w-3.5 h-3.5 text-fg-subtle" />
+              <Copy aria-hidden="true" className="h-3.5 w-3.5 text-fg-subtle" />
               <span>
-                Copy Base URL (<code className="font-mono text-[11px] text-warning-fg">/v1</code>)
+                Copy base URL (<code className="font-mono text-micro text-fg-muted">/v1</code>)
               </span>
             </>
           )}
@@ -58,18 +60,17 @@ export const BaseUrlBar: React.FC<BaseUrlBarProps> = ({ openAiBaseUrl, anthropic
           variant="secondary"
           size="sm"
           onClick={() => copyBaseUrl(anthropicBaseUrl, "root")}
-          className="hover:border-warning-border"
-          title="Copy Anthropic Base URL"
+          title="Copy Anthropic base URL"
         >
           {copiedType === "root" ? (
             <>
-              <Check className="w-3.5 h-3.5 text-success-fg" />
-              <span className="text-success-fg font-semibold">Copied Anthropic URL!</span>
+              <Check aria-hidden="true" className="h-3.5 w-3.5 text-success-fg" />
+              <span className="text-success-fg">Copied Anthropic URL</span>
             </>
           ) : (
             <>
-              <Copy className="w-3.5 h-3.5 text-fg-subtle" />
-              <span>Copy Root URL (Anthropic)</span>
+              <Copy aria-hidden="true" className="h-3.5 w-3.5 text-fg-subtle" />
+              <span>Copy root URL (Anthropic)</span>
             </>
           )}
         </Button>

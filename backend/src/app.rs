@@ -24,7 +24,6 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         .configure(routes::api_providers::configure)
         .configure(routes::playground::configure)
         .configure(routes::model_aliases::configure)
-        .configure(routes::model_context::configure)
         .configure(routes::telemetry::configure)
         .configure(routes::admin::configure)
         .configure(routes::models::configure)

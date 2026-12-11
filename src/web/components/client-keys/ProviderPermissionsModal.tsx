@@ -106,68 +106,69 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
     }
   };
 
+  const isActivePermPassThrough = Boolean(
+    activePermKey.isFollowUpstream ||
+      (activePermKey.allowedProviders || []).some((id) => {
+        const up = upstreams.find((u) => u.id === id);
+        return up ? isPassThrough(up) : id === "up_bandelbanget_follow" || id === "bb";
+      }),
+  );
+  const relevantPermUpstreams = isActivePermPassThrough
+    ? upstreams.filter(isPassThrough)
+    : upstreams.filter((u) => !isPassThrough(u));
+  const allowedInMode = (activePermKey.allowedProviders || []).filter((id) =>
+    relevantPermUpstreams.some((u) => u.id === id),
+  ).length;
+
   return (
     <Modal
       open
       onClose={onClose}
-      ariaLabel={`Provider Access: ${activePermKey.name}`}
+      title="Provider access"
       maxWidth="max-w-lg"
-      className="flex flex-col overflow-hidden max-h-[88vh]"
+      className="flex max-h-[88vh] flex-col overflow-hidden"
     >
-      {/* macOS Dot Header */}
-      <div className="flex items-center space-x-3 pb-3 border-b border-line">
-        <div className="flex items-center space-x-1.5">
-          <button
-            type="button"
-            onClick={() => onClose()}
-            className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-            title="Close"
-          />
-          <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
-          <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
-        </div>
-        <div>
-          <h3 className="text-sm font-bold text-fg">Provider Access: {activePermKey.name}</h3>
-          <p className="text-[11px] text-fg-subtle mt-0.5">
-            Owned by:{" "}
-            <span className="font-semibold text-success-fg">
-              {activePermKey.apiKeyName || "Unassigned"}
-            </span>
-          </p>
-        </div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-meta text-fg-subtle">
+        <span className="truncate font-medium text-fg">{activePermKey.name}</span>
+        <span>
+          Owned by{" "}
+          <span className="font-medium text-fg-muted">
+            {activePermKey.apiKeyName || "Unassigned"}
+          </span>
+        </span>
       </div>
 
       {/* Quick Actions & Round Robin Toggle */}
-      <div className="p-3 my-3 rounded-lg bg-surface-2 border border-line space-y-2.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-fg">Quick Access Controls</span>
-          <div className="flex items-center space-x-1.5">
+      <div className="mb-3 space-y-3 rounded-card border border-line bg-surface-1 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-body-sm font-semibold text-fg">Quick access controls</span>
+          <div className="flex items-center gap-1.5">
             <Button
               variant="secondary"
               size="sm"
               onClick={() => handleToggleAllProvidersForActiveKey(true)}
-              className="h-auto rounded px-2.5 py-1 text-[11px] font-medium text-success-fg"
+              className="text-success-fg"
             >
-              Allow All
+              Allow all
             </Button>
             <Button
               variant="secondary"
               size="sm"
               onClick={() => handleToggleAllProvidersForActiveKey(false)}
-              className="h-auto rounded px-2.5 py-1 text-[11px] font-medium text-danger-fg"
+              className="text-danger-fg"
             >
-              Block All (Default)
+              Block all
             </Button>
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-line">
-          <div>
-            <span className="font-semibold text-fg text-xs flex items-center space-x-1.5">
-              <RotateCw className="w-3.5 h-3.5 text-brand-400" />
-              <span>Round Robin Providers (Same Model)</span>
+        <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+          <div className="min-w-0">
+            <span className="flex items-center gap-1.5 text-body-sm font-semibold text-fg">
+              <RotateCw className="h-3.5 w-3.5 text-brand-400" />
+              <span>Round robin providers (same model)</span>
             </span>
-            <p className="text-[10px] text-fg-subtle mt-0.5">
+            <p className="mt-0.5 text-micro text-fg-subtle">
               When multiple allowed providers have the requested model, rotate requests evenly.
             </p>
           </div>
@@ -180,7 +181,7 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
       </div>
 
       {/* Providers List with Toggles */}
-      <div className="flex-1 overflow-y-auto border border-line rounded-lg p-2 space-y-2 max-h-72">
+      <div className="max-h-72 flex-1 divide-y divide-line-subtle overflow-y-auto rounded-card border border-line">
         {(() => {
           const isPermPassThrough = Boolean(
             activePermKey.isFollowUpstream ||
@@ -196,20 +197,20 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
           return (
             <>
               {isPermPassThrough && (
-                <div className="p-2.5 rounded-lg bg-brand-subtle border border-brand-500 text-xs text-brand-300 flex items-center justify-between mb-2">
-                  <div className="flex items-center space-x-2">
-                    <span className="w-2 h-2 rounded-full bg-brand animate-pulse shrink-0" />
-                    <span>
-                      Pass-Through Mode: Non-pass-through providers hidden (cannot be mixed).
+                <div className="flex items-center justify-between gap-2 bg-surface-2 px-3 py-2 text-micro text-fg-muted">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
+                    <span className="truncate">
+                      Pass-through mode: non-pass-through providers hidden (cannot be mixed).
                     </span>
                   </div>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => handleToggleAllProvidersForActiveKey(false)}
-                    className="ml-2 h-auto shrink-0 gap-0 px-0 py-0 text-[10px] font-bold text-brand-300 underline hover:bg-transparent hover:text-brand-300"
+                    className="shrink-0 text-micro text-brand-300 underline hover:text-brand-300"
                   >
-                    Reset Mode
+                    Reset mode
                   </Button>
                 </div>
               )}
@@ -222,51 +223,50 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
                 displayedPermUpstreams.map((u) => {
                   const allowedList = activePermKey.allowedProviders || [];
                   const isAllowed = allowedList.includes(u.id);
+                  const isFollow = (u as any).followUpstream || u.id === "up_bandelbanget_follow";
 
                   return (
                     <div
                       key={u.id}
-                      className={`p-3 rounded-lg border flex items-center justify-between transition-colors ${isAllowed ? "skeuo-card-subtle border-success-border" : "bg-surface-2 border-line opacity-60"}`}
+                      className={`flex items-center justify-between gap-3 px-3 py-2.5 transition-colors ${
+                        isAllowed ? "bg-surface-2" : "bg-surface-1"
+                      }`}
                     >
-                      <div className="min-w-0 flex-1 pr-2">
-                        <div className="flex items-center space-x-2">
-                          <span className="font-bold text-xs text-fg truncate">{u.name}</span>
-                          {(u as any).followUpstream || u.id === "up_bandelbanget_follow" ? (
-                            <Badge
-                              tone="brand"
-                              className="shrink-0 px-1.5 py-0.2 text-[10px] font-bold"
-                            >
-                              Pass-Through
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-body-sm font-medium text-fg">
+                            {u.name}
+                          </span>
+                          {isFollow ? (
+                            <Badge tone="brand" className="shrink-0">
+                              Pass-through
                             </Badge>
                           ) : (
-                            <Badge
-                              tone="neutral"
-                              className="shrink-0 bg-surface-4 px-1.5 py-0.2 text-[10px] font-medium"
-                            >
-                              Input Key
+                            <Badge tone="neutral" className="shrink-0">
+                              Input key
                             </Badge>
                           )}
-                          <Badge
-                            tone={u.provider === "openai" ? "success" : "warning"}
-                            className="px-1.5 py-0.2 text-[10px] font-bold uppercase tracking-wider"
-                          >
+                          <span className="shrink-0 text-micro uppercase tracking-wider text-fg-subtle">
                             {u.provider}
-                          </Badge>
+                          </span>
                         </div>
-                        <div className="text-[11px] text-fg-subtle font-mono mt-0.5 truncate">
-                          {(u as any).followUpstream || u.id === "up_bandelbanget_follow"
-                            ? "Direct Pass-Through"
-                            : u.baseUrl || "Official API"}
+                        <div className="mt-0.5 truncate font-mono text-micro text-fg-subtle">
+                          {isFollow ? "Direct pass-through" : u.baseUrl || "Official API"}
                         </div>
                       </div>
 
-                      <div className="flex items-center space-x-3 shrink-0">
-                        <Badge
-                          tone={isAllowed ? "success" : "neutral"}
-                          className="px-2 py-0.5 text-[10px] font-semibold"
-                        >
-                          {isAllowed ? "ALLOWED" : "OFF"}
-                        </Badge>
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <span className="flex items-center gap-1.5">
+                          <span
+                            aria-hidden="true"
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isAllowed ? "bg-success-solid" : "bg-fg-disabled"
+                            }`}
+                          />
+                          <span className="w-11 text-micro text-fg-muted">
+                            {isAllowed ? "Allowed" : "Off"}
+                          </span>
+                        </span>
                         <Toggle
                           checked={isAllowed}
                           onChange={() => handleToggleProviderForActiveKey(u.id)}
@@ -283,34 +283,12 @@ export const ProviderPermissionsModal: React.FC<ProviderPermissionsModalProps> =
       </div>
 
       {/* Modal Footer */}
-      <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
-        {(() => {
-          const isPermPassThrough = Boolean(
-            activePermKey.isFollowUpstream ||
-              (activePermKey.allowedProviders || []).some((id) => {
-                const up = upstreams.find((u) => u.id === id);
-                return up ? isPassThrough(up) : id === "up_bandelbanget_follow" || id === "bb";
-              }),
-          );
-          const relevantList = isPermPassThrough
-            ? upstreams.filter(isPassThrough)
-            : upstreams.filter((u) => !isPassThrough(u));
-          const allowedInMode = (activePermKey.allowedProviders || []).filter((id) =>
-            relevantList.some((u) => u.id === id),
-          ).length;
-
-          return (
-            <span className="text-fg-subtle text-[11px]">
-              {allowedInMode} of {relevantList.length} provider
-              {relevantList.length === 1 ? "" : "s"} allowed
-            </span>
-          );
-        })()}
-        <Button
-          variant="primary"
-          onClick={() => onClose()}
-          className="h-auto rounded-md px-4 py-1.5 text-xs font-semibold"
-        >
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
+        <span className="text-meta text-fg-subtle">
+          {allowedInMode} of {relevantPermUpstreams.length} provider
+          {relevantPermUpstreams.length === 1 ? "" : "s"} allowed
+        </span>
+        <Button variant="primary" onClick={() => onClose()}>
           Done
         </Button>
       </div>

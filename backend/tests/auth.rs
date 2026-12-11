@@ -87,7 +87,6 @@ async fn management_endpoints_are_guarded() {
         ("/api/router-keys", 401),
         ("/api/upstreams", 401),
         ("/api/model-aliases", 401),
-        ("/api/model-context-overrides", 401),
     ] {
         let req = test::TestRequest::get().uri(uri).to_request();
         let res = test::call_service(&app, req).await;

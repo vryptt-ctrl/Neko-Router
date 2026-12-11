@@ -182,7 +182,7 @@ export interface RouterModelItem {
   type: string;
   root: string;
   context_window: number;
-  context_source?: "override" | "upstream" | "known" | "default";
+  context_source?: "upstream" | "default";
   capabilities: Record<string, boolean | undefined>;
   status: "operational" | "degraded" | "offline" | "idle";
   latency_ms: number;
@@ -291,7 +291,6 @@ export interface OptimizationSettings {
   httpsOnly: boolean;
   requestTimeoutSeconds: number;
   modelPrefixEnabled: boolean;
-  defaultContextWindow: number;
 }
 
 export interface SystemInfo {
@@ -312,12 +311,5 @@ export interface ModelAliasItem {
   description: string | null;
   enabled: number;
   createdAt: number;
-  updatedAt: number;
-}
-
-export interface ModelContextOverrideItem {
-  pattern: string;
-  contextWindow: number;
-  maxOutputTokens: number | null;
   updatedAt: number;
 }

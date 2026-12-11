@@ -18,6 +18,8 @@ interface AntigravityModalProps {
   onClose: () => void;
 }
 
+const STEP_LABEL = "block text-micro font-medium uppercase tracking-wider text-fg-subtle";
+
 export const AntigravityModal: React.FC<AntigravityModalProps> = ({
   status,
   statusText,
@@ -34,72 +36,57 @@ export const AntigravityModal: React.FC<AntigravityModalProps> = ({
   <Modal
     open={true}
     onClose={onClose}
-    ariaLabel="Connect Antigravity"
+    title={
+      <span className="flex min-w-0 items-center gap-2">
+        <Rocket className="h-4 w-4 shrink-0 text-fg-subtle" />
+        <span className="truncate">Connect Antigravity</span>
+        <Badge tone="neutral" className="shrink-0">
+          Google OAuth
+        </Badge>
+      </span>
+    }
     maxWidth="max-w-md"
-    className="space-y-4 p-6 rounded-2xl border border-line shadow-2xl"
+    className="space-y-4"
   >
-    <div className="flex items-center justify-between pb-3 border-b border-line">
-      <div className="flex items-center space-x-2.5">
-        <div className="w-8 h-8 rounded-lg bg-brand text-fg flex items-center justify-center border border-brand-500 shadow-xs">
-          <Rocket className="w-4 h-4 text-fg" />
-        </div>
-        <div>
-          <h3 className="text-sm font-bold text-fg flex items-center space-x-1.5">
-            <span>Connect Antigravity</span>
-            <Badge tone="brand">Google OAuth</Badge>
-          </h3>
-          <p className="text-[11px] text-fg-subtle">Cloud Code Assist Authorization</p>
-        </div>
-      </div>
-      <Button
-        type="button"
-        onClick={onClose}
-        className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-        title="Close"
-      />
-    </div>
+    <p className="-mt-2 text-meta text-fg-subtle">Cloud Code Assist authorization.</p>
 
     {loading && status === "idle" ? (
-      <div className="py-10 text-center space-y-3">
-        <Loader2 className="w-8 h-8 mx-auto animate-spin text-brand-400" />
-        <p className="text-xs text-fg-subtle">{statusText || "Generating authorization link..."}</p>
+      <div className="space-y-3 py-10 text-center">
+        <Loader2 className="mx-auto h-6 w-6 animate-spin text-fg-muted" />
+        <p className="text-meta text-fg-subtle">
+          {statusText || "Generating authorization link..."}
+        </p>
       </div>
     ) : error && status === "error" && !authUrl ? (
-      <div className="p-4 rounded-xl bg-danger-bg border border-danger-border text-danger-fg text-xs space-y-3 text-center">
-        <AlertCircle className="w-6 h-6 mx-auto text-danger-fg" />
-        <p className="font-semibold">{error}</p>
+      <div className="space-y-3 rounded-card border border-danger-border bg-danger-bg p-4 text-center text-meta text-danger-fg">
+        <AlertCircle className="mx-auto h-5 w-5" />
+        <p className="font-medium">{error}</p>
         <Button type="button" variant="secondary" size="sm" onClick={() => onStartOAuth()}>
-          Try Again
+          Try again
         </Button>
       </div>
     ) : (
       <div className="space-y-4">
-        {/* Step 1: Open Google Sign-In */}
         <div className="space-y-2">
-          <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
-            Step 1: Sign In & Authorize with Google
-          </span>
+          <span className={STEP_LABEL}>Step 1: Sign in and authorize with Google</span>
           <a
             href={authUrl}
             target="_blank"
             rel="noreferrer"
-            className="w-full py-2.5 px-4 rounded-xl bg-brand hover:bg-brand-hover text-fg font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
+            className="flex h-8 w-full cursor-pointer items-center justify-center gap-2 rounded-control border border-brand-700 bg-brand px-3 text-body-sm font-medium text-white transition-colors hover:bg-brand-hover"
           >
-            <GoogleIcon className="w-4 h-4 bg-surface-2 p-0.5 rounded-full" />
-            <span>Open Google Sign-In Page</span>
-            <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+            <GoogleIcon className="h-4 w-4 rounded-full bg-surface-2 p-0.5" />
+            <span>Open Google sign-in page</span>
+            <ExternalLink className="h-3.5 w-3.5 opacity-80" />
           </a>
-          <p className="text-[10px] text-fg-subtle leading-relaxed">
-            Sign in to your Google account and grant Cloud Code permissions. After approval, you
-            will be redirected to the callback URL.
+          <p className="text-micro leading-relaxed text-fg-subtle">
+            Sign in to your Google account and grant Cloud Code permissions. After approval you will
+            be redirected to the callback URL.
           </p>
         </div>
 
-        {/* Step 2: Paste Callback URL or Code */}
         <div className="space-y-2">
-          <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
-            Step 2: Paste Callback URL, Code, or ya29 Token
-          </span>
+          <span className={STEP_LABEL}>Step 2: Paste callback URL, code, or ya29 token</span>
           <div className="space-y-1.5">
             <Textarea
               value={code}
@@ -110,7 +97,7 @@ export const AntigravityModal: React.FC<AntigravityModalProps> = ({
               placeholder="Paste redirected callback URL (http://localhost:51121/oauth-callback?code=...) or code parameter or active ya29 token"
               className="h-20 font-mono"
             />
-            {error && <p className="text-[11px] text-danger-fg font-medium">{error}</p>}
+            {error && <p className="text-micro font-medium text-danger-fg">{error}</p>}
           </div>
           <Button
             type="button"
@@ -118,24 +105,23 @@ export const AntigravityModal: React.FC<AntigravityModalProps> = ({
             onClick={onExchangeCode}
             disabled={loading || !code.trim()}
             loading={loading}
-            className="w-full font-bold"
+            className="w-full"
           >
             {loading ? (
-              <span>Verifying & Exchanging...</span>
+              <span>Verifying and exchanging...</span>
             ) : (
               <>
-                <Check className="w-3.5 h-3.5" />
-                <span>Confirm & Add Account</span>
+                <Check className="h-3.5 w-3.5" />
+                <span>Confirm and add account</span>
               </>
             )}
           </Button>
         </div>
 
-        {/* Status indicator */}
         {status === "success" && (
-          <div className="pt-2 border-t border-line text-center">
-            <div className="flex items-center justify-center space-x-2 text-xs text-success-fg font-bold animate-fade-in">
-              <CheckCircle2 className="w-4 h-4 text-success-fg" />
+          <div className="border-t border-line pt-2 text-center">
+            <div className="flex items-center justify-center gap-2 text-meta font-medium text-success-fg">
+              <CheckCircle2 className="h-4 w-4" />
               <span>{statusText}</span>
             </div>
           </div>

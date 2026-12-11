@@ -1,8 +1,7 @@
-import { Activity, Radio, Sparkles } from "lucide-react";
+import { Activity, Radio } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 import type { TelemetryLogItem } from "../../lib/api";
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -10,11 +9,23 @@ import {
   TableHead,
   TableShell,
   Td,
+  TdNumeric,
   Th,
+  ThNumeric,
   Tr,
 } from "../ui";
 
 const LOGS_PER_PAGE = 25;
+
+function statusTone(statusCode: number): { dot: string; text: string } {
+  if (statusCode >= 200 && statusCode < 300) {
+    return { dot: "bg-success-solid", text: "text-success-fg" };
+  }
+  if (statusCode >= 400 && statusCode < 500) {
+    return { dot: "bg-warning-solid", text: "text-warning-fg" };
+  }
+  return { dot: "bg-danger-solid", text: "text-danger-fg" };
+}
 
 interface RequestLogRowProps {
   log: TelemetryLogItem;
@@ -22,50 +33,60 @@ interface RequestLogRowProps {
 }
 
 const RequestLogRow = memo(function RequestLogRow({ log, onSelectLog }: RequestLogRowProps) {
-  const isOk = log.statusCode >= 200 && log.statusCode < 300;
-  const isWarning = log.statusCode >= 400 && log.statusCode < 500;
+  const tone = statusTone(log.statusCode);
+  const cached = log.cachedTokens || 0;
   return (
-    <Tr onClick={() => onSelectLog(log)} className="cursor-pointer">
-      <Td className="text-fg-subtle whitespace-nowrap text-[11px]">
+    <Tr
+      onClick={() => onSelectLog(log)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelectLog(log);
+        }
+      }}
+      tabIndex={0}
+      className="h-11 cursor-pointer"
+    >
+      <Td className="whitespace-nowrap font-mono text-micro text-fg-subtle">
         {new Date(log.createdAt).toLocaleTimeString()}
       </Td>
-      <Td className="font-medium text-fg">
-        {log.clientKeyName || <span className="text-fg-subtle italic">Anonymous</span>}
+      <Td className="text-meta text-fg-muted">
+        {log.clientKeyName || <span className="italic text-fg-subtle">Anonymous</span>}
       </Td>
       <Td>
-        <div className="flex items-center space-x-1.5">
-          <Badge tone={log.provider === "openai" ? "success" : "warning"} className="uppercase">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 text-micro uppercase tracking-wider text-fg-subtle">
             {log.provider}
-          </Badge>
-          <span className="font-mono text-[11px] text-fg">{log.model}</span>
+          </span>
+          <code className="truncate font-mono text-micro text-fg" title={log.model}>
+            {log.model}
+          </code>
         </div>
       </Td>
       <Td>
         {log.isStreaming ? (
-          <Badge tone="info" className="border-transparent bg-transparent px-0 font-medium">
-            <Radio className="w-3 h-3" />
-            Stream
-          </Badge>
+          <span className="inline-flex items-center gap-1 text-micro text-info-fg">
+            <Radio className="h-3 w-3" />
+            stream
+          </span>
         ) : (
-          <span className="text-[10px] text-fg-subtle">JSON</span>
+          <span className="text-micro text-fg-subtle">json</span>
         )}
       </Td>
-      <Td className="font-mono text-fg-subtle">{log.promptTokens.toLocaleString()}</Td>
-      <Td className="font-mono">
-        {(log.cachedTokens || 0) > 0 ? (
-          <Badge tone="success" className="text-[11px]">
-            <Sparkles className="w-3 h-3 shrink-0" />
-            {log.cachedTokens.toLocaleString()}
-          </Badge>
-        ) : (
-          <span className="text-fg-muted text-[11px]">-</span>
-        )}
-      </Td>
-      <Td className="font-mono text-fg-subtle">{log.completionTokens.toLocaleString()}</Td>
-      <Td className="font-mono font-semibold text-fg">{log.totalTokens.toLocaleString()}</Td>
-      <Td className="text-fg-subtle font-mono text-[11px]">{log.durationMs}ms</Td>
+      <TdNumeric className="text-fg-muted">{log.promptTokens.toLocaleString()}</TdNumeric>
+      <TdNumeric className={cached > 0 ? "text-success-fg" : "text-fg-subtle"}>
+        {cached > 0 ? cached.toLocaleString() : "–"}
+      </TdNumeric>
+      <TdNumeric className="text-fg-muted">{log.completionTokens.toLocaleString()}</TdNumeric>
+      <TdNumeric className="font-semibold text-fg">{log.totalTokens.toLocaleString()}</TdNumeric>
+      <TdNumeric className="text-fg-subtle">{log.durationMs} ms</TdNumeric>
       <Td className="text-right">
-        <Badge tone={isOk ? "success" : isWarning ? "warning" : "danger"}>{log.statusCode}</Badge>
+        <span
+          className={`inline-flex items-center gap-1.5 font-mono text-micro tabular-nums ${tone.text}`}
+        >
+          <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+          {log.statusCode}
+        </span>
       </Td>
     </Tr>
   );
@@ -93,19 +114,19 @@ export const RequestLogsTable = memo(function RequestLogsTable({
 
   return (
     <Card className="overflow-hidden">
-      <TableShell>
+      <TableShell className="[&>table]:min-w-[920px]">
         <TableHead>
           <Tr className="hover:bg-transparent">
-            <Th className="py-3">Timestamp</Th>
-            <Th className="py-3">Client Key</Th>
-            <Th className="py-3">Provider & Model</Th>
-            <Th className="py-3">Mode</Th>
-            <Th className="py-3">Prompt</Th>
-            <Th className="py-3">Cached</Th>
-            <Th className="py-3">Completion</Th>
-            <Th className="py-3">Total Tokens</Th>
-            <Th className="py-3">Latency</Th>
-            <Th className="py-3 text-right">Status</Th>
+            <Th>Timestamp</Th>
+            <Th>Client key</Th>
+            <Th>Provider / model</Th>
+            <Th>Mode</Th>
+            <ThNumeric>Prompt</ThNumeric>
+            <ThNumeric>Cached</ThNumeric>
+            <ThNumeric>Completion</ThNumeric>
+            <ThNumeric>Total</ThNumeric>
+            <ThNumeric>Latency</ThNumeric>
+            <Th className="text-right">Status</Th>
           </Tr>
         </TableHead>
         <TableBody>
@@ -114,10 +135,10 @@ export const RequestLogsTable = memo(function RequestLogsTable({
               <Td colSpan={10} className="px-4 py-12 text-center text-fg-subtle">
                 <EmptyState
                   className="py-0"
-                  icon={<Activity className="w-8 h-8" />}
+                  icon={<Activity className="h-8 w-8" />}
                   title="No request telemetry recorded yet"
                   action={
-                    <p className="text-[11px]">
+                    <p className="text-meta">
                       Send a request to{" "}
                       <code className="font-mono text-fg-muted">/v1/chat/completions</code> or{" "}
                       <code className="font-mono text-fg-muted">/v1/messages</code> to see logs
@@ -135,8 +156,8 @@ export const RequestLogsTable = memo(function RequestLogsTable({
         </TableBody>
       </TableShell>
       {logs.length > 0 && (
-        <div className="px-4 py-2.5 border-t border-line flex flex-col sm:flex-row items-center justify-between gap-2 text-[10px] text-fg-subtle">
-          <span>
+        <div className="flex flex-col items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-micro text-fg-subtle sm:flex-row">
+          <span className="tabular-nums">
             Showing {startIndex + 1}–{Math.min(startIndex + LOGS_PER_PAGE, logs.length)} of{" "}
             {logs.length} logs
           </span>
@@ -149,7 +170,7 @@ export const RequestLogsTable = memo(function RequestLogsTable({
             >
               Prev
             </Button>
-            <span className="font-mono">
+            <span className="font-mono tabular-nums">
               Page {currentPage} / {pageCount}
             </span>
             <Button

@@ -1,15 +1,4 @@
-import {
-  Cpu,
-  Edit3,
-  KeyRound,
-  Layers,
-  Radio,
-  RotateCw,
-  ToggleLeft,
-  ToggleRight,
-  Trash2,
-  Wifi,
-} from "lucide-react";
+import { Cpu, Edit3, KeyRound, Layers, Radio, RotateCw, Trash2, Wifi } from "lucide-react";
 import type React from "react";
 import type { UpstreamKeyItem } from "../../lib/api";
 import {
@@ -22,7 +11,10 @@ import {
   TableHead,
   TableShell,
   Td,
+  TdNumeric,
   Th,
+  ThNumeric,
+  Toggle,
   Tr,
 } from "../ui";
 
@@ -55,22 +47,22 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
     <TableShell>
       <TableHead>
         <Tr className="hover:bg-transparent">
-          <Th className="px-5 py-3">Provider</Th>
-          <Th className="px-5 py-3">Alias / Name</Th>
-          <Th className="px-5 py-3">Key Pool & Connections</Th>
-          <Th className="px-5 py-3">Base URL</Th>
-          <Th className="px-5 py-3">Weight</Th>
-          <Th className="px-5 py-3">Model Routing</Th>
-          <Th className="px-5 py-3">Status</Th>
-          <Th className="px-5 py-3 text-right">Verification & Actions</Th>
+          <Th>Provider</Th>
+          <Th>Alias / Name</Th>
+          <Th>Key pool</Th>
+          <Th>Base URL</Th>
+          <ThNumeric>Weight</ThNumeric>
+          <Th>Model routing</Th>
+          <Th>Status</Th>
+          <Th className="text-right">Verification & actions</Th>
         </Tr>
       </TableHead>
       <TableBody>
         {filteredTableUpstreams.length === 0 ? (
           <Tr className="hover:bg-transparent">
-            <Td colSpan={8} className="px-5 text-center text-fg-subtle">
+            <Td colSpan={8} className="px-4 text-center text-fg-subtle">
               <EmptyState
-                icon={<Layers className="w-8 h-8" />}
+                icon={<Layers className="h-7 w-7" />}
                 title="No upstream providers configured"
                 description="Add at least one OpenAI or Anthropic API key pool to allow Neko-Router to serve proxy requests."
               />
@@ -92,28 +84,36 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
             const isAccountItem = isOAuthUpstream(item);
 
             return (
-              <Tr key={item.id}>
-                <Td className="px-5 py-3.5">
-                  <Badge
-                    tone={item.provider === "openai" ? "success" : "warning"}
-                    className="uppercase tracking-wider"
-                  >
-                    {item.provider}
-                  </Badge>
+              <Tr key={item.id} className="group">
+                <Td>
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-fg-muted">
+                      {item.followUpstream ? (
+                        <Radio className="h-4 w-4" />
+                      ) : isAccountItem ? (
+                        <KeyRound className="h-4 w-4" />
+                      ) : (
+                        <Cpu className="h-4 w-4" />
+                      )}
+                    </span>
+                    <Badge tone="neutral" className="uppercase tracking-wider">
+                      {item.provider}
+                    </Badge>
+                  </div>
                 </Td>
-                <Td className="px-5 py-3.5 font-medium text-fg">{item.name}</Td>
-                <Td className="px-5 py-3.5">
+                <Td className="font-medium text-fg">{item.name}</Td>
+                <Td>
                   {item.followUpstream ? (
                     <Button
                       type="button"
                       variant="secondary"
                       size="sm"
                       onClick={() => openPassThroughModal(item)}
-                      className="px-2.5 py-1 gap-1.5 text-[11px] text-brand-300 border-brand-500 hover:border-brand-500"
-                      title="Pass-Through mode (client-supplied credentials)"
+                      className="gap-1.5"
+                      title="Pass-through mode (client-supplied credentials)"
                     >
-                      <Radio className="w-3.5 h-3.5 text-brand-300" />
-                      <span className="font-semibold">Pass-Through</span>
+                      <Radio className="h-3.5 w-3.5 text-fg-subtle" />
+                      <span>Pass-through</span>
                     </Button>
                   ) : (
                     <Button
@@ -121,67 +121,63 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
                       variant="secondary"
                       size="sm"
                       onClick={() => openConnectionsModal(item)}
-                      className="px-2.5 py-1 gap-2 text-[11px] hover:border-brand-500"
+                      className="gap-2"
                       title="Manage connection pool, toggle individual keys, and test connections"
                     >
-                      <KeyRound className="w-3.5 h-3.5 text-brand-400" />
-                      <span className="font-semibold text-fg">
-                        {activeKeys}/{totalKeys} Active
+                      <KeyRound className="h-3.5 w-3.5 text-fg-subtle" />
+                      <span className="font-mono tabular-nums">
+                        {activeKeys}/{totalKeys} active
                       </span>
                       {isRoundRobin ? (
-                        <span title="Round-robin rotation enabled for active keys">
-                          <Badge tone="brand" className="px-1.5 py-0.2 text-[9px] font-bold">
-                            <RotateCw className="w-2.5 h-2.5" />
-                            <span>RR</span>
-                          </Badge>
-                        </span>
-                      ) : (
-                        <Badge tone="neutral" className="px-1.5 py-0.2 text-[9px] font-medium">
-                          Primary
+                        <Badge tone="neutral" className="gap-0.5 font-mono">
+                          <RotateCw className="h-2.5 w-2.5" />
+                          <span>RR</span>
                         </Badge>
+                      ) : (
+                        <Badge tone="neutral">Primary</Badge>
                       )}
                     </Button>
                   )}
                 </Td>
-                <Td className="px-5 py-3.5 text-fg-subtle">
+                <Td className="text-fg-subtle">
                   {isAccountItem ? (
                     <Badge tone="neutral" className="font-mono">
                       Managed OAuth
                     </Badge>
                   ) : item.baseUrl ? (
                     <span
-                      className="font-mono text-[11px] truncate max-w-[150px] inline-block"
+                      className="inline-block max-w-[180px] truncate font-mono text-micro"
                       title={item.baseUrl}
                     >
                       {item.baseUrl}
                     </span>
                   ) : (
-                    <span className="text-[11px] text-fg-subtle italic">Default</span>
+                    <span className="text-micro italic text-fg-subtle">Default</span>
                   )}
                 </Td>
-                <Td className="px-5 py-3.5 font-semibold text-fg">{item.weight}x</Td>
-                <Td className="px-5 py-3.5">
+                <TdNumeric className="font-semibold text-fg">{item.weight ?? 1}x</TdNumeric>
+                <Td>
                   {item.followUpstream ? (
                     <div
-                      className="flex items-center space-x-1.5"
+                      className="flex items-center gap-1.5"
                       title="Models dynamically follow upstream endpoint"
                     >
-                      <Badge tone="brand" className="gap-1 font-medium">
-                        <Radio className="w-2.5 h-2.5 text-brand-300" />
-                        <span>Pass-Through</span>
+                      <Badge tone="neutral" className="gap-1">
+                        <Radio className="h-2.5 w-2.5" />
+                        <span>Pass-through</span>
                       </Badge>
                       <Button
                         type="button"
                         variant="secondary"
                         size="sm"
                         onClick={() => openModelsModal(item)}
-                        className="px-2 py-0.5 gap-1 text-[10px] font-medium"
-                        title="View Upstream Models"
+                        className="gap-1"
+                        title="View upstream models"
                       >
-                        <Cpu className="w-3 h-3 text-brand-300" />
+                        <Cpu className="h-3 w-3 text-fg-subtle" />
                         <span>Models</span>
                         {modelsCount > 0 ? (
-                          <span className="ml-0.5 text-[10px] font-bold text-success-fg">
+                          <span className="font-mono tabular-nums text-fg">
                             {enabledCount}/{modelsCount}
                           </span>
                         ) : null}
@@ -193,61 +189,56 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
                       variant="secondary"
                       size="sm"
                       onClick={() => openModelsModal(item)}
-                      className="px-2.5 py-1 gap-1.5 text-[11px] font-medium"
+                      className="gap-1.5"
                     >
-                      <Cpu className="w-3.5 h-3.5 text-brand-300" />
+                      <Cpu className="h-3.5 w-3.5 text-fg-subtle" />
                       <span>Models</span>
                       {modelsCount > 0 ? (
-                        <span className="ml-1 text-[10px] font-bold text-success-fg">
+                        <span className="font-mono tabular-nums text-fg">
                           {enabledCount}/{modelsCount}
                         </span>
                       ) : (
-                        <span className="ml-1 text-[10px] text-fg-subtle italic">Off</span>
+                        <span className="text-fg-subtle">Off</span>
                       )}
                     </Button>
                   )}
                 </Td>
-                <Td className="px-5 py-3.5">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleActive(item)}
-                    className="flex items-center space-x-1.5 focus:outline-none cursor-pointer"
-                  >
-                    {item.isActive ? (
-                      <>
-                        <ToggleRight className="w-5 h-5 text-success-fg" />
-                        <span className="text-[11px] font-medium text-success-fg">Active</span>
-                      </>
-                    ) : (
-                      <>
-                        <ToggleLeft className="w-5 h-5 text-fg-subtle" />
-                        <span className="text-[11px] font-medium text-fg-subtle">Disabled</span>
-                      </>
-                    )}
-                  </button>
+                <Td>
+                  <div className="flex items-center gap-2">
+                    <Toggle
+                      checked={Boolean(item.isActive)}
+                      onChange={() => handleToggleActive(item)}
+                      label={item.isActive ? `Disable ${item.name}` : `Enable ${item.name}`}
+                    />
+                    <span
+                      className={`text-micro font-medium ${item.isActive ? "text-success-fg" : "text-fg-subtle"}`}
+                    >
+                      {item.isActive ? "Active" : "Disabled"}
+                    </span>
+                  </div>
                 </Td>
-                <Td className="px-5 py-3.5 text-right">
-                  <div className="inline-flex items-center space-x-1.5">
+                <Td className="text-right">
+                  <div className="inline-flex items-center gap-1 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
                     <Button
                       type="button"
                       variant="secondary"
                       size="sm"
                       onClick={() => handleTestConnection(item.id)}
                       disabled={testingId === item.id}
-                      className="px-2.5 py-1 gap-1 text-[11px] text-fg-muted"
+                      className="gap-1"
                     >
-                      <Wifi
-                        className={`w-3 h-3 ${testingId === item.id ? "animate-pulse text-success-fg" : ""}`}
-                      />
-                      <span>{testingId === item.id ? "Testing..." : "Test"}</span>
+                      <Wifi className={`h-3 w-3 ${testingId === item.id ? "animate-pulse" : ""}`} />
+                      <span>{testingId === item.id ? "Testing" : "Test"}</span>
                     </Button>
                     <IconButton
-                      label={item.followUpstream ? "Pass-Through Settings" : "Manage & Delete Keys"}
+                      label={
+                        item.followUpstream ? "Pass-through settings" : "Manage and delete keys"
+                      }
                       icon={
                         item.followUpstream ? (
-                          <Radio className="w-3.5 h-3.5 text-brand-300" />
+                          <Radio className="h-3.5 w-3.5" />
                         ) : (
-                          <KeyRound className="w-3.5 h-3.5" />
+                          <KeyRound className="h-3.5 w-3.5" />
                         )
                       }
                       variant="ghost"
@@ -257,23 +248,21 @@ export const UpstreamsTable: React.FC<UpstreamsTableProps> = ({
                           ? openPassThroughModal(item)
                           : openConnectionsModal(item)
                       }
-                      className="text-fg-muted hover:text-success-fg"
                     />
                     <IconButton
-                      label="Edit Provider Settings"
-                      icon={<Edit3 className="w-3.5 h-3.5" />}
+                      label="Edit provider settings"
+                      icon={<Edit3 className="h-3.5 w-3.5" />}
                       variant="ghost"
                       size="sm"
                       onClick={() => openEditModal(item)}
-                      className="text-fg-muted hover:text-brand-400"
                     />
                     <IconButton
-                      label="Delete Entire Provider (All Keys & Settings)"
-                      icon={<Trash2 className="w-3.5 h-3.5" />}
+                      label="Delete entire provider (all keys and settings)"
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDelete(item.id, item.name)}
-                      className="text-fg-subtle hover:text-danger-fg hover:bg-danger-bg"
+                      className="hover:bg-danger-bg hover:text-danger-fg"
                     />
                   </div>
                 </Td>

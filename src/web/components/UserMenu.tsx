@@ -9,6 +9,7 @@ import {
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { type AuthUser, apiRequest } from "../lib/api";
+import { Badge } from "./ui";
 
 interface UserMenuProps {
   user: AuthUser;
@@ -20,6 +21,9 @@ function initials(username: string): string {
   const clean = (username || "?").replace(/[^a-zA-Z0-9]/g, "");
   return (clean.slice(0, 2) || "?").toUpperCase();
 }
+
+const menuItemClass =
+  "flex h-8 w-full items-center gap-2 rounded-control px-2.5 text-meta text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg";
 
 export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }) => {
   const [open, setOpen] = useState(false);
@@ -59,31 +63,34 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 rounded-md px-1.5 py-1 text-xs text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors"
+        className="flex h-8 items-center gap-2 rounded-control px-1.5 text-meta text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <span className="w-7 h-7 rounded-full bg-brand-subtle text-brand-300 grid place-items-center text-[10px] font-bold border border-brand-500/30">
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-subtle text-micro font-semibold text-brand-300">
           {initials(user.username)}
         </span>
-        <span className="hidden md:block max-w-[120px] truncate font-medium">{user.username}</span>
-        <ChevronDown className="w-3.5 h-3.5" />
+        <span className="hidden max-w-[120px] truncate font-medium md:block">{user.username}</span>
+        <ChevronDown className="h-3.5 w-3.5" />
       </button>
 
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full mt-2 w-56 skeuo-popover rounded-lg p-1.5 z-50"
+          className="absolute right-0 top-full z-50 mt-2 w-60 rounded-card border border-line bg-surface-2 p-1 shadow-popover"
         >
-          <div className="px-2.5 py-2 border-b border-line-subtle mb-1">
+          <div className="mb-1 border-b border-line-subtle px-2.5 py-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-fg truncate">{user.username}</span>
-              <span className="text-[9px] px-1.5 py-0.5 rounded uppercase font-bold bg-brand-subtle text-brand-300 border border-brand-500/30">
+              <span className="truncate text-body-sm font-semibold text-fg">{user.username}</span>
+              <Badge
+                tone={user.role === "owner" ? "warning" : "info"}
+                className="uppercase tracking-wider"
+              >
                 {user.role}
-              </span>
+              </Badge>
             </div>
-            <div className="text-[10px] text-fg-subtle mt-0.5 flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3" />
+            <div className="mt-0.5 flex items-center gap-1 text-micro text-fg-subtle">
+              <ShieldCheck className="h-3 w-3" />
               Signed in
             </div>
           </div>
@@ -95,9 +102,9 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }
               setOpen(false);
               onNavigate(user.role === "owner" ? "access" : "database");
             }}
-            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors"
+            className={menuItemClass}
           >
-            <Settings className="w-3.5 h-3.5" />
+            <Settings className="h-4 w-4" />
             Account settings
           </button>
 
@@ -107,9 +114,9 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }
             target="_blank"
             rel="noreferrer"
             onClick={() => setOpen(false)}
-            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors"
+            className={menuItemClass}
           >
-            <BookOpen className="w-3.5 h-3.5" />
+            <BookOpen className="h-4 w-4" />
             OpenAPI Docs
           </a>
 
@@ -120,11 +127,13 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }
             role="menuitem"
             disabled={busy}
             onClick={logoutAll}
-            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors disabled:opacity-50"
+            className={`${menuItemClass} disabled:opacity-50`}
           >
-            <MonitorSmartphone className="w-3.5 h-3.5" />
+            <MonitorSmartphone className="h-4 w-4" />
             Sign out all devices
           </button>
+
+          <div className="my-1 border-t border-line-subtle" />
 
           <button
             type="button"
@@ -133,13 +142,13 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onNavigate }
               setOpen(false);
               onLogout();
             }}
-            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs text-danger-fg hover:bg-danger-bg transition-colors"
+            className="flex h-8 w-full items-center gap-2 rounded-control px-2.5 text-meta text-danger-fg transition-colors hover:bg-danger-bg"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="h-4 w-4" />
             Sign out
           </button>
 
-          <div className="px-2.5 pt-2 pb-1 text-[9px] text-fg-subtle font-mono border-t border-line-subtle mt-1">
+          <div className="mt-1 border-t border-line-subtle px-2.5 pb-1 pt-2 font-mono text-micro text-fg-subtle">
             Neko-Router v1.0.0
           </div>
         </div>

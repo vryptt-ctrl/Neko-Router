@@ -2,7 +2,7 @@ import { AlertTriangle, Check, CheckCircle2, Copy, RotateCw, Shuffle } from "luc
 import type React from "react";
 import { useState } from "react";
 import { apiRequest, type ClientKeyItem } from "../../lib/api";
-import { Button, IconButton, Input } from "../ui";
+import { Badge, Button, IconButton, Input } from "../ui";
 import { Modal } from "../ui/Modal";
 import { generateRandomSecretKey } from "./utils";
 
@@ -57,60 +57,52 @@ export const RotateSecretKeyModal: React.FC<RotateSecretKeyModalProps> = ({
     <Modal
       open
       onClose={onClose}
-      ariaLabel={`Rotate Secret Key: ${clientKey.name}`}
+      title={`Rotate secret key: ${clientKey.name}`}
       maxWidth="max-w-lg"
       dismissible={!rotatingSecretLoading}
     >
-      {/* macOS Dot Header */}
-      <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
-        <div className="flex items-center space-x-1.5">
-          <button
-            type="button"
-            onClick={() => onClose()}
-            className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-            title="Close"
-          />
-          <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
-          <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
-        </div>
-        <h3 className="text-sm font-bold text-fg">Rotate Secret Key: {clientKey.name}</h3>
-      </div>
-
       {rotateSecretError && (
-        <div className="mb-4 p-2.5 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs">
+        <div className="mb-4 rounded-control border border-danger-border bg-surface-1 px-3 py-2 text-meta text-danger-fg">
           {rotateSecretError}
         </div>
       )}
 
       {!rotatedSecretResult ? (
-        <div className="space-y-4 text-xs">
+        <div className="space-y-4">
           {/* Security Warning Notice */}
-          <div className="p-3.5 rounded-xl bg-warning-bg border border-warning-border text-warning-fg space-y-1.5">
-            <div className="flex items-center space-x-2 font-bold">
-              <AlertTriangle className="w-4 h-4 shrink-0 text-warning-fg" />
-              <span>Immediate Invalidation Warning</span>
+          <div className="space-y-1.5 rounded-card border border-warning-border bg-surface-1 p-3.5">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-warning-fg" />
+              <span className="text-body-sm font-semibold text-fg">
+                Immediate invalidation warning
+              </span>
+              <Badge tone="warning">Destructive</Badge>
             </div>
-            <p className="text-[11px] leading-relaxed text-warning-fg">
+            <p className="text-meta leading-relaxed text-fg-muted">
               Regenerating this key will immediately revoke the current key (
-              <code className="font-mono">{clientKey.displayKey}</code>). Any downstream
-              applications, AI SDKs, or IDE extensions (Cursor, Cline, OpenAI SDK) actively using it
-              will immediately receive 401 Unauthorized errors until updated with the new key.
+              <code className="font-mono text-micro text-fg-muted">{clientKey.displayKey}</code>).
+              Any downstream applications, AI SDKs, or IDE extensions (Cursor, Cline, OpenAI SDK)
+              actively using it will immediately receive 401 Unauthorized errors until updated with
+              the new key.
             </p>
           </div>
 
           {/* Optional Custom Key string */}
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label htmlFor="rotate-secret-custom-key" className="font-medium text-fg-muted">
-                Custom New Key (optional)
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="rotate-secret-custom-key"
+                className="block text-micro font-medium text-fg-muted"
+              >
+                Custom new key (optional)
               </label>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setCustomRotateSecretKey(generateRandomSecretKey())}
-                className="h-auto gap-1 px-0 py-0 font-mono text-[11px] text-warning-fg hover:bg-transparent hover:text-warning-fg"
+                className="gap-1 font-mono text-micro text-fg-subtle hover:text-fg"
               >
-                <Shuffle className="w-3 h-3" />
+                <Shuffle className="h-3 w-3" />
                 <span>Random sk-neko-</span>
               </Button>
             </div>
@@ -130,36 +122,30 @@ export const RotateSecretKeyModal: React.FC<RotateSecretKeyModalProps> = ({
                   variant="ghost"
                   size="sm"
                   onClick={() => setCustomRotateSecretKey("")}
-                  className="absolute right-2.5 top-1/2 h-auto w-auto -translate-y-1/2 p-0 text-xs text-fg-subtle hover:text-fg"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-fg"
                 />
               )}
             </div>
-            <p className="mt-1 text-[10px] text-fg-subtle">
+            <p className="text-micro text-fg-subtle">
               If left blank, a cryptographically secure 28-character key will be generated.
             </p>
           </div>
 
-          <div className="flex items-center justify-end space-x-2 pt-3 border-t border-line">
-            <Button
-              variant="secondary"
-              onClick={() => onClose()}
-              disabled={rotatingSecretLoading}
-              className="h-auto px-3.5 py-2 text-xs font-medium"
-            >
+          <div className="flex items-center justify-end gap-2 border-t border-line pt-3">
+            <Button variant="secondary" onClick={() => onClose()} disabled={rotatingSecretLoading}>
               Cancel
             </Button>
             <Button
-              variant="secondary"
+              variant="primary"
               onClick={handleRotateSecretKey}
               loading={rotatingSecretLoading}
-              className="h-auto gap-1.5 border-warning-border bg-warning-solid px-4 py-2 text-xs font-semibold text-fg-inverse hover:bg-warning-solid"
             >
               {rotatingSecretLoading ? (
                 <span>Rotating...</span>
               ) : (
                 <>
-                  <RotateCw className="w-3.5 h-3.5" />
-                  <span>Confirm & Rotate Key</span>
+                  <RotateCw className="h-3.5 w-3.5" />
+                  <span>Confirm & rotate key</span>
                 </>
               )}
             </Button>
@@ -167,48 +153,47 @@ export const RotateSecretKeyModal: React.FC<RotateSecretKeyModalProps> = ({
         </div>
       ) : (
         /* Success State after Rotation */
-        <div className="space-y-4 text-xs">
-          <div className="p-3.5 rounded-xl bg-success-bg border border-success-border text-success-fg space-y-1">
-            <div className="flex items-center space-x-2 font-bold text-sm">
-              <CheckCircle2 className="w-4 h-4 text-success-fg shrink-0" />
-              <span>Secret Key Rotated Successfully!</span>
+        <div className="space-y-4">
+          <div className="space-y-1 rounded-card border border-success-border bg-surface-1 p-3.5">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success-fg" />
+              <span className="text-body-sm font-semibold text-fg">
+                Secret key rotated successfully
+              </span>
             </div>
-            <p className="text-[11px] text-success-fg">
+            <p className="text-meta text-fg-muted">
               The old key has been permanently invalidated. Copy the new key below and update your
               application.
             </p>
           </div>
 
-          <div>
-            <span className="block font-medium text-fg-muted mb-1">New Secret Key:</span>
-            <div className="flex items-center space-x-2 p-2.5 rounded-lg skeuo-inset bg-surface-2 border border-line font-mono text-xs text-fg break-all">
-              <span className="flex-1 select-all">{rotatedSecretResult.key}</span>
+          <div className="space-y-1">
+            <span className="block text-micro font-medium text-fg-muted">New secret key:</span>
+            <div className="flex items-center gap-2 rounded-control border border-line bg-canvas p-2.5 font-mono text-micro text-fg">
+              <span className="flex-1 select-all break-all">{rotatedSecretResult.key}</span>
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => copyToClipboard(rotatedSecretResult.key, "rotated-sk")}
-                className="h-auto shrink-0 gap-1 rounded-md px-3 py-1.5 text-xs font-semibold text-brand-300"
+                className="shrink-0"
               >
                 {copiedId === "rotated-sk" ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-success-fg" />
-                    <span>Copied!</span>
+                    <Check className="h-3.5 w-3.5 text-success-fg" />
+                    <span>Copied</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy Key</span>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>Copy key</span>
                   </>
                 )}
               </Button>
             </div>
           </div>
 
-          <div className="flex items-center justify-end pt-3 border-t border-line">
-            <Button
-              variant="primary"
-              onClick={() => onClose()}
-              className="h-auto rounded-md px-4 py-2 text-xs font-semibold"
-            >
+          <div className="flex items-center justify-end border-t border-line pt-3">
+            <Button variant="primary" onClick={() => onClose()}>
               Done
             </Button>
           </div>

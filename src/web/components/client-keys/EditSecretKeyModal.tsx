@@ -102,41 +102,35 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
     }
   };
 
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      ariaLabel={`Edit Key Limits: ${clientKey.name}`}
-      maxWidth="max-w-lg"
-      className="max-h-[92vh]"
-    >
-      {/* macOS Dot Header */}
-      <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
-        <div className="flex items-center space-x-1.5">
-          <button
-            type="button"
-            onClick={() => onClose()}
-            className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-            title="Close"
-          />
-          <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
-          <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
-        </div>
-        <div className="flex items-center justify-between flex-1">
-          <h3 className="text-sm font-bold text-fg">Edit Key Limits: {clientKey.name}</h3>
-          <span className="font-mono text-[11px] text-fg-subtle">{clientKey.displayKey}</span>
-        </div>
-      </div>
+  const usagePercentage =
+    editSecretTokenLimitType === "custom" && Number(editSecretTokenLimit) > 0
+      ? Math.min(100, Math.round((editSecretUsedTokens / Number(editSecretTokenLimit || 1)) * 100))
+      : 0;
+  const usageTone =
+    editSecretUsedTokens >= Number(editSecretTokenLimit)
+      ? "bg-danger-solid"
+      : usagePercentage > 80
+        ? "bg-warning-solid"
+        : "bg-success-solid";
 
+  const modeButtonClass = (active: boolean, tone: "brand" | "success" = "brand") =>
+    `rounded-control px-2.5 text-micro font-medium ${
+      active
+        ? `bg-surface-1 ${tone === "success" ? "text-success-fg" : "text-fg"} hover:bg-surface-1`
+        : "text-fg-subtle hover:bg-transparent hover:text-fg"
+    }`;
+
+  return (
+    <Modal open onClose={onClose} title={`Edit key: ${clientKey.name}`} maxWidth="max-w-lg">
       {secretEditError && (
-        <div className="mb-4 p-2.5 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs">
+        <div className="mb-4 rounded-control border border-danger-border bg-surface-1 px-3 py-2 text-meta text-danger-fg">
           {secretEditError}
         </div>
       )}
 
-      <form onSubmit={handleSaveSecretEdit} className="space-y-4 text-xs">
+      <form onSubmit={handleSaveSecretEdit} className="space-y-4">
         {/* Key Label & Active Status */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2">
             <Field label="Label / Application Name *" htmlFor="edit-secret-name">
               <Input
@@ -149,12 +143,20 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
             </Field>
           </div>
 
-          <div>
-            <span className="block font-medium text-fg-muted mb-1">Status</span>
-            <div
-              className={`w-full px-3 py-2 rounded-md border flex items-center justify-between font-semibold transition-colors ${editSecretIsActive ? "bg-success-bg border-success-border text-success-fg" : "bg-surface-3 border-line text-fg-subtle"}`}
-            >
-              <span>{editSecretIsActive ? "Active" : "Disabled"}</span>
+          <div className="space-y-1">
+            <span className="block text-micro font-medium text-fg-muted">Status</span>
+            <div className="flex h-8 w-full items-center justify-between rounded-control border border-line bg-surface-2 px-2.5">
+              <span className="flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    editSecretIsActive ? "bg-success-solid" : "bg-fg-disabled"
+                  }`}
+                />
+                <span className="text-micro text-fg-muted">
+                  {editSecretIsActive ? "Active" : "Disabled"}
+                </span>
+              </span>
               <Toggle
                 checked={editSecretIsActive}
                 onChange={setEditSecretIsActive}
@@ -185,29 +187,25 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
         </Field>
 
         {/* SECTION: Token Quota Limiter */}
-        <Card className="p-3.5 rounded-xl bg-surface-2 space-y-3 shadow-none">
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="font-semibold text-fg flex items-center space-x-1.5">
-                <Zap className="w-4 h-4 text-brand-400" />
-                <span>Token Quota Limit</span>
+        <Card className="space-y-3 bg-surface-1 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <span className="flex items-center gap-1.5 text-body-sm font-semibold text-fg">
+                <Zap className="h-4 w-4 text-brand-400" />
+                <span>Token quota limit</span>
               </span>
-              <p className="text-[10px] text-fg-subtle mt-0.5">
+              <p className="mt-0.5 text-micro text-fg-subtle">
                 Enforces maximum cumulative token consumption across all models.
               </p>
             </div>
 
-            {/* Mode Selector Pill */}
-            <div className="flex items-center p-0.5 rounded-md bg-surface-3 border border-line text-[11px]">
+            {/* Mode Selector */}
+            <div className="flex items-center gap-0.5 rounded-control border border-line bg-surface-3 p-0.5">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setEditSecretTokenLimitType("unlimited")}
-                className={`h-auto rounded px-2.5 py-0.5 font-medium transition-colors ${
-                  editSecretTokenLimitType === "unlimited"
-                    ? "bg-surface-2 text-fg shadow-xs hover:bg-surface-2"
-                    : "text-fg-muted hover:bg-transparent hover:text-fg"
-                }`}
+                className={modeButtonClass(editSecretTokenLimitType === "unlimited")}
               >
                 Unlimited
               </Button>
@@ -215,13 +213,9 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={() => setEditSecretTokenLimitType("custom")}
-                className={`h-auto rounded px-2.5 py-0.5 font-medium transition-colors ${
-                  editSecretTokenLimitType === "custom"
-                    ? "bg-surface-2 text-brand-300 font-semibold shadow-xs hover:bg-surface-2"
-                    : "text-fg-muted hover:bg-transparent hover:text-fg"
-                }`}
+                className={modeButtonClass(editSecretTokenLimitType === "custom")}
               >
-                Custom Limit
+                Custom limit
               </Button>
             </div>
           </div>
@@ -229,10 +223,10 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
           {editSecretTokenLimitType === "custom" && (
             <div className="space-y-2 pt-1">
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[11px] text-fg-subtle">Allocated Token Limit:</span>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className="text-micro text-fg-subtle">Allocated token limit:</span>
                   {typeof editSecretTokenLimit === "number" && (
-                    <span className="font-mono text-[11px] font-semibold text-brand-300">
+                    <span className="font-mono text-micro font-semibold tabular-nums text-brand-300">
                       {editSecretTokenLimit.toLocaleString()} tokens
                     </span>
                   )}
@@ -252,15 +246,15 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
 
               {/* Quick Delta Buttons to Add/Subtract Quota */}
               <div>
-                <span className="text-[10px] text-fg-subtle block mb-1">
-                  Quick Adjust Token Quota (Add / Subtract):
+                <span className="mb-1 block text-micro text-fg-subtle">
+                  Quick adjust token quota (add / subtract):
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   <Button
                     variant="secondary"
                     size="sm"
                     onClick={() => adjustEditTokenLimit(100000)}
-                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] text-success-fg"
+                    className="font-mono text-micro text-success-fg"
                   >
                     +100K
                   </Button>
@@ -268,7 +262,7 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                     variant="secondary"
                     size="sm"
                     onClick={() => adjustEditTokenLimit(500000)}
-                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] text-success-fg"
+                    className="font-mono text-micro text-success-fg"
                   >
                     +500K
                   </Button>
@@ -276,7 +270,7 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                     variant="secondary"
                     size="sm"
                     onClick={() => adjustEditTokenLimit(1000000)}
-                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] font-bold text-success-fg"
+                    className="font-mono text-micro font-semibold text-success-fg"
                   >
                     +1M
                   </Button>
@@ -284,7 +278,7 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                     variant="secondary"
                     size="sm"
                     onClick={() => adjustEditTokenLimit(5000000)}
-                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] font-bold text-success-fg"
+                    className="font-mono text-micro font-semibold text-success-fg"
                   >
                     +5M
                   </Button>
@@ -292,7 +286,7 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                     variant="secondary"
                     size="sm"
                     onClick={() => adjustEditTokenLimit(-100000)}
-                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] text-danger-fg"
+                    className="font-mono text-micro text-danger-fg"
                   >
                     -100K
                   </Button>
@@ -300,7 +294,7 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                     variant="secondary"
                     size="sm"
                     onClick={() => adjustEditTokenLimit(-500000)}
-                    className="h-auto rounded px-2 py-0.5 font-mono text-[10px] text-danger-fg"
+                    className="font-mono text-micro text-danger-fg"
                   >
                     -500K
                   </Button>
@@ -310,35 +304,30 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
           )}
 
           {/* Current Token Usage & Reset Used Tokens Control */}
-          <div className="pt-2 border-t border-line">
-            <div className="flex items-center justify-between text-[11px] mb-1.5">
-              <span className="text-fg-subtle">Consumed Usage:</span>
-              <div className="flex items-center space-x-2">
-                <span className="font-mono font-bold text-fg">
+          <div className="border-t border-line pt-2">
+            <div className="mb-1.5 flex items-center justify-between gap-2 text-micro">
+              <span className="text-fg-subtle">Consumed usage:</span>
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-semibold tabular-nums text-fg">
                   {editSecretUsedTokens.toLocaleString()} tokens
                 </span>
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={() => setEditSecretUsedTokens(0)}
-                  className="h-auto gap-1 rounded px-2 py-0.5 text-[10px] text-brand-300"
+                  className="gap-1 text-micro text-brand-300"
                   title="Reset consumed tokens counter back to 0"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw className="h-3 w-3" />
                   <span>Reset to 0</span>
                 </Button>
               </div>
             </div>
             {editSecretTokenLimitType === "custom" && Number(editSecretTokenLimit) > 0 && (
-              <div className="w-full h-1.5 rounded-sm bg-surface-3 overflow-hidden">
+              <div className="h-1 w-full overflow-hidden rounded-full bg-surface-3">
                 <div
-                  className={`h-full rounded-sm transition-all ${editSecretUsedTokens >= Number(editSecretTokenLimit) ? "bg-danger-solid" : (editSecretUsedTokens / Number(editSecretTokenLimit)) * 100 > 80 ? "bg-warning-solid" : "bg-brand"}`}
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      Math.round((editSecretUsedTokens / Number(editSecretTokenLimit || 1)) * 100),
-                    )}%`,
-                  }}
+                  className={`h-full rounded-full transition-all ${usageTone}`}
+                  style={{ width: `${usagePercentage}%` }}
                 />
               </div>
             )}
@@ -346,29 +335,25 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
         </Card>
 
         {/* SECTION: Rate Limit (req/min) */}
-        <Card className="p-3.5 rounded-xl bg-surface-2 space-y-3 shadow-none">
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="font-semibold text-fg flex items-center space-x-1.5">
-                <Gauge className="w-4 h-4 text-success-fg" />
-                <span>Rate Limit (req/min)</span>
+        <Card className="space-y-3 bg-surface-1 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <span className="flex items-center gap-1.5 text-body-sm font-semibold text-fg">
+                <Gauge className="h-4 w-4 text-fg-muted" />
+                <span>Rate limit (req/min)</span>
               </span>
-              <p className="text-[10px] text-fg-subtle mt-0.5">
+              <p className="mt-0.5 text-micro text-fg-subtle">
                 Sliding 60-second window maximum request frequency limit.
               </p>
             </div>
 
-            {/* Mode Selector Pill */}
-            <div className="flex items-center p-0.5 rounded-md bg-surface-3 border border-line text-[11px]">
+            {/* Mode Selector */}
+            <div className="flex items-center gap-0.5 rounded-control border border-line bg-surface-3 p-0.5">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setRateLimitPreset("unlimited")}
-                className={`h-auto rounded px-2.5 py-0.5 font-medium transition-colors ${
-                  editSecretRateLimitType === "unlimited"
-                    ? "bg-surface-2 text-fg shadow-xs hover:bg-surface-2"
-                    : "text-fg-muted hover:bg-transparent hover:text-fg"
-                }`}
+                className={modeButtonClass(editSecretRateLimitType === "unlimited")}
               >
                 Unlimited
               </Button>
@@ -379,13 +364,9 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
                   setEditSecretRateLimitType("custom");
                   if (!editSecretRateLimit) setEditSecretRateLimit(60);
                 }}
-                className={`h-auto rounded px-2.5 py-0.5 font-medium transition-colors ${
-                  editSecretRateLimitType === "custom"
-                    ? "bg-surface-2 text-success-fg font-semibold shadow-xs hover:bg-surface-2"
-                    : "text-fg-muted hover:bg-transparent hover:text-fg"
-                }`}
+                className={modeButtonClass(editSecretRateLimitType === "custom", "success")}
               >
-                Custom Limit
+                Custom limit
               </Button>
             </div>
           </div>
@@ -405,17 +386,17 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
               />
 
               {/* Presets */}
-              <div className="flex items-center space-x-1.5">
-                <span className="text-[10px] text-fg-subtle">Presets:</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-micro text-fg-subtle">Presets:</span>
                 {[15, 30, 60, 120, 300].map((preset) => (
                   <Button
                     key={preset}
                     variant="secondary"
                     size="sm"
                     onClick={() => setRateLimitPreset(preset)}
-                    className={`h-auto rounded px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                    className={`font-mono text-micro ${
                       editSecretRateLimit === preset
-                        ? "border-success-border text-success-fg font-bold"
+                        ? "border-line-strong font-semibold text-fg"
                         : "text-fg-muted"
                     }`}
                   >
@@ -428,21 +409,12 @@ export const EditSecretKeyModal: React.FC<EditSecretKeyModalProps> = ({
         </Card>
 
         {/* Modal Buttons */}
-        <div className="flex items-center justify-end space-x-2 pt-3 border-t border-line">
-          <Button
-            variant="secondary"
-            onClick={() => onClose()}
-            className="h-auto px-3.5 py-2 text-xs font-medium"
-          >
+        <div className="flex items-center justify-end gap-2 border-t border-line pt-3">
+          <Button variant="secondary" onClick={() => onClose()}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            loading={savingSecretEdit}
-            className="h-auto gap-1.5 px-4 py-2 text-xs font-semibold"
-          >
-            {savingSecretEdit ? <span>Saving...</span> : <span>Save Changes</span>}
+          <Button type="submit" variant="primary" loading={savingSecretEdit}>
+            {savingSecretEdit ? "Saving..." : "Save changes"}
           </Button>
         </div>
       </form>

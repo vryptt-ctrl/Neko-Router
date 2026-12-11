@@ -1,7 +1,8 @@
 import { Check, Copy } from "lucide-react";
 import type React from "react";
+import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import type { TelemetryLogItem } from "../../lib/api";
-import { Badge, Button, Card, IconButton, Modal } from "../ui";
+import { Button, cn, IconButton, Modal } from "../ui";
 
 interface LogDetailModalProps {
   log: TelemetryLogItem;
@@ -10,159 +11,147 @@ interface LogDetailModalProps {
   onClose: () => void;
 }
 
+function statusTone(statusCode: number): { dot: string; text: string } {
+  if (statusCode >= 200 && statusCode < 300) {
+    return { dot: "bg-success-solid", text: "text-success-fg" };
+  }
+  if (statusCode >= 400 && statusCode < 500) {
+    return { dot: "bg-warning-solid", text: "text-warning-fg" };
+  }
+  return { dot: "bg-danger-solid", text: "text-danger-fg" };
+}
+
+const DefRow: React.FC<{ label: string; className?: string; children: React.ReactNode }> = ({
+  label,
+  className,
+  children,
+}) => (
+  <div className={cn("min-w-0", className)}>
+    <dt className="text-micro uppercase tracking-wider text-fg-subtle">{label}</dt>
+    <dd className="mt-0.5 min-w-0 text-meta text-fg-muted">{children}</dd>
+  </div>
+);
+
+const Num: React.FC<{ children: React.ReactNode; className?: string }> = ({
+  children,
+  className,
+}) => <span className={cn("font-mono tabular-nums", className)}>{children}</span>;
+
 export const LogDetailModal: React.FC<LogDetailModalProps> = ({
   log: selectedLog,
   copiedId,
   onCopyLogId,
   onClose,
-}) => (
-  <Modal
-    open={true}
-    onClose={onClose}
-    ariaLabel="Request Telemetry Detail"
-    maxWidth="max-w-lg"
-    className="text-xs"
-  >
-    <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
-      <div className="flex items-center space-x-1.5">
-        <button
-          type="button"
-          onClick={() => onClose()}
-          className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-          title="Close"
-        />
-        <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
-        <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
-      </div>
-      <h3 className="text-sm font-bold text-fg">Request Telemetry Detail</h3>
-    </div>
+}) => {
+  const { copied: copiedJson, copy: copyJson } = useCopyToClipboard<boolean>();
+  const tone = statusTone(selectedLog.statusCode);
+  const rawJson = JSON.stringify(selectedLog, null, 2);
 
-    <div className="space-y-3">
-      <Card className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-md bg-surface-2 border-line-subtle">
-        <div className="min-w-0">
-          <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-            Log ID
-          </span>
-          <div className="flex items-center space-x-1.5 mt-0.5">
-            <span className="font-mono text-fg break-all select-all text-xs font-semibold">
-              {selectedLog.id}
+  return (
+    <Modal
+      open={true}
+      onClose={onClose}
+      title="Request telemetry detail"
+      maxWidth="max-w-2xl"
+      footer={
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
+      <div className="space-y-5">
+        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <DefRow label="Log ID" className="sm:col-span-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <code className="min-w-0 break-all font-mono text-micro text-fg">
+                {selectedLog.id}
+              </code>
+              <IconButton
+                label="Copy log ID"
+                variant="ghost"
+                size="sm"
+                icon={
+                  copiedId ? (
+                    <Check className="h-3 w-3 text-success-fg" />
+                  ) : (
+                    <Copy className="h-3 w-3" />
+                  )
+                }
+                onClick={() => onCopyLogId(selectedLog.id)}
+              />
+            </div>
+          </DefRow>
+          <DefRow label="Timestamp">
+            <span className="font-mono text-micro">
+              {new Date(selectedLog.createdAt).toLocaleString()}
             </span>
-            <IconButton
-              label="Copy Log ID"
-              variant="ghost"
-              size="sm"
-              icon={
-                copiedId ? (
-                  <Check className="w-3 h-3 text-success-fg" />
-                ) : (
-                  <Copy className="w-3 h-3" />
-                )
-              }
-              onClick={() => onCopyLogId(selectedLog.id)}
-            />
+          </DefRow>
+          <DefRow label="Endpoint">
+            <code className="break-all font-mono text-micro">{selectedLog.endpoint}</code>
+          </DefRow>
+          <DefRow label="Provider">{selectedLog.provider}</DefRow>
+          <DefRow label="Model">
+            <code className="break-all font-mono text-micro">{selectedLog.model}</code>
+          </DefRow>
+          <DefRow label="Client key">{selectedLog.clientKeyName || "Anonymous"}</DefRow>
+          <DefRow label="Status">
+            <span className={`inline-flex items-center gap-1.5 font-mono text-micro ${tone.text}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+              {selectedLog.statusCode}
+            </span>
+          </DefRow>
+        </dl>
+
+        <dl className="grid grid-cols-2 gap-3 rounded-control border border-line bg-surface-2 p-3 sm:grid-cols-4">
+          <DefRow label="Prompt">
+            <Num>{selectedLog.promptTokens.toLocaleString()}</Num>
+          </DefRow>
+          <DefRow label="Cached">
+            <Num className="text-success-fg">
+              {(selectedLog.cachedTokens || 0).toLocaleString()}
+            </Num>
+          </DefRow>
+          <DefRow label="Completion">
+            <Num>{selectedLog.completionTokens.toLocaleString()}</Num>
+          </DefRow>
+          <DefRow label="Total">
+            <Num className="font-semibold text-fg">{selectedLog.totalTokens.toLocaleString()}</Num>
+          </DefRow>
+        </dl>
+
+        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <DefRow label="Latency">
+            <Num>{selectedLog.durationMs} ms</Num>
+          </DefRow>
+          <DefRow label="Mode">{selectedLog.isStreaming ? "stream" : "json"}</DefRow>
+        </dl>
+
+        {selectedLog.errorMessage && (
+          <div className="rounded-control border border-danger-border bg-danger-bg p-3 text-danger-fg">
+            <div className="text-micro uppercase tracking-wider">Upstream error</div>
+            <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-micro">
+              {selectedLog.errorMessage}
+            </pre>
           </div>
-        </div>
-        <div className="min-w-0 sm:text-right">
-          <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-            Timestamp
-          </span>
-          <span className="text-fg text-xs font-mono block mt-0.5">
-            {new Date(selectedLog.createdAt).toLocaleString()}
-          </span>
-        </div>
-      </Card>
+        )}
 
-      <Card className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-md bg-surface-2 border-line-subtle">
-        <div className="min-w-0">
-          <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-            Endpoint
-          </span>
-          <span className="font-mono text-fg break-all block mt-0.5 font-medium">
-            {selectedLog.endpoint}
-          </span>
-        </div>
-        <div className="min-w-0">
-          <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-            Model & Provider
-          </span>
-          <div className="flex items-center space-x-1.5 mt-0.5 flex-wrap">
-            <Badge
-              tone={selectedLog.provider === "openai" ? "success" : "warning"}
-              className="uppercase"
-            >
-              {selectedLog.provider}
-            </Badge>
-            <span className="font-mono text-fg break-all">{selectedLog.model}</span>
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-micro uppercase tracking-wider text-fg-subtle">Raw JSON</h3>
+            <Button variant="ghost" size="sm" onClick={() => copyJson(rawJson, true)}>
+              {copiedJson ? (
+                <Check className="h-3 w-3 text-success-fg" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+              {copiedJson ? "Copied" : "Copy"}
+            </Button>
           </div>
-        </div>
-      </Card>
-
-      <Card className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-md bg-surface-2 border-line-subtle text-center">
-        <div className="min-w-0">
-          <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-            Prompt
-          </span>
-          <span className="font-mono font-bold text-fg text-xs">
-            {selectedLog.promptTokens.toLocaleString()}
-          </span>
-        </div>
-        <div className="min-w-0">
-          <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-            Cached
-          </span>
-          <span className="font-mono font-bold text-success-fg text-xs">
-            {(selectedLog.cachedTokens || 0).toLocaleString()}
-          </span>
-        </div>
-        <div className="min-w-0">
-          <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-            Completion
-          </span>
-          <span className="font-mono font-bold text-fg text-xs">
-            {selectedLog.completionTokens.toLocaleString()}
-          </span>
-        </div>
-        <div className="min-w-0">
-          <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-            Total
-          </span>
-          <span className="font-mono font-bold text-fg text-xs">
-            {selectedLog.totalTokens.toLocaleString()}
-          </span>
-        </div>
-      </Card>
-
-      <Card className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-md bg-surface-2 border-line-subtle">
-        <div className="min-w-0">
-          <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-            Client Key
-          </span>
-          <span className="text-fg font-medium break-all block mt-0.5">
-            {selectedLog.clientKeyName || "Anonymous"}
-          </span>
-        </div>
-        <div className="min-w-0 sm:text-right">
-          <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-            Latency Duration
-          </span>
-          <span className="font-mono text-fg block mt-0.5">{selectedLog.durationMs} ms</span>
-        </div>
-      </Card>
-
-      {selectedLog.errorMessage && (
-        <div className="p-3 rounded-md bg-danger-bg border border-danger-border text-danger-fg">
-          <span className="font-semibold block mb-1">Upstream Error:</span>
-          <pre className="text-[11px] whitespace-pre-wrap break-all font-mono max-h-48 overflow-y-auto">
-            {selectedLog.errorMessage}
+          <pre className="max-h-64 overflow-auto rounded-control border border-line bg-canvas p-3 font-mono text-micro leading-relaxed text-fg-muted">
+            {rawJson}
           </pre>
-        </div>
-      )}
-    </div>
-
-    <div className="mt-5 flex justify-end">
-      <Button variant="primary" onClick={() => onClose()}>
-        Close
-      </Button>
-    </div>
-  </Modal>
-);
+        </section>
+      </div>
+    </Modal>
+  );
+};

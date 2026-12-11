@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Lock, Ticket, UserRound } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Lock, Ticket, UserRound } from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../lib/api";
@@ -6,6 +6,9 @@ import { apiRequest } from "../lib/api";
 interface RegisterScreenProps {
   onRegisterSuccess: () => void;
 }
+
+const AUTH_INPUT =
+  "h-10 w-full rounded-control border border-line-input bg-canvas px-3 pl-9 text-body-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-ring focus:ring-2 focus:ring-ring/30";
 
 function getInviteFromUrl(): string {
   if (typeof window === "undefined") return "";
@@ -66,26 +69,30 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onRegisterSucces
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
-      <div className="w-full max-w-md skeuo-card p-8">
-        <div className="text-center mb-6">
+    <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
+      <section className="w-full max-w-sm rounded-card border border-line bg-surface-1 p-6 sm:p-7">
+        <div className="mb-6 flex flex-col items-center text-center">
           <img
             src="/android-chrome-192x192.png"
             alt="Neko-Router"
-            width={48}
-            height={48}
+            width={40}
+            height={40}
             decoding="async"
-            className="inline-block w-12 h-12 rounded-lg border border-line shadow-popover mb-3"
+            className="mb-3 h-10 w-10 rounded-control border border-line bg-surface-2"
           />
-          <h1 className="text-xl font-bold tracking-tight text-fg">Join Neko-Router</h1>
-          <p className="mt-1 text-xs text-fg-subtle">
+          <h1 className="text-page font-semibold tracking-tight text-fg">Join Neko-Router</h1>
+          <p className="mt-1 text-meta text-fg-subtle">
             Create your account with an invite code from the owner
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs text-center">
-            {error}
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-control border border-danger-border/60 bg-danger-bg/40 px-3 py-2 text-meta text-danger-fg"
+          >
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
@@ -93,7 +100,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onRegisterSucces
           <div>
             <label
               htmlFor="register-invite-code"
-              className="block text-xs font-medium text-fg-muted mb-1"
+              className="mb-1 block text-micro font-medium text-fg-muted"
             >
               Invite Code
             </label>
@@ -105,17 +112,17 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onRegisterSucces
                 required
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value)}
-                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm font-mono focus:outline-none focus:ring-1 focus:ring-ring"
+                className={`${AUTH_INPUT} font-mono`}
                 placeholder="Paste your invite code"
               />
-              <Ticket className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
+              <Ticket className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-fg-subtle" />
             </div>
           </div>
 
           <div>
             <label
               htmlFor="register-username"
-              className="block text-xs font-medium text-fg-muted mb-1"
+              className="mb-1 block text-micro font-medium text-fg-muted"
             >
               Username
             </label>
@@ -127,17 +134,17 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onRegisterSucces
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className={AUTH_INPUT}
                 placeholder="choose a username"
               />
-              <UserRound className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
+              <UserRound className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-fg-subtle" />
             </div>
           </div>
 
           <div>
             <label
               htmlFor="register-password"
-              className="block text-xs font-medium text-fg-muted mb-1"
+              className="mb-1 block text-micro font-medium text-fg-muted"
             >
               Password (min 8 characters)
             </label>
@@ -150,17 +157,17 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onRegisterSucces
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className={AUTH_INPUT}
                 placeholder="••••••••"
               />
-              <Lock className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
+              <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-fg-subtle" />
             </div>
           </div>
 
           <div>
             <label
               htmlFor="register-confirm-password"
-              className="block text-xs font-medium text-fg-muted mb-1"
+              className="mb-1 block text-micro font-medium text-fg-muted"
             >
               Confirm Password
             </label>
@@ -173,30 +180,30 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onRegisterSucces
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3 py-2 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className={AUTH_INPUT}
                 placeholder="••••••••"
               />
-              <CheckCircle2 className="w-4 h-4 text-fg-subtle absolute left-3 top-2.5" />
+              <CheckCircle2 className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-fg-subtle" />
             </div>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-4 py-2.5 px-4 rounded-md skeuo-btn-primary font-medium text-sm flex items-center justify-center space-x-2 disabled:opacity-50"
+            className="mt-2 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-control border border-brand-700 bg-brand px-4 text-body font-medium text-white transition-colors hover:bg-brand-hover active:bg-brand-pressed disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span>{loading ? "Creating account..." : "Create Account"}</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="h-4 w-4" />
           </button>
         </form>
 
-        <div className="mt-6 text-center text-xs text-fg-subtle">
+        <div className="mt-6 text-center text-micro text-fg-subtle">
           Already have an account?{" "}
-          <a href="/" className="underline underline-offset-2 hover:text-fg-muted">
+          <a href="/" className="text-fg-muted underline underline-offset-2 hover:text-fg">
             Sign in
           </a>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

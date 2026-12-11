@@ -1,4 +1,4 @@
-import { AlertTriangle, FlaskConical, KeyRound, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, KeyRound, RefreshCw, Trash2 } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -12,7 +12,7 @@ import { ChatPanel } from "./playground/ChatPanel";
 import { ConfigPanel } from "./playground/ConfigPanel";
 import { createStreamBuffer, extractErrorMessage, readSSE, uid } from "./playground/stream";
 import type { ChatMessage, Protocol } from "./playground/types";
-import { Button, Card, EmptyState, Skeleton } from "./ui";
+import { Button, Card, EmptyState, PageHeader, Select, Skeleton } from "./ui";
 
 export const PlaygroundTab: React.FC = () => {
   const [keys, setKeys] = useState<PlaygroundKeyInfo[]>([]);
@@ -352,55 +352,32 @@ export const PlaygroundTab: React.FC = () => {
 
   if (loadingSetup) {
     return (
-      <div className="max-w-6xl mx-auto space-y-4" aria-busy="true">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-2">
-            <Skeleton className="h-5 w-32" />
-            <Skeleton className="h-3 w-80 max-w-full" />
-          </div>
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-8 w-24 rounded-md" />
-            <Skeleton className="h-8 w-16 rounded-md" />
-          </div>
+      <div className="space-y-4" aria-busy="true">
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-3 w-80 max-w-full" />
         </div>
-
-        {/* Configuration panel */}
-        <div className="skeuo-card p-4 space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Skeleton className="h-8 w-64 max-w-full rounded-md" />
-            <Skeleton className="h-8 w-48 max-w-full rounded-md" />
-            <Skeleton className="h-8 flex-1 min-w-[200px] rounded-md" />
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div className="lg:col-span-2 space-y-1.5">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-16 w-full rounded-md" />
-            </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="space-y-3 rounded-card border border-line bg-surface-1 p-4">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-8 w-full rounded-control" />
+            <Skeleton className="h-8 w-full rounded-control" />
+            <Skeleton className="h-16 w-full rounded-control" />
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="h-4 w-full" />
-              </div>
-              <div className="space-y-1.5">
-                <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-8 w-full rounded-md" />
-              </div>
-              <Skeleton className="h-3 w-32 col-span-2" />
+              <Skeleton className="h-8 rounded-control" />
+              <Skeleton className="h-8 rounded-control" />
             </div>
           </div>
-        </div>
-
-        {/* Chat panel */}
-        <div className="skeuo-card flex flex-col h-[52vh] min-h-[320px]">
-          <div className="flex-1 p-4 space-y-3">
-            <Skeleton className="h-16 w-2/3 rounded-lg" />
-            <Skeleton className="h-10 w-1/2 rounded-lg ml-auto" />
-            <Skeleton className="h-24 w-3/4 rounded-lg" />
-          </div>
-          <div className="p-3 border-t border-line flex items-end gap-2">
-            <Skeleton className="h-14 flex-1 rounded-md" />
-            <Skeleton className="h-9 w-20 rounded-md" />
+          <div className="flex h-[70vh] min-h-[420px] flex-col rounded-card border border-line bg-surface-1">
+            <div className="flex-1 space-y-3 p-4">
+              <Skeleton className="h-16 w-2/3 rounded-control" />
+              <Skeleton className="ml-auto h-10 w-1/2 rounded-control" />
+              <Skeleton className="h-24 w-3/4 rounded-control" />
+            </div>
+            <div className="flex items-end gap-2 border-t border-line p-3">
+              <Skeleton className="h-14 flex-1 rounded-control" />
+              <Skeleton className="h-8 w-20 rounded-control" />
+            </div>
           </div>
         </div>
       </div>
@@ -408,45 +385,58 @@ export const PlaygroundTab: React.FC = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-fg flex items-center gap-2">
-            <FlaskConical className="w-5 h-5 text-success-fg" />
-            Playground
-          </h1>
-          <p className="text-xs text-fg-subtle">
-            Test models through the router. Requests are not saved anywhere.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleRegenerate}
-            disabled={busy || !messages.some((m) => m.role === "assistant")}
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Regenerate
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleClear}
-            disabled={messages.length === 0}
-            className="text-danger-fg"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            Clear
-          </Button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title="Playground"
+        description="Test models through the router. Requests are not saved anywhere."
+        actions={
+          keys.length > 0 ? (
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <Select
+                aria-label="Model"
+                value={modelId}
+                onChange={(e) => setModelId(e.target.value)}
+                className="h-8 w-full min-w-0 font-mono text-micro sm:w-56"
+              >
+                {loadingModels && <option value="">Loading models...</option>}
+                {!loadingModels && models.length === 0 && (
+                  <option value="">No models available for this key</option>
+                )}
+                {models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.id}
+                  </option>
+                ))}
+              </Select>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleRegenerate}
+                disabled={busy || !messages.some((m) => m.role === "assistant")}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Regenerate
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleClear}
+                disabled={messages.length === 0}
+                className="text-danger-fg"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear
+              </Button>
+            </div>
+          ) : undefined
+        }
+      />
 
       {error && (
-        <div className="p-3 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
+        <div className="flex items-start gap-2 rounded-control border border-danger-border px-3 py-2 text-micro text-danger-fg">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span className="break-words">{error}</span>
         </div>
       )}
@@ -455,13 +445,13 @@ export const PlaygroundTab: React.FC = () => {
         <Card>
           <EmptyState
             className="p-8"
-            icon={<KeyRound className="w-8 h-8" />}
+            icon={<KeyRound className="h-7 w-7" />}
             title="No client key available"
             description="Create a client key in Endpoint & Keys first, then come back here."
             action={
               <a
                 href="/keys"
-                className="inline-flex px-4 py-2 rounded-md skeuo-btn-primary text-xs font-semibold"
+                className="inline-flex h-8 items-center rounded-control bg-brand px-3 text-body-sm font-medium text-white transition-colors hover:bg-brand-hover"
               >
                 Go to Endpoint & Keys
               </a>
@@ -469,8 +459,7 @@ export const PlaygroundTab: React.FC = () => {
           />
         </Card>
       ) : (
-        <>
-          {/* Configuration */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
           <ConfigPanel
             protocol={protocol}
             onProtocolChange={handleProtocolChange}
@@ -503,7 +492,7 @@ export const PlaygroundTab: React.FC = () => {
             busy={busy}
             canSend={canSend}
           />
-        </>
+        </div>
       )}
     </div>
   );

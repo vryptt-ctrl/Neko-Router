@@ -8,7 +8,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import type React from "react";
-import { Badge, Button, Card } from "../ui";
+import { Badge, Button } from "../ui";
 import { Modal } from "../ui/Modal";
 import { GithubIcon } from "./icons";
 
@@ -34,6 +34,8 @@ interface CopilotModalProps {
   onClose: () => void;
 }
 
+const STEP_LABEL = "block text-micro font-medium uppercase tracking-wider text-fg-subtle";
+
 export const CopilotModal: React.FC<CopilotModalProps> = ({
   deviceInfo,
   loading,
@@ -50,43 +52,32 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
   <Modal
     open={true}
     onClose={onClose}
-    ariaLabel="Connect GitHub Copilot"
+    title={
+      <span className="flex min-w-0 items-center gap-2">
+        <GithubIcon className="h-4 w-4 shrink-0 text-fg-subtle" />
+        <span className="truncate">Connect GitHub Copilot</span>
+        <Badge tone="neutral" className="shrink-0">
+          OAuth 2.0
+        </Badge>
+      </span>
+    }
     maxWidth="max-w-md"
-    className="space-y-4 p-6 rounded-2xl border border-line shadow-2xl"
+    className="space-y-4"
   >
-    <div className="flex items-center justify-between pb-3 border-b border-line">
-      <div className="flex items-center space-x-2.5">
-        <div className="w-8 h-8 rounded-lg bg-surface-2 text-fg flex items-center justify-center border border-line shadow-xs">
-          <GithubIcon className="w-4 h-4 text-fg" />
-        </div>
-        <div>
-          <h3 className="text-sm font-bold text-fg flex items-center space-x-1.5">
-            <span>Connect GitHub Copilot</span>
-            <Badge tone="neutral">OAuth 2.0</Badge>
-          </h3>
-          <p className="text-[11px] text-fg-subtle">Device Code Authorization Flow</p>
-        </div>
-      </div>
-      <Button
-        type="button"
-        onClick={onClose}
-        className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-        title="Close"
-      />
-    </div>
+    <p className="-mt-2 text-meta text-fg-subtle">Device code authorization flow.</p>
 
     {loading ? (
-      <div className="py-10 text-center space-y-3">
-        <Loader2 className="w-8 h-8 mx-auto animate-spin text-fg-muted" />
-        <p className="text-xs text-fg-subtle">{statusText || "Connecting to GitHub..."}</p>
+      <div className="space-y-3 py-10 text-center">
+        <Loader2 className="mx-auto h-6 w-6 animate-spin text-fg-muted" />
+        <p className="text-meta text-fg-subtle">{statusText || "Connecting to GitHub..."}</p>
       </div>
     ) : error ? (
-      <div className="p-4 rounded-xl bg-danger-bg border border-danger-border text-danger-fg text-xs space-y-3 text-center">
-        <AlertCircle className="w-6 h-6 mx-auto text-danger-fg" />
-        <p className="font-semibold">{error}</p>
-        <div className="flex items-center justify-center space-x-2 pt-1">
+      <div className="space-y-3 rounded-card border border-danger-border bg-danger-bg p-4 text-center text-meta text-danger-fg">
+        <AlertCircle className="mx-auto h-5 w-5" />
+        <p className="font-medium">{error}</p>
+        <div className="flex items-center justify-center gap-2 pt-1">
           <Button type="button" variant="secondary" size="sm" onClick={() => onRetry()}>
-            Try Again
+            Try again
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Cancel
@@ -95,12 +86,9 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
       </div>
     ) : deviceInfo ? (
       <div className="space-y-4">
-        {/* Step 1: User Code */}
-        <Card className="rounded-xl bg-surface-2 p-4 text-center space-y-2">
-          <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
-            Step 1: Copy Verification Code
-          </span>
-          <div className="text-2xl font-mono font-extrabold tracking-widest text-fg select-all">
+        <div className="space-y-2 rounded-card border border-line bg-surface-1 p-4 text-center">
+          <span className={STEP_LABEL}>Step 1: Copy verification code</span>
+          <div className="select-all font-mono text-metric font-semibold tracking-widest text-fg">
             {deviceInfo.user_code}
           </div>
           <Button
@@ -114,29 +102,24 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
                 setTimeout(() => onCopiedChange(false), 3000);
               } catch (_e) {}
             }}
-            className={
-              copied ? "bg-success-solid text-fg-inverse hover:bg-success-solid gap-1.5" : "gap-1.5"
-            }
+            className="gap-1.5"
           >
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5" />
-                <span>Code Copied!</span>
+                <Check className="h-3.5 w-3.5 text-success-fg" />
+                <span>Code copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5" />
-                <span>Copy Code</span>
+                <Copy className="h-3.5 w-3.5" />
+                <span>Copy code</span>
               </>
             )}
           </Button>
-        </Card>
+        </div>
 
-        {/* Step 2: Open GitHub link */}
         <div className="space-y-2">
-          <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block text-center">
-            Step 2: Enter Code on GitHub
-          </span>
+          <span className={`${STEP_LABEL} text-center`}>Step 2: Enter code on GitHub</span>
           <a
             href={deviceInfo.verification_uri || "https://github.com/login/device"}
             target="_blank"
@@ -147,21 +130,20 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
                 onCopiedChange(true);
               } catch (_e) {}
             }}
-            className="w-full py-2.5 px-4 rounded-xl bg-surface-2 text-fg hover:bg-surface-3 font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
+            className="flex h-8 w-full cursor-pointer items-center justify-center gap-2 rounded-control border border-brand-700 bg-brand px-3 text-body-sm font-medium text-white transition-colors hover:bg-brand-hover"
           >
-            <GithubIcon className="w-4 h-4" />
+            <GithubIcon className="h-4 w-4" />
             <span>Open github.com/login/device</span>
-            <ExternalLink className="w-3.5 h-3.5 opacity-70" />
+            <ExternalLink className="h-3.5 w-3.5 opacity-80" />
           </a>
         </div>
 
-        {/* Step 3: Polling Status & Manual Check */}
-        <div className="pt-2 border-t border-line space-y-2.5 text-center">
+        <div className="space-y-2.5 border-t border-line pt-3 text-center">
           {status === "polling" && (
             <div className="space-y-2">
-              <div className="flex items-center justify-center space-x-2 text-xs text-fg-subtle">
-                <span className="w-2 h-2 rounded-full bg-success-solid animate-ping" />
-                <span className="text-[11px]">{statusText}</span>
+              <div className="flex items-center justify-center gap-2 text-meta text-fg-subtle">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-info-fg" />
+                <span>{statusText}</span>
               </div>
               <Button
                 type="button"
@@ -170,18 +152,16 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
                 onClick={() => onCheckNow()}
                 disabled={checking}
                 className="gap-1.5"
-                title="Click to check right away if you just approved on GitHub"
+                title="Check right away if you just approved on GitHub"
               >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${checking ? "animate-spin text-success-fg" : ""}`}
-                />
-                <span>{checking ? "Checking authorization..." : "Check Authorization Now"}</span>
+                <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} />
+                <span>{checking ? "Checking authorization..." : "Check authorization now"}</span>
               </Button>
             </div>
           )}
           {status === "success" && (
-            <div className="flex items-center justify-center space-x-2 text-xs text-success-fg font-bold animate-fade-in py-1">
-              <CheckCircle2 className="w-4.5 h-4.5 text-success-fg" />
+            <div className="flex items-center justify-center gap-2 py-1 text-meta font-medium text-success-fg">
+              <CheckCircle2 className="h-4 w-4" />
               <span>{statusText}</span>
             </div>
           )}

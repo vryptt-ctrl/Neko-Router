@@ -1,7 +1,6 @@
-import { Sparkles } from "lucide-react";
 import { memo } from "react";
 import { formatCost, type TelemetryStats } from "../../lib/api";
-import { Badge, Card } from "../ui";
+import { Card, Stat } from "../ui";
 import type { TimeFilter } from "./utils";
 
 interface MetricsCardsProps {
@@ -16,70 +15,85 @@ export const MetricsCards = memo(function MetricsCards({
   totalCost,
 }: MetricsCardsProps) {
   const periodLabel = timeFilter === "All" ? "all time" : timeFilter.toLowerCase();
+  const cachedTokens = stats ? stats.totalCachedTokens || 0 : 0;
+  const cachedShare =
+    stats && stats.totalPromptTokens > 0
+      ? Math.min(100, Math.round((cachedTokens / stats.totalPromptTokens) * 100))
+      : 0;
+  const successRequests = stats ? stats.successRequests : 0;
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-      {/* TOTAL REQUESTS */}
-      <Card className="p-3.5">
-        <div className="text-[11px] font-semibold text-fg-subtle uppercase tracking-wider flex items-center justify-between">
-          <span>Total Requests</span>
-          <Badge tone="neutral" className="text-[9px] font-normal">
-            {periodLabel}
-          </Badge>
-        </div>
-        <div className="text-2xl font-bold text-fg mt-1">
-          {stats ? stats.totalRequests.toLocaleString() : "0"}
-        </div>
-        <div className="mt-1 text-[11px] text-success-fg flex items-center space-x-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-success-solid inline-block" />
-          <span>{stats ? `${stats.successRequests} successful` : "0 successful"}</span>
-        </div>
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <Card className="p-4">
+        <Stat
+          label="Total requests"
+          value={
+            <span className="font-mono">{stats ? stats.totalRequests.toLocaleString() : "0"}</span>
+          }
+          hint={
+            <span className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${successRequests > 0 ? "bg-success-solid" : "bg-surface-4"}`}
+              />
+              <span className="font-mono tabular-nums">{successRequests.toLocaleString()}</span>
+              <span>successful</span>
+            </span>
+          }
+        />
       </Card>
 
-      {/* TOTAL INPUT TOKENS */}
-      <Card className="p-3.5">
-        <div className="text-[11px] font-semibold text-fg-subtle uppercase tracking-wider">
-          Total Input Tokens
-        </div>
-        <div className="text-2xl font-bold text-fg mt-1">
-          {stats ? stats.totalPromptTokens.toLocaleString() : "0"}
-        </div>
-        <div className="mt-1 text-[11px] text-fg-subtle">Inbound prompt context</div>
+      <Card className="p-4">
+        <Stat
+          label="Input tokens"
+          value={
+            <span className="font-mono">
+              {stats ? stats.totalPromptTokens.toLocaleString() : "0"}
+            </span>
+          }
+          hint="Prompt context"
+        />
       </Card>
 
-      {/* CACHED TOKENS */}
-      <Card className="p-3.5 border-success-border bg-success-bg">
-        <div className="text-[11px] font-semibold text-success-fg uppercase tracking-wider flex items-center space-x-1">
-          <span>Cached Tokens</span>
-          <Sparkles className="w-3 h-3 text-success-fg" />
-        </div>
-        <div className="text-2xl font-bold text-success-fg mt-1">
-          {stats ? (stats.totalCachedTokens || 0).toLocaleString() : "0"}
-        </div>
-        <div className="mt-1 text-[11px] text-success-fg">Zero-latency cache hit</div>
+      <Card className="p-4">
+        <Stat
+          label="Cached tokens"
+          value={<span className="font-mono">{cachedTokens.toLocaleString()}</span>}
+          hint={
+            cachedShare > 0 ? (
+              <span className="flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-success-solid"
+                />
+                <span className="font-mono tabular-nums">{cachedShare}%</span>
+                <span>of input cached</span>
+              </span>
+            ) : (
+              "No cache hits yet"
+            )
+          }
+        />
       </Card>
 
-      {/* OUTPUT TOKENS */}
-      <Card className="p-3.5">
-        <div className="text-[11px] font-semibold text-fg-subtle uppercase tracking-wider">
-          Output Tokens
-        </div>
-        <div className="text-2xl font-bold text-fg mt-1">
-          {stats ? stats.totalCompletionTokens.toLocaleString() : "0"}
-        </div>
-        <div className="mt-1 text-[11px] text-fg-subtle">Generated response</div>
+      <Card className="p-4">
+        <Stat
+          label="Output tokens"
+          value={
+            <span className="font-mono">
+              {stats ? stats.totalCompletionTokens.toLocaleString() : "0"}
+            </span>
+          }
+          hint="Generated response"
+        />
       </Card>
 
-      {/* EST. COST */}
-      <Card className="p-3.5">
-        <div className="text-[11px] font-semibold text-fg-subtle uppercase tracking-wider flex items-center justify-between">
-          <span>Est. Cost</span>
-          <Badge tone="neutral" className="text-[9px] font-normal">
-            {periodLabel}
-          </Badge>
-        </div>
-        <div className="text-2xl font-bold text-fg mt-1">{formatCost(totalCost)}</div>
-        <div className="mt-1 text-[11px] text-fg-subtle">Estimated, not actual billing</div>
+      <Card className="p-4">
+        <Stat
+          label="Est. cost"
+          value={<span className="font-mono">{formatCost(totalCost)}</span>}
+          hint={`Estimated · ${periodLabel}`}
+        />
       </Card>
     </div>
   );

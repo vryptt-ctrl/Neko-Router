@@ -1,6 +1,6 @@
-import { Layers, LayoutGrid, Plus, Search, Table } from "lucide-react";
+import { LayoutGrid, Plus, Search, Table } from "lucide-react";
 import type React from "react";
-import { Button, IconButton, Input } from "../ui";
+import { Button, Input, PageHeader, Toolbar } from "../ui";
 
 interface ProviderHeaderProps {
   searchQuery: string;
@@ -10,6 +10,11 @@ interface ProviderHeaderProps {
   openCreateModal: (target: "openai" | "anthropic") => void;
 }
 
+const VIEW_OPTIONS = [
+  { mode: "grid" as const, label: "Card grid view", icon: LayoutGrid },
+  { mode: "table" as const, label: "Table view", icon: Table },
+];
+
 export const ProviderHeader: React.FC<ProviderHeaderProps> = ({
   searchQuery,
   setSearchQuery,
@@ -17,66 +22,62 @@ export const ProviderHeader: React.FC<ProviderHeaderProps> = ({
   setViewMode,
   openCreateModal,
 }) => (
-  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <div className="flex items-center space-x-2">
-        <Layers className="w-5 h-5 text-brand-400" />
-        <h2 className="text-xl font-bold tracking-tight text-fg">Providers</h2>
-      </div>
-      <p className="text-xs text-fg-subtle mt-0.5">
-        Manage your AI provider connections, multi-key pools, custom OpenAI/Anthropic proxies, and
-        round-robin routing.
-      </p>
-    </div>
-
-    {/* Action Controls: Search, View Toggle, Add Anthropic, Add OpenAI */}
-    <div className="flex flex-wrap items-center gap-2">
-      {/* Search Input */}
-      <div className="relative">
-        <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-2.5" />
-        <Input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search providers..."
-          className="w-40 pl-8 sm:w-48"
-        />
-      </div>
-
-      {/* View Toggle */}
-      <div className="flex items-center rounded-md border border-line p-0.5 bg-surface-2">
-        <IconButton
-          label="Card Grid View (9Router style)"
-          icon={<LayoutGrid className="w-3.5 h-3.5" />}
-          variant="ghost"
-          size="sm"
-          onClick={() => setViewMode("grid")}
-          className={`p-1.5 rounded text-xs ${viewMode === "grid" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
-        />
-        <IconButton
-          label="Table View"
-          icon={<Table className="w-3.5 h-3.5" />}
-          variant="ghost"
-          size="sm"
-          onClick={() => setViewMode("table")}
-          className={`p-1.5 rounded text-xs ${viewMode === "table" ? "bg-surface-3 text-fg shadow-xs" : "text-fg-subtle hover:text-fg"}`}
-        />
-      </div>
-
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={() => openCreateModal("anthropic")}
-        className="text-warning-fg hover:border-warning-border"
-      >
-        <Plus className="w-3.5 h-3.5" />
-        <span>Add Anthropic Compatible</span>
-      </Button>
-
-      <Button type="button" variant="primary" onClick={() => openCreateModal("openai")}>
-        <Plus className="w-3.5 h-3.5" />
-        <span>Add OpenAI Compatible</span>
-      </Button>
-    </div>
-  </div>
+  <PageHeader
+    title="Upstream Providers"
+    description="Manage AI provider connections, multi-key pools, compatible proxies, and round-robin routing."
+    actions={
+      <>
+        <Button type="button" variant="secondary" onClick={() => openCreateModal("anthropic")}>
+          <Plus className="h-3.5 w-3.5" />
+          <span className="sm:hidden">Add Anthropic</span>
+          <span className="hidden sm:inline">Add Anthropic Compatible</span>
+        </Button>
+        <Button type="button" variant="primary" onClick={() => openCreateModal("openai")}>
+          <Plus className="h-3.5 w-3.5" />
+          <span className="sm:hidden">Add OpenAI</span>
+          <span className="hidden sm:inline">Add OpenAI Compatible</span>
+        </Button>
+      </>
+    }
+  >
+    <Toolbar
+      left={
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-fg-subtle" />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search providers..."
+            aria-label="Search providers"
+            className="w-48 pl-8 sm:w-56"
+          />
+        </div>
+      }
+      right={
+        <div className="flex items-center rounded-control border border-line bg-surface-2 p-0.5">
+          {VIEW_OPTIONS.map(({ mode, label, icon: Icon }) => {
+            const active = viewMode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                aria-label={label}
+                aria-pressed={active}
+                title={label}
+                onClick={() => setViewMode(mode)}
+                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${
+                  active
+                    ? "bg-surface-3 text-fg"
+                    : "text-fg-subtle hover:bg-surface-3 hover:text-fg"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+              </button>
+            );
+          })}
+        </div>
+      }
+    />
+  </PageHeader>
 );

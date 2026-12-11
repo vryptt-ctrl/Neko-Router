@@ -7,7 +7,7 @@ export const TableShell: React.FC<{ className?: string; children: React.ReactNod
   children,
 }) => (
   <div className={cn("overflow-x-auto", className)}>
-    <table className="w-full min-w-[640px] text-left text-xs">{children}</table>
+    <table className="w-full min-w-[640px] text-left text-body-sm">{children}</table>
   </div>
 );
 
@@ -17,7 +17,7 @@ export const TableHead: React.FC<{ className?: string; children: React.ReactNode
 }) => (
   <thead
     className={cn(
-      "sticky top-0 z-10 border-b border-line bg-surface-2 font-medium text-fg-subtle",
+      "sticky top-0 z-10 border-b border-line bg-surface-2 text-micro font-medium uppercase tracking-wider text-fg-subtle",
       className,
     )}
   >
@@ -47,9 +47,30 @@ export const Td: React.FC<React.TdHTMLAttributes<HTMLTableCellElement>> = ({
   children,
   ...rest
 }) => (
-  <td className={cn("px-4 py-3 align-middle", className)} {...rest}>
+  <td className={cn("px-4 py-2.5 align-middle", className)} {...rest}>
     {children}
   </td>
+);
+
+/** Right-aligned, tabular numeric cell for counts, tokens, latency and cost. */
+export const TdNumeric: React.FC<React.TdHTMLAttributes<HTMLTableCellElement>> = ({
+  className,
+  children,
+  ...rest
+}) => (
+  <Td className={cn("text-right font-mono tabular-nums", className)} {...rest}>
+    {children}
+  </Td>
+);
+
+export const ThNumeric: React.FC<React.ThHTMLAttributes<HTMLTableCellElement>> = ({
+  className,
+  children,
+  ...rest
+}) => (
+  <Th className={cn("text-right", className)} {...rest}>
+    {children}
+  </Th>
 );
 
 export const Tr: React.FC<React.HTMLAttributes<HTMLTableRowElement>> = ({
@@ -57,7 +78,7 @@ export const Tr: React.FC<React.HTMLAttributes<HTMLTableRowElement>> = ({
   children,
   ...rest
 }) => (
-  <tr className={cn("transition-colors hover:bg-surface-3", className)} {...rest}>
+  <tr className={cn("transition-colors hover:bg-surface-2", className)} {...rest}>
     {children}
   </tr>
 );

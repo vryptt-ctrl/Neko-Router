@@ -17,7 +17,6 @@ pub struct OptimizationSettings {
     pub https_only: bool,
     pub request_timeout_seconds: i64,
     pub model_prefix_enabled: bool,
-    pub default_context_window: i64,
 }
 
 impl Default for OptimizationSettings {
@@ -31,7 +30,6 @@ impl Default for OptimizationSettings {
             https_only: false,
             request_timeout_seconds: 0,
             model_prefix_enabled: true,
-            default_context_window: crate::services::model_limits::DEFAULT_CONTEXT_WINDOW,
         }
     }
 }
@@ -53,7 +51,6 @@ pub struct OptimizationPatch {
     pub https_only: Option<bool>,
     pub request_timeout_seconds: Option<f64>,
     pub model_prefix_enabled: Option<bool>,
-    pub default_context_window: Option<f64>,
 }
 
 pub async fn update_settings(
@@ -93,13 +90,6 @@ pub async fn update_settings(
             if value { "1" } else { "0" }.into(),
         ));
     }
-    if let Some(value) = patch.default_context_window {
-        let window =
-            crate::services::model_limits::sanitize_context_window(value.max(0.0).floor() as i64)
-                .unwrap_or(crate::services::model_limits::DEFAULT_CONTEXT_WINDOW);
-        writes.push(("opt_default_context_window", window.to_string()));
-    }
-
     for (key, value) in writes {
         settings_repo::upsert(pool, key, &value).await?;
     }
@@ -360,10 +350,5 @@ pub async fn get_settings(pool: &SqlitePool) -> OptimizationSettings {
             .get("opt_model_prefix_enabled")
             .map(|v| v != "0")
             .unwrap_or(true),
-        default_context_window: crate::services::model_limits::sanitize_context_window(parse_i64(
-            map.get("opt_default_context_window"),
-            crate::services::model_limits::DEFAULT_CONTEXT_WINDOW,
-        ))
-        .unwrap_or(crate::services::model_limits::DEFAULT_CONTEXT_WINDOW),
     }
 }

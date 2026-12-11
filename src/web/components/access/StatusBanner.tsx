@@ -7,12 +7,13 @@ interface AccessStatusBannerProps {
 
 export const AccessStatusBanner: React.FC<AccessStatusBannerProps> = ({ status }) => (
   <div
-    className={`p-3 rounded-md text-xs flex items-center space-x-2 ${status.success ? "bg-success-bg border border-success-border text-success-fg" : "bg-danger-bg border border-danger-border text-danger-fg"}`}
+    role="status"
+    className="flex items-center gap-2 rounded-control border border-line bg-surface-2 px-3 py-2 text-meta text-fg"
   >
     {status.success ? (
-      <CheckCircle2 className="w-4 h-4 shrink-0" />
+      <CheckCircle2 className="h-4 w-4 shrink-0 text-success-fg" />
     ) : (
-      <AlertTriangle className="w-4 h-4 shrink-0" />
+      <AlertTriangle className="h-4 w-4 shrink-0 text-danger-fg" />
     )}
     <span>{status.message}</span>
   </div>

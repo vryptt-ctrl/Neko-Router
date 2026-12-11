@@ -26,51 +26,53 @@ const TopbarComponent: React.FC<TopbarProps> = ({
   onNavigate,
 }) => {
   return (
-    <header className="sticky top-0 z-30 w-full h-14 border-b border-line-subtle topbar-surface flex items-center shrink-0">
-      <div className="w-full px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-3">
-        {/* Left: sidebar toggles + breadcrumb */}
-        <div className="flex items-center gap-2 min-w-0">
+    <header className="topbar-surface sticky top-0 z-30 flex h-12 w-full shrink-0 items-center border-b border-line-subtle">
+      <div className="flex w-full items-center justify-between gap-3 px-3 sm:px-4 lg:px-6">
+        {/* Left: navigation toggles + mobile page title */}
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={onOpenSidebar}
-            className="lg:hidden p-1.5 rounded-md text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors"
+            className="rounded-control p-1.5 text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg lg:hidden"
             aria-label="Open sidebar"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="h-4 w-4" />
           </button>
 
           <button
             type="button"
             onClick={onToggleCollapsed}
-            className="hidden lg:inline-flex p-1.5 rounded-md text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors"
+            className="hidden rounded-control p-1.5 text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg lg:inline-flex"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <PanelLeftOpen className="w-4 h-4" />
+              <PanelLeftOpen className="h-4 w-4" />
             ) : (
-              <PanelLeftClose className="w-4 h-4" />
+              <PanelLeftClose className="h-4 w-4" />
             )}
           </button>
 
-          <div className="flex items-center gap-1.5 text-[11px] min-w-0">
-            <span className="text-fg-subtle hidden sm:inline">{group}</span>
-            <span className="text-fg-disabled hidden sm:inline">/</span>
-            <span className="text-fg-muted font-medium truncate">{title}</span>
+          {/* The page itself renders the full title; the topbar only needs it
+              on mobile, where the sidebar is hidden. */}
+          <div className="flex min-w-0 items-center gap-1.5 text-meta lg:hidden">
+            <span className="hidden text-fg-subtle sm:inline">{group}</span>
+            <span className="hidden text-fg-disabled sm:inline">/</span>
+            <span className="truncate font-medium text-fg-muted">{title}</span>
           </div>
         </div>
 
         {/* Right: quick actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <a
             href="/swagger"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-medium text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-control px-2 py-1.5 text-meta font-medium text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg"
             aria-label="OpenAPI Docs"
             title="OpenAPI Docs"
           >
-            <BookOpen className="w-4 h-4" />
+            <BookOpen className="h-4 w-4" />
             <span className="hidden md:inline">Docs</span>
           </a>
 

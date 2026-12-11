@@ -20,6 +20,11 @@ interface HeaderProps {
   onLogout: () => void;
 }
 
+const tabButtonClass = (isActive: boolean) =>
+  `flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2.5 text-body-sm font-medium transition-colors ${
+    isActive ? "bg-brand-subtle text-brand-300" : "text-fg-muted hover:bg-surface-2 hover:text-fg"
+  }`;
+
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
   setActiveTab,
@@ -36,35 +41,37 @@ export const Header: React.FC<HeaderProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-line topbar-surface [--topbar-surface-bg:var(--bg-base)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+    <header className="sticky top-0 z-40 w-full border-b border-line bg-canvas">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between gap-4">
           {/* Brand */}
-          <div className="flex items-center space-x-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <img
               src="/android-chrome-192x192.png"
               alt="Neko-Router"
-              width={40}
-              height={40}
+              width={32}
+              height={32}
               decoding="async"
-              className="w-10 h-10 rounded-xl shadow-sm"
+              className="h-8 w-8 shrink-0 rounded-control border border-line"
             />
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="font-bold text-lg tracking-tight text-fg">
-                  Neko<span className="text-fg-muted font-light">Router</span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="truncate text-section font-semibold tracking-tight text-fg">
+                  Neko<span className="font-light text-fg-muted">Router</span>
                 </span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-success-bg text-success-fg border border-success-border">
-                  <Radio className="w-2.5 h-2.5 mr-1 animate-pulse" />
-                  GATEWAY
+                <span className="inline-flex shrink-0 items-center gap-1 text-micro font-medium uppercase tracking-wider text-success-fg">
+                  <Radio className="h-2.5 w-2.5 animate-pulse" />
+                  Gateway
                 </span>
               </div>
-              <p className="text-xs text-fg-subtle hidden sm:block">Ultra-low latency AI proxy</p>
+              <p className="hidden text-micro text-fg-subtle sm:block">
+                Ultra-low latency AI proxy
+              </p>
             </div>
           </div>
 
           {/* Nav Tabs */}
-          <nav className="hidden md:flex items-center space-x-1">
+          <nav className="hidden items-center gap-1 md:flex">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -73,9 +80,9 @@ export const Header: React.FC<HeaderProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-surface-2 text-fg font-semibold" : "text-fg-subtle hover:text-fg hover:bg-surface-2"}`}
+                  className={tabButtonClass(isActive)}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="h-3.5 w-3.5" />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -83,15 +90,15 @@ export const Header: React.FC<HeaderProps> = ({
           </nav>
 
           {/* Right actions */}
-          <div className="flex items-center space-x-2">
+          <div className="flex shrink-0 items-center gap-1">
             <a
               href="/swagger"
               target="_blank"
               rel="noreferrer"
-              className="hidden sm:flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium text-fg-muted border border-line rounded-lg hover:bg-surface-2 transition-colors"
+              className="hidden h-8 items-center gap-1.5 rounded-control border border-line px-2.5 text-meta font-medium text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg sm:inline-flex"
               title="Open OpenAPI / Swagger Docs"
             >
-              <BookOpen className="w-3.5 h-3.5" />
+              <BookOpen className="h-3.5 w-3.5" />
               <span>Swagger API</span>
             </a>
 
@@ -99,26 +106,27 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={toggleTheme}
-              className="p-2 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-2 transition-colors"
+              className="grid h-8 w-8 place-items-center rounded-control text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
               aria-label="Toggle theme"
             >
-              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
             {/* Logout */}
             <button
               type="button"
               onClick={onLogout}
-              className="p-2 rounded-lg text-fg-subtle hover:text-danger-fg hover:bg-danger-bg transition-colors"
+              className="grid h-8 w-8 place-items-center rounded-control text-fg-subtle transition-colors hover:bg-danger-bg hover:text-danger-fg"
+              aria-label="Lock / Logout"
               title="Lock / Logout"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="h-4 w-4" />
             </button>
           </div>
         </div>
 
         {/* Mobile Navigation Tabs */}
-        <div className="flex md:hidden overflow-x-auto py-2 space-x-1 border-t border-line no-scrollbar">
+        <div className="no-scrollbar flex gap-1 overflow-x-auto py-2 md:hidden">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -127,9 +135,9 @@ export const Header: React.FC<HeaderProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs whitespace-nowrap font-medium transition-colors ${isActive ? "bg-surface-2 text-fg" : "text-fg-subtle hover:bg-surface-2"}`}
+                className={tabButtonClass(isActive)}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="h-3.5 w-3.5" />
                 <span>{tab.label}</span>
               </button>
             );

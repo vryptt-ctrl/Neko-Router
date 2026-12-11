@@ -1,12 +1,14 @@
-import { Key, Terminal } from "lucide-react";
+import { Key, Plus, Terminal } from "lucide-react";
 import type React from "react";
-import { Badge, Button, Card } from "../ui";
+import { Button, Card, PageHeader } from "../ui";
 
 interface KeysHeaderProps {
   activeSubTab: "secret-keys" | "router-keys";
   setActiveSubTab: (tab: "secret-keys" | "router-keys") => void;
   secretKeysCount: number;
   routerApiKeysCount: number;
+  onCreateSecretKey?: () => void;
+  onCreateRouterKey?: () => void;
 }
 
 export const KeysHeader: React.FC<KeysHeaderProps> = ({
@@ -14,93 +16,119 @@ export const KeysHeader: React.FC<KeysHeaderProps> = ({
   setActiveSubTab,
   secretKeysCount,
   routerApiKeysCount,
+  onCreateSecretKey,
+  onCreateRouterKey,
 }) => (
   <>
-    {/* Top Header & Sub-tab Selector */}
-    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight text-fg">Endpoint & Keys</h2>
-        <p className="text-xs text-fg-subtle">
-          Manage Router Integration API Keys and AI Proxy Secret Keys independently with a 1-to-many
-          relationship.
-        </p>
-      </div>
-
-      {/* Sub-tab Pills */}
-      <div className="flex items-center space-x-2">
-        <div className="flex items-center p-1 rounded-lg bg-surface-3 border border-line text-xs">
+    <PageHeader
+      title="Endpoint & Keys"
+      description="Manage Router Integration API Keys and AI Proxy Secret Keys independently with a 1-to-many relationship."
+      actions={
+        <>
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
-            onClick={() => setActiveSubTab("secret-keys")}
-            className={`h-auto gap-2 rounded-md px-3.5 py-1.5 font-semibold transition-all ${
+            onClick={onCreateRouterKey}
+            aria-label="Create router key"
+          >
+            <Terminal className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Create router key</span>
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={onCreateSecretKey}
+            aria-label="Create secret key"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Create secret key</span>
+          </Button>
+        </>
+      }
+    >
+      <div className="inline-flex items-center gap-0.5 rounded-control border border-line bg-surface-2 p-0.5">
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={activeSubTab === "secret-keys"}
+          onClick={() => setActiveSubTab("secret-keys")}
+          className={`gap-1.5 rounded-control px-2.5 text-meta font-medium ${
+            activeSubTab === "secret-keys"
+              ? "bg-surface-1 text-fg hover:bg-surface-1"
+              : "text-fg-subtle hover:bg-transparent hover:text-fg"
+          }`}
+        >
+          <Key className="h-3.5 w-3.5" />
+          <span>Secret keys</span>
+          <span
+            className={`rounded px-1.5 py-0.5 font-mono text-micro tabular-nums ${
               activeSubTab === "secret-keys"
-                ? "bg-surface-2 text-fg shadow-xs hover:bg-surface-2"
-                : "text-fg-subtle hover:bg-transparent hover:text-fg"
+                ? "bg-surface-3 text-fg-muted"
+                : "bg-surface-2 text-fg-subtle"
             }`}
           >
-            <Key className="w-3.5 h-3.5" />
-            <span>Secret Keys (AI Proxy)</span>
-            <Badge tone="brand" className="ml-1 px-1.5 py-0.2 font-bold">
-              {secretKeysCount}
-            </Badge>
-          </Button>
+            {secretKeysCount}
+          </span>
+        </Button>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setActiveSubTab("router-keys")}
-            className={`h-auto gap-2 rounded-md px-3.5 py-1.5 font-semibold transition-all ${
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={activeSubTab === "router-keys"}
+          onClick={() => setActiveSubTab("router-keys")}
+          className={`gap-1.5 rounded-control px-2.5 text-meta font-medium ${
+            activeSubTab === "router-keys"
+              ? "bg-surface-1 text-fg hover:bg-surface-1"
+              : "text-fg-subtle hover:bg-transparent hover:text-fg"
+          }`}
+        >
+          <Terminal className="h-3.5 w-3.5" />
+          <span>Router keys</span>
+          <span
+            className={`rounded px-1.5 py-0.5 font-mono text-micro tabular-nums ${
               activeSubTab === "router-keys"
-                ? "bg-surface-2 text-fg shadow-xs hover:bg-surface-2"
-                : "text-fg-subtle hover:bg-transparent hover:text-fg"
+                ? "bg-surface-3 text-fg-muted"
+                : "bg-surface-2 text-fg-subtle"
             }`}
           >
-            <Terminal className="w-3.5 h-3.5" />
-            <span>API Keys (Router Integration)</span>
-            <Badge tone="success" className="ml-1 px-1.5 py-0.2 font-bold">
-              {routerApiKeysCount}
-            </Badge>
-          </Button>
+            {routerApiKeysCount}
+          </span>
+        </Button>
+      </div>
+    </PageHeader>
+
+    <Card className="grid gap-4 p-4 md:grid-cols-2">
+      <div className="flex items-start gap-3">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-brand-subtle text-brand-300">
+          <Key className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 space-y-1">
+          <p className="text-body-sm font-semibold text-fg">
+            Secret keys <code className="font-mono text-micro text-fg-muted">sk-neko-...</code>
+          </p>
+          <p className="text-meta leading-relaxed text-fg-subtle">
+            Used by AI clients and SDKs (OpenAI, Anthropic, Cursor, Cline) against{" "}
+            <code className="font-mono text-micro text-fg-muted">/v1/chat/completions</code>,{" "}
+            <code className="font-mono text-micro text-fg-muted">/v1/messages</code> and{" "}
+            <code className="font-mono text-micro text-fg-muted">/v1/models</code>. Each secret key
+            is owned by one API key.
+          </p>
         </div>
       </div>
-    </div>
 
-    {/* Conceptual Separation Explainer Card */}
-    <Card className="p-3.5 rounded-xl bg-surface-2 text-xs text-fg-muted shadow-none">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="flex items-start space-x-2.5">
-          <div className="p-1.5 rounded-md bg-brand-subtle text-brand-300 shrink-0">
-            <Key className="w-4 h-4" />
-          </div>
-          <div>
-            <span className="font-bold text-fg">
-              Secret Keys (<code className="font-mono text-[11px]">sk-neko-...</code>)
-            </span>
-            <p className="text-[11px] text-fg-subtle mt-0.5 leading-relaxed">
-              Used strictly by AI clients & SDKs (OpenAI, Anthropic, Cursor, Cline) to query{" "}
-              <code className="font-mono">/v1/chat/completions</code>,{" "}
-              <code className="font-mono">/v1/messages</code>, and{" "}
-              <code className="font-mono">/v1/models</code>. Each secret key is strictly owned by
-              one API Key.
-            </p>
-          </div>
+      <div className="flex items-start gap-3">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-surface-3 text-fg-muted">
+          <Terminal className="h-4 w-4" />
         </div>
-
-        <div className="flex items-start space-x-2.5">
-          <div className="p-1.5 rounded-md bg-success-bg text-success-fg shrink-0">
-            <Terminal className="w-4 h-4" />
-          </div>
-          <div>
-            <span className="font-bold text-fg">
-              Router API Keys (<code className="font-mono text-[11px]">nr-api-...</code>)
-            </span>
-            <p className="text-[11px] text-fg-subtle mt-0.5 leading-relaxed">
-              Used strictly to authenticate against Neko-Router's programmatic management API (
-              <code className="font-mono">/api/...</code>). One Router API Key can own and manage
-              multiple Secret Keys.
-            </p>
-          </div>
+        <div className="min-w-0 space-y-1">
+          <p className="text-body-sm font-semibold text-fg">
+            Router keys <code className="font-mono text-micro text-fg-muted">nr-api-...</code>
+          </p>
+          <p className="text-meta leading-relaxed text-fg-subtle">
+            Authenticate against Neko-Router&apos;s programmatic management API (
+            <code className="font-mono text-micro text-fg-muted">/api/...</code>). One router key
+            can own and manage multiple secret keys.
+          </p>
         </div>
       </div>
     </Card>

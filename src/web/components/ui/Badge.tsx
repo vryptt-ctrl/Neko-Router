@@ -21,7 +21,7 @@ export interface BadgeProps {
 export const Badge: React.FC<BadgeProps> = ({ tone = "neutral", className, children }) => (
   <span
     className={cn(
-      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-none",
+      "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-micro font-medium leading-none",
       TONES[tone],
       className,
     )}

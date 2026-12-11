@@ -7,7 +7,6 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Loader2,
   Plus,
   RefreshCw,
   Rocket,
@@ -20,7 +19,23 @@ import {
 } from "lucide-react";
 import type React from "react";
 import type { UpstreamKeyEntryItem, UpstreamKeyItem } from "../../lib/api";
-import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Textarea, Toggle } from "../ui";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Field,
+  IconButton,
+  Input,
+  SkeletonRows,
+  TableBody,
+  TableHead,
+  TableShell,
+  Td,
+  Textarea,
+  Th,
+  Toggle,
+  Tr,
+} from "../ui";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { Modal } from "../ui/Modal";
 import { GithubIcon, OpenAIIcon } from "./icons";
@@ -158,7 +173,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
       onClose={onClose}
       ariaLabel={`${upstream.name} connections`}
       maxWidth="max-w-3xl"
-      className="flex flex-col overflow-hidden max-h-[88vh] shadow-2xl rounded-2xl border border-line"
+      className="flex max-h-[88vh] flex-col overflow-hidden"
     >
       {(() => {
         const isCopilotProvider =
@@ -174,29 +189,27 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
           Boolean(upstream.baseUrl?.includes("chatgpt.com/backend-api/codex"));
 
         const isAccountProvider = isCopilotProvider || isAntigravityProvider || isCodexProvider;
+        const activeCount = connectionsList.filter((k) => k.isActive).length;
 
         return (
           <>
-            {/* Clean Header with Logo, Title, Badge & Close Button */}
-            <div className="flex items-start justify-between pb-3.5 border-b border-line">
-              <div className="flex items-center space-x-3 min-w-0">
-                <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border shadow-xs ${isCopilotProvider ? "bg-surface-2 border-line text-fg" : isAntigravityProvider ? "bg-brand-subtle border-brand-500 text-fg" : isCodexProvider ? "bg-success-solid border-success-border text-fg-inverse" : "bg-surface-3 border-line text-fg"}`}
-                >
+            <div className="flex items-start justify-between gap-3 border-b border-line pb-3.5">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-fg-muted">
                   {isCopilotProvider ? (
-                    <GithubIcon className="w-5 h-5 text-fg" />
+                    <GithubIcon className="h-4 w-4" />
                   ) : isAntigravityProvider ? (
-                    <Rocket className="w-5 h-5 text-brand-300" />
+                    <Rocket className="h-4 w-4" />
                   ) : isCodexProvider ? (
-                    <OpenAIIcon className="w-5 h-5 text-success-fg" />
+                    <OpenAIIcon className="h-4 w-4" />
                   ) : (
-                    <KeyRound className="w-5 h-5 text-brand-400" />
+                    <KeyRound className="h-4 w-4" />
                   )}
                 </div>
 
                 <div className="min-w-0">
-                  <div className="flex items-center space-x-2">
-                    <h3 className="text-base font-bold text-fg truncate">
+                  <div className="flex items-center gap-2">
+                    <h3 className="truncate text-body font-semibold text-fg">
                       {isCopilotProvider
                         ? "GitHub Copilot Accounts"
                         : isAntigravityProvider
@@ -205,18 +218,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
                             ? "OpenAI Codex Accounts"
                             : `${upstream.name} Keys`}
                     </h3>
-                    <Badge
-                      tone={
-                        isCopilotProvider
-                          ? "neutral"
-                          : isAntigravityProvider
-                            ? "brand"
-                            : isCodexProvider
-                              ? "success"
-                              : "neutral"
-                      }
-                      className="uppercase tracking-wider shrink-0"
-                    >
+                    <Badge tone="neutral" className="shrink-0 uppercase tracking-wider">
                       {isCopilotProvider
                         ? "OAuth Device Flow"
                         : isAntigravityProvider
@@ -226,20 +228,21 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
                             : upstream.provider}
                     </Badge>
                   </div>
-                  <div className="flex items-center space-x-2 text-xs text-fg-subtle mt-0.5">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro text-fg-subtle">
                     <span className="font-medium text-fg-muted">{upstream.name}</span>
-                    <span>•</span>
-                    <span className="inline-flex items-center">
-                      <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1.5 animate-pulse" />
-                      {connectionsList.filter((k) => k.isActive).length} of {connectionsList.length}{" "}
+                    <span aria-hidden="true">•</span>
+                    <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 rounded-full ${activeCount > 0 ? "bg-success-solid" : "bg-fg-disabled"}`}
+                      />
+                      {activeCount} of {connectionsList.length}{" "}
                       {isAccountProvider ? "accounts active" : "keys active"}
                     </span>
                     {!isAccountProvider && upstream.baseUrl && (
                       <>
-                        <span>•</span>
-                        <span className="font-mono text-[11px] truncate max-w-[200px]">
-                          {upstream.baseUrl}
-                        </span>
+                        <span aria-hidden="true">•</span>
+                        <span className="max-w-[240px] truncate font-mono">{upstream.baseUrl}</span>
                       </>
                     )}
                   </div>
@@ -248,28 +251,28 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
 
               <IconButton
                 label="Close"
-                icon={<X className="w-4 h-4" />}
+                icon={<X className="h-4 w-4" />}
                 variant="ghost"
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-3"
+                className="shrink-0"
               />
             </div>
 
-            {/* Balanced Toolbar: Pool Controls on Left, Account Actions on Right */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 py-3 border-b border-line">
-              <div className="flex items-center space-x-2 shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-3">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   onClick={onToggleRoundRobin}
-                  className={`gap-1.5 whitespace-nowrap ${upstream.roundRobin !== false ? "bg-success-bg border-success-border text-success-fg hover:bg-success-bg" : "bg-surface-3 text-fg-subtle"}`}
+                  className="gap-1.5 whitespace-nowrap"
                   title="Toggle round-robin load balancing across active keys"
                 >
-                  <RotateCw className="w-3 h-3" />
+                  <RotateCw className="h-3 w-3" />
                   <span>Round-Robin: {upstream.roundRobin !== false ? "ON" : "OFF"}</span>
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${upstream.roundRobin !== false ? "bg-success-solid shadow-xs shadow-[0_0_6px_var(--success-border)]" : "bg-surface-4"}`}
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${upstream.roundRobin !== false ? "bg-success-solid" : "bg-fg-disabled"}`}
                   />
                 </Button>
 
@@ -280,11 +283,9 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
                   onClick={onTestAll}
                   disabled={testingOneByOne || connectionsList.length === 0}
                   className="gap-1.5 whitespace-nowrap"
-                  title="Sequentially ping and verify every key/account in this pool"
+                  title="Sequentially ping and verify every key or account in this pool"
                 >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 ${testingOneByOne ? "animate-spin text-brand-400" : ""}`}
-                  />
+                  <RefreshCw className={`h-3.5 w-3.5 ${testingOneByOne ? "animate-spin" : ""}`} />
                   <span>{testingOneByOne ? "Testing..." : "Test All"}</span>
                 </Button>
 
@@ -293,15 +294,17 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
                   variant="secondary"
                   size="sm"
                   onClick={() => onOpenModels()}
-                  className="gap-1.5 whitespace-nowrap text-fg-muted hover:border-brand-500"
+                  className="gap-1.5 whitespace-nowrap"
                   title="Manage models for this provider"
                 >
-                  <Cpu className="w-3.5 h-3.5 text-brand-300" />
-                  <span>Models ({upstream.totalModelsCount || upstream.models?.length || 0})</span>
+                  <Cpu className="h-3.5 w-3.5" />
+                  <span className="font-mono tabular-nums">
+                    Models ({upstream.totalModelsCount || upstream.models?.length || 0})
+                  </span>
                 </Button>
               </div>
 
-              <div className="flex items-center space-x-2 shrink-0">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="secondary"
@@ -312,10 +315,11 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
                     setMassImportError("");
                     setMassImportSuccess("");
                   }}
-                  className={`gap-1.5 whitespace-nowrap ${isMassImportOpen ? "border-brand-500 text-brand-400" : "text-fg-subtle"}`}
+                  className="gap-1.5 whitespace-nowrap"
+                  aria-pressed={isMassImportOpen}
                   title="Import multiple credentials in bulk"
                 >
-                  <UploadCloud className="w-3.5 h-3.5" />
+                  <UploadCloud className="h-3.5 w-3.5" />
                   <span>Bulk Import</span>
                 </Button>
 
@@ -327,24 +331,25 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
                     setIsAddingConnection(!isAddingConnection);
                     setIsMassImportOpen(false);
                   }}
-                  className={`gap-1.5 whitespace-nowrap ${isAddingConnection ? "border-brand-500 text-brand-400" : "text-fg-subtle"}`}
+                  className="gap-1.5 whitespace-nowrap"
+                  aria-pressed={isAddingConnection}
                   title="Add account token or key manually"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="h-3.5 w-3.5" />
                   <span>{isAccountProvider ? "Manual Token" : "Add Key"}</span>
                 </Button>
 
                 {isCopilotProvider && (
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="primary"
                     size="sm"
                     onClick={() => onStartCopilotOAuth()}
-                    className="gap-1.5 font-bold whitespace-nowrap"
-                    title="Connect a GitHub account via OAuth Device Flow"
+                    className="gap-1.5 whitespace-nowrap"
+                    title="Connect a GitHub account via OAuth device flow"
                   >
-                    <GithubIcon className="w-3.5 h-3.5" />
-                    <span>+ Connect GitHub</span>
+                    <GithubIcon className="h-3.5 w-3.5" />
+                    <span>Connect GitHub</span>
                   </Button>
                 )}
                 {isAntigravityProvider && (
@@ -353,11 +358,11 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
                     variant="primary"
                     size="sm"
                     onClick={() => onStartAntigravityOAuth()}
-                    className="gap-1.5 font-bold whitespace-nowrap"
+                    className="gap-1.5 whitespace-nowrap"
                     title="Connect a Google account via OAuth"
                   >
-                    <Rocket className="w-3.5 h-3.5" />
-                    <span>+ Connect Google</span>
+                    <Rocket className="h-3.5 w-3.5" />
+                    <span>Connect Google</span>
                   </Button>
                 )}
                 {isCodexProvider && (
@@ -366,11 +371,11 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
                     variant="primary"
                     size="sm"
                     onClick={() => onStartCodexOAuth()}
-                    className="gap-1.5 bg-success-solid font-bold text-fg-inverse whitespace-nowrap hover:bg-success-solid"
+                    className="gap-1.5 whitespace-nowrap"
                     title="Connect an OpenAI account via OAuth"
                   >
-                    <OpenAIIcon className="w-3.5 h-3.5" />
-                    <span>+ Connect OpenAI</span>
+                    <OpenAIIcon className="h-3.5 w-3.5" />
+                    <span>Connect OpenAI</span>
                   </Button>
                 )}
               </div>
@@ -379,18 +384,19 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
         );
       })()}
 
-      {/* Mass Import Keys Box */}
       {isMassImportOpen && (
         <form
           onSubmit={onMassImport}
-          className="my-3 p-3.5 rounded-xl border border-brand-500 bg-brand-subtle space-y-3"
+          className="mt-3 space-y-3 rounded-card border border-line bg-surface-2 p-3.5"
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <UploadCloud className="w-4 h-4 text-brand-400" />
-              <span className="text-xs font-bold text-fg">Mass Import Accounts / Keys</span>
-              <Badge tone="brand" className="font-bold">
-                ⚡ {detectedKeysCount} keys detected
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <UploadCloud className="h-4 w-4 shrink-0 text-fg-subtle" />
+              <span className="truncate text-body-sm font-semibold text-fg">
+                Mass import accounts / keys
+              </span>
+              <Badge tone="neutral" className="shrink-0 font-mono tabular-nums">
+                {detectedKeysCount} detected
               </Badge>
             </div>
             <Button
@@ -398,21 +404,21 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
               variant="ghost"
               size="sm"
               onClick={() => setIsMassImportOpen(false)}
-              className="h-auto p-0 text-xs text-fg-subtle hover:bg-transparent hover:text-fg-muted"
+              className="shrink-0"
             >
               Cancel
             </Button>
           </div>
 
           {massImportError && (
-            <div className="text-[11px] text-danger-fg bg-danger-bg border border-danger-border p-2 rounded">
+            <div className="rounded-control border border-danger-border bg-danger-bg px-2 py-1.5 text-micro text-danger-fg">
               {massImportError}
             </div>
           )}
 
           {massImportSuccess && (
-            <div className="text-[11px] text-success-fg bg-success-bg border border-success-border p-2 rounded flex items-center space-x-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <div className="flex items-center gap-1.5 rounded-control border border-success-border bg-success-bg px-2 py-1.5 text-micro text-success-fg">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
               <span>{massImportSuccess}</span>
             </div>
           )}
@@ -430,18 +436,18 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
               placeholder={
                 upstream.name.toLowerCase().includes("copilot") ||
                 upstream.baseUrl?.includes("githubcopilot.com")
-                  ? "@user1:ghu_...\n@user2:ghu_...\natau paste token ghu_... langsung per baris..."
-                  : "Paste hundreds of keys here (one key per line, or comma-separated, or Label: Key)\nsk-proj-abc123456789...\nsk-proj-def987654321...\nBackup Key 3: sk-proj-111..."
+                  ? "@user1:ghu_...\n@user2:ghu_...\nor paste ghu_ tokens directly, one per line..."
+                  : "Paste hundreds of keys here (one key per line, comma-separated, or Label: Key)\nsk-proj-abc123456789...\nsk-proj-def987654321...\nBackup Key 3: sk-proj-111..."
               }
-              className="bg-surface-3 font-mono"
+              className="bg-canvas font-mono"
             />
-            <p className="text-[10px] text-fg-subtle mt-1">
-              Mendukung format <code>@user:ghu_token</code>, atau token langsung per baris.
+            <p className="mt-1 text-micro text-fg-subtle">
+              Supports <code>@user:ghu_token</code> or a raw token per line.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-            <Field label="Prefix / Default Label" htmlFor="mass-import-prefix">
+          <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-3">
+            <Field label="Prefix / default label" htmlFor="mass-import-prefix">
               <Input
                 id="mass-import-prefix"
                 type="text"
@@ -453,25 +459,25 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
               />
             </Field>
 
-            <div className="flex items-center space-x-3 pt-2 sm:pt-4">
-              <label className="flex items-center space-x-1.5 text-xs text-fg-muted cursor-pointer">
+            <div className="flex items-center gap-3 pt-2 sm:pt-4">
+              <label className="flex cursor-pointer items-center gap-1.5 text-meta text-fg-muted">
                 <input
                   type="checkbox"
                   checked={massImportActive}
                   onChange={(e) => setMassImportActive(e.target.checked)}
-                  className="rounded"
+                  className="h-3.5 w-3.5 cursor-pointer rounded border-line accent-brand-500"
                 />
                 <span>Active by default</span>
               </label>
             </div>
 
-            <div className="flex items-center space-x-3 pt-2 sm:pt-4">
-              <label className="flex items-center space-x-1.5 text-xs text-fg-muted cursor-pointer">
+            <div className="flex items-center gap-3 pt-2 sm:pt-4">
+              <label className="flex cursor-pointer items-center gap-1.5 text-meta text-fg-muted">
                 <input
                   type="checkbox"
                   checked={massImportSkipDuplicates}
                   onChange={(e) => setMassImportSkipDuplicates(e.target.checked)}
-                  className="rounded"
+                  className="h-3.5 w-3.5 cursor-pointer rounded border-line accent-brand-500"
                 />
                 <span>Skip duplicates</span>
               </label>
@@ -484,13 +490,13 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
               variant="primary"
               disabled={massImportLoading || detectedKeysCount === 0}
               loading={massImportLoading}
-              className="gap-1.5 font-semibold"
+              className="gap-1.5"
             >
               {massImportLoading ? (
                 <span>Importing...</span>
               ) : (
                 <>
-                  <UploadCloud className="w-3.5 h-3.5" />
+                  <UploadCloud className="h-3.5 w-3.5" />
                   <span>
                     Import {detectedKeysCount}{" "}
                     {upstream.name.toLowerCase().includes("copilot") ? "Accounts" : "Keys"}
@@ -502,42 +508,41 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
         </form>
       )}
 
-      {/* Inline Add Key Box */}
       {isAddingConnection && (
         <form
           onSubmit={onSaveNewConnection}
-          className="my-3 p-3.5 rounded-xl border border-brand-500 bg-brand-subtle space-y-2.5"
+          className="mt-3 space-y-2.5 rounded-card border border-line bg-surface-2 p-3.5"
         >
-          <div className="text-xs font-bold text-fg flex items-center justify-between">
-            <span>
+          <div className="flex items-center justify-between gap-2 text-body-sm font-semibold text-fg">
+            <span className="truncate">
               {upstream.name.toLowerCase().includes("copilot")
-                ? "Add GitHub Copilot Account (Token)"
-                : "Add New Connection Key"}
+                ? "Add GitHub Copilot account (token)"
+                : "Add new connection key"}
             </span>
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => setIsAddingConnection(false)}
-              className="h-auto p-0 text-xs text-fg-subtle hover:bg-transparent hover:text-fg-muted"
+              className="shrink-0"
             >
               Cancel
             </Button>
           </div>
 
           {addingConnError && (
-            <div className="text-[11px] text-danger-fg bg-danger-bg p-1.5 rounded">
+            <div className="rounded-control border border-danger-border bg-danger-bg px-2 py-1.5 text-micro text-danger-fg">
               {addingConnError}
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Input
               type="text"
               placeholder={
                 upstream.name.toLowerCase().includes("copilot")
-                  ? "GitHub Username (e.g. @octocat)"
-                  : "Key Label (e.g. Backup Key)"
+                  ? "GitHub username (e.g. @octocat)"
+                  : "Key label (e.g. Backup Key)"
               }
               value={newConnName}
               onChange={(e) => setNewConnName(e.target.value)}
@@ -547,8 +552,8 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
               required
               placeholder={
                 upstream.name.toLowerCase().includes("copilot")
-                  ? "GitHub User Token (ghu_...)"
-                  : "API Key (sk-...)"
+                  ? "GitHub user token (ghu_...)"
+                  : "API key (sk-...)"
               }
               value={newConnKey}
               onChange={(e) => setNewConnKey(e.target.value)}
@@ -556,28 +561,27 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-between pt-1">
-            <label className="flex items-center space-x-1.5 text-xs text-fg-subtle cursor-pointer">
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <label className="flex cursor-pointer items-center gap-1.5 text-meta text-fg-subtle">
               <input
                 type="checkbox"
                 checked={newConnActive}
                 onChange={(e) => setNewConnActive(e.target.checked)}
-                className="rounded"
+                className="h-3.5 w-3.5 cursor-pointer rounded border-line accent-brand-500"
               />
               <span>Active immediately</span>
             </label>
             <Button type="submit" variant="primary" size="sm">
-              {upstream.name.toLowerCase().includes("copilot") ? "Save Account" : "Save Key"}
+              {upstream.name.toLowerCase().includes("copilot") ? "Save account" : "Save key"}
             </Button>
           </div>
         </form>
       )}
 
-      {/* Multi-Key Selection Toolbar */}
       {connectionsList.length > 0 && (
-        <div className="flex items-center justify-between px-3 py-2 bg-surface-2 rounded-xl border border-line text-xs mt-2">
-          <div className="flex items-center space-x-2.5">
-            <label className="flex items-center space-x-2 cursor-pointer font-medium text-fg-muted select-none">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface-2 px-3 py-2 text-micro">
+          <div className="flex items-center gap-2.5">
+            <label className="flex cursor-pointer select-none items-center gap-2 font-medium text-fg-muted">
               <input
                 type="checkbox"
                 checked={
@@ -597,34 +601,34 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
                     setSelectedConnKeyIds(new Set());
                   }
                 }}
-                className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer"
+                className="h-3.5 w-3.5 cursor-pointer rounded border-line accent-brand-500"
               />
-              <span>Select All</span>
+              <span>Select all</span>
             </label>
             {selectedConnKeyIds.size > 0 && (
-              <Badge tone="brand" className="text-[11px] font-bold">
+              <Badge tone="neutral" className="font-mono tabular-nums">
                 {selectedConnKeyIds.size} of {connectionsList.length} selected
               </Badge>
             )}
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center gap-2">
             {selectedConnKeyIds.size > 0 ? (
               <Button
                 type="button"
-                variant="secondary"
+                variant="danger"
                 size="sm"
                 onClick={onDeleteSelected}
                 disabled={deletingBatch}
                 loading={deletingBatch}
-                className="gap-1.5 border-danger-border bg-danger-bg font-bold text-danger-fg hover:bg-danger-bg"
+                className="gap-1.5"
                 title="Delete all selected keys in one go"
               >
-                {!deletingBatch && <Trash2 className="w-3.5 h-3.5" />}
-                <span>Delete Selected ({selectedConnKeyIds.size})</span>
+                {!deletingBatch && <Trash2 className="h-3.5 w-3.5" />}
+                <span>Delete selected ({selectedConnKeyIds.size})</span>
               </Button>
             ) : (
-              <span className="text-[11px] text-fg-subtle">
+              <span className="font-mono tabular-nums text-fg-subtle">
                 {connectionsList.length} connection{connectionsList.length > 1 ? "s" : ""}
               </span>
             )}
@@ -632,139 +636,142 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
         </div>
       )}
 
-      {/* Connections Cards List */}
-      <div className="flex-1 overflow-y-auto min-h-[220px] max-h-[380px] border border-line rounded-xl p-2.5 space-y-2 mt-2">
+      <div className="mt-2 min-h-[220px] flex-1 overflow-auto rounded-card border border-line">
         {loadingConnections ? (
-          <div className="py-12 text-center text-xs text-fg-subtle flex items-center justify-center space-x-2">
-            <Loader2 className="w-4 h-4 animate-spin text-brand-400" />
-            <span>Loading connections...</span>
+          <div className="p-3">
+            <SkeletonRows rows={3} />
           </div>
         ) : connectionsList.length === 0 ? (
           <EmptyState
-            icon={<KeyRound className="w-7 h-7" />}
-            title="No credentials configured yet."
-            description="Connect your account via OAuth or add a token/key above to activate this provider."
+            icon={<KeyRound className="h-7 w-7" />}
+            title="No credentials configured yet"
+            description="Connect an account via OAuth or add a token/key above to activate this provider."
           />
         ) : (
-          connectionsList.map((conn, idx) => {
-            const testInfo = keyTestStatus[conn.id];
-            const isCop =
-              upstream.name.toLowerCase().includes("copilot") ||
-              Boolean(upstream.baseUrl?.includes("githubcopilot.com"));
-            const isAnti =
-              upstream.name.toLowerCase().includes("antigravity") ||
-              Boolean(upstream.baseUrl?.includes("cloudcode-pa.googleapis.com"));
-            const isCdx =
-              upstream.name.toLowerCase().includes("codex") ||
-              Boolean(upstream.baseUrl?.includes("chatgpt.com/backend-api/codex"));
-            const isAcc = isCop || isAnti || isCdx;
+          <TableShell>
+            <TableHead>
+              <Tr className="hover:bg-transparent">
+                <Th className="w-10">
+                  <span className="sr-only">Select</span>
+                </Th>
+                <Th>Account / key</Th>
+                <Th>Credential</Th>
+                <Th>Test</Th>
+                <Th>Active</Th>
+                <Th className="text-right">Actions</Th>
+              </Tr>
+            </TableHead>
+            <TableBody>
+              {connectionsList.map((conn, idx) => {
+                const testInfo = keyTestStatus[conn.id];
+                const isCop =
+                  upstream.name.toLowerCase().includes("copilot") ||
+                  Boolean(upstream.baseUrl?.includes("githubcopilot.com"));
+                const isAnti =
+                  upstream.name.toLowerCase().includes("antigravity") ||
+                  Boolean(upstream.baseUrl?.includes("cloudcode-pa.googleapis.com"));
+                const isCdx =
+                  upstream.name.toLowerCase().includes("codex") ||
+                  Boolean(upstream.baseUrl?.includes("chatgpt.com/backend-api/codex"));
+                const isAcc = isCop || isAnti || isCdx;
 
-            return (
-              <Card
-                key={conn.id}
-                className={`p-3 rounded-xl border transition-all ${conn.isActive ? "skeuo-card-subtle border-line bg-surface-2 shadow-xs" : "bg-surface-2 border-dashed border-line opacity-60 shadow-none"}`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center space-x-2.5 min-w-0 flex-1">
-                    <input
-                      type="checkbox"
-                      checked={selectedConnKeyIds.has(conn.id)}
-                      onChange={(e) => {
-                        e.stopPropagation();
-                        setSelectedConnKeyIds((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(conn.id)) {
-                            next.delete(conn.id);
-                          } else {
-                            next.add(conn.id);
-                          }
-                          return next;
-                        });
-                      }}
-                      className="rounded border-line text-brand-400 focus:ring-ring cursor-pointer shrink-0"
-                    />
-                    <div
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border shadow-xs ${isCop ? "bg-surface-3 text-fg border-line" : isAnti ? "bg-brand-subtle text-brand-300 border-brand-500" : isCdx ? "bg-success-solid text-success-fg border-success-border" : "bg-surface-3 text-fg border-line"}`}
-                    >
-                      {isCop ? (
-                        <GithubIcon className="w-4 h-4" />
-                      ) : isAnti ? (
-                        <Rocket className="w-4 h-4 text-brand-300" />
-                      ) : isCdx ? (
-                        <OpenAIIcon className="w-4 h-4 text-success-fg" />
-                      ) : (
-                        <KeyRound className="w-4 h-4" />
-                      )}
-                    </div>
+                return (
+                  <Tr key={conn.id}>
+                    <Td>
+                      <input
+                        type="checkbox"
+                        checked={selectedConnKeyIds.has(conn.id)}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          setSelectedConnKeyIds((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(conn.id)) {
+                              next.delete(conn.id);
+                            } else {
+                              next.add(conn.id);
+                            }
+                            return next;
+                          });
+                        }}
+                        className="h-3.5 w-3.5 cursor-pointer rounded border-line accent-brand-500"
+                      />
+                    </Td>
 
-                    <div className="min-w-0 flex-1">
-                      {editingKeyId === conn.id ? (
-                        <div className="flex items-center space-x-1.5 py-0.5">
-                          <Input
-                            type="text"
-                            value={editingKeyName}
-                            onChange={(e) => setEditingKeyName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") onSaveRenameKey(conn.id);
-                              if (e.key === "Escape") setEditingKeyId(null);
-                            }}
-                            className="h-auto border-brand-500 bg-surface-3 py-0.5 font-bold text-xs"
-                          />
-                          <IconButton
-                            label="Save Name"
-                            icon={<Check className="w-3.5 h-3.5" />}
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onSaveRenameKey(conn.id)}
-                            className="text-success-fg hover:bg-success-bg"
-                          />
-                          <IconButton
-                            label="Cancel"
-                            icon={<X className="w-3.5 h-3.5" />}
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setEditingKeyId(null)}
-                            className="text-fg-subtle hover:text-fg-muted"
-                          />
-                        </div>
-                      ) : (
-                        <div className="flex items-center space-x-1.5">
-                          <span className="font-bold text-xs text-fg truncate">
-                            {conn.name ||
-                              (isAnti
-                                ? `Antigravity Account #${idx + 1}`
-                                : isCop
-                                  ? `Copilot Account #${idx + 1}`
-                                  : isCdx
-                                    ? `Codex Account #${idx + 1}`
-                                    : `API Key #${idx + 1}`)}
-                          </span>
-                          <IconButton
-                            label="Rename account label"
-                            icon={<Edit3 className="w-3 h-3" />}
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onStartRenameKey(conn.id, conn.name || "")}
-                            className="h-auto w-auto p-0.5 text-fg-subtle opacity-70 hover:text-fg hover:opacity-100"
-                          />
-                          <Badge
-                            tone={conn.isActive ? "success" : "neutral"}
-                            className="font-semibold"
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${conn.isActive ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
-                            />
-                            {conn.isActive ? "active" : "disabled"}
-                          </Badge>
-                        </div>
-                      )}
-
-                      <div className="flex items-center space-x-2 mt-0.5 text-[11px] text-fg-subtle font-mono">
-                        <span className="text-[10px] text-fg-subtle">
-                          {isAcc ? `Account #${idx + 1}` : `API Key #${idx + 1}`}
+                    <Td>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-fg-muted">
+                          {isCop ? (
+                            <GithubIcon className="h-3.5 w-3.5" />
+                          ) : isAnti ? (
+                            <Rocket className="h-3.5 w-3.5" />
+                          ) : isCdx ? (
+                            <OpenAIIcon className="h-3.5 w-3.5" />
+                          ) : (
+                            <KeyRound className="h-3.5 w-3.5" />
+                          )}
                         </span>
-                        <span>•</span>
-                        <span className="select-all">
+
+                        <div className="min-w-0 flex-1">
+                          {editingKeyId === conn.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <Input
+                                type="text"
+                                value={editingKeyName}
+                                onChange={(e) => setEditingKeyName(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") onSaveRenameKey(conn.id);
+                                  if (e.key === "Escape") setEditingKeyId(null);
+                                }}
+                                className="h-7 py-0 font-mono"
+                              />
+                              <IconButton
+                                label="Save name"
+                                icon={<Check className="h-3.5 w-3.5" />}
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onSaveRenameKey(conn.id)}
+                              />
+                              <IconButton
+                                label="Cancel"
+                                icon={<X className="h-3.5 w-3.5" />}
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setEditingKeyId(null)}
+                              />
+                            </div>
+                          ) : (
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate text-body-sm font-medium text-fg">
+                                {conn.name ||
+                                  (isAnti
+                                    ? `Antigravity Account #${idx + 1}`
+                                    : isCop
+                                      ? `Copilot Account #${idx + 1}`
+                                      : isCdx
+                                        ? `Codex Account #${idx + 1}`
+                                        : `API Key #${idx + 1}`)}
+                              </span>
+                              <IconButton
+                                label="Rename account label"
+                                icon={<Edit3 className="h-3 w-3" />}
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onStartRenameKey(conn.id, conn.name || "")}
+                                className="text-fg-subtle opacity-70 hover:text-fg hover:opacity-100"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </Td>
+
+                    <Td>
+                      <div className="flex min-w-0 items-center gap-1.5 font-mono text-micro text-fg-subtle">
+                        <span className="shrink-0">
+                          {isAcc ? `Account #${idx + 1}` : `Key #${idx + 1}`}
+                        </span>
+                        <span aria-hidden="true">•</span>
+                        <span className="max-w-[180px] select-all truncate">
                           {revealedKeyIds[conn.id] && conn.key
                             ? conn.key
                             : conn.maskedKey ||
@@ -774,101 +781,103 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
                         </span>
                         {conn.key && (
                           <IconButton
-                            label={revealedKeyIds[conn.id] ? "Hide Secret" : "Reveal Secret"}
+                            label={revealedKeyIds[conn.id] ? "Hide secret" : "Reveal secret"}
                             icon={
                               revealedKeyIds[conn.id] ? (
-                                <EyeOff className="w-3 h-3" />
+                                <EyeOff className="h-3 w-3" />
                               ) : (
-                                <Eye className="w-3 h-3" />
+                                <Eye className="h-3 w-3" />
                               )
                             }
                             variant="ghost"
                             size="sm"
                             onClick={() => onToggleRevealKey(conn.id)}
-                            className="h-auto w-auto p-0.5 text-fg-subtle hover:text-fg"
+                            className="shrink-0"
                           />
                         )}
                         {conn.key && (
                           <IconButton
-                            label="Copy Token"
+                            label="Copy token"
                             icon={
                               copiedKeyId === conn.id ? (
-                                <Check className="w-3 h-3 text-success-fg" />
+                                <Check className="h-3 w-3 text-success-fg" />
                               ) : (
-                                <Copy className="w-3 h-3" />
+                                <Copy className="h-3 w-3" />
                               )
                             }
                             variant="ghost"
                             size="sm"
                             onClick={() => onCopyKey(conn.id, conn.key!)}
-                            className="h-auto w-auto p-0.5 text-fg-subtle hover:text-fg"
+                            className="shrink-0"
                           />
                         )}
                       </div>
-                    </div>
-                  </div>
+                    </Td>
 
-                  <div className="flex items-center space-x-2 shrink-0">
-                    {testInfo && !testInfo.testing && (
-                      <span title={testInfo.error}>
-                        <Badge
-                          tone={testInfo.success ? "success" : "danger"}
-                          className="gap-1 font-semibold"
+                    <Td>
+                      <div className="flex items-center gap-1.5">
+                        {testInfo && !testInfo.testing && (
+                          <span title={testInfo.error}>
+                            <Badge
+                              tone={testInfo.success ? "success" : "danger"}
+                              className="gap-1 font-mono tabular-nums"
+                            >
+                              {testInfo.success ? (
+                                <>
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  <span>{testInfo.latencyMs}ms</span>
+                                </>
+                              ) : (
+                                <>
+                                  <XCircle className="h-3 w-3" />
+                                  <span>Failed</span>
+                                </>
+                              )}
+                            </Badge>
+                          </span>
+                        )}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => onTestKey(conn.id)}
+                          disabled={testInfo?.testing}
+                          className="gap-1"
+                          title="Test this single connection"
                         >
-                          {testInfo.success ? (
-                            <>
-                              <CheckCircle2 className="w-3 h-3 text-success-fg" />
-                              <span>{testInfo.latencyMs}ms</span>
-                            </>
-                          ) : (
-                            <>
-                              <XCircle className="w-3 h-3 text-danger-fg" />
-                              <span>Failed</span>
-                            </>
-                          )}
-                        </Badge>
-                      </span>
-                    )}
+                          <Wifi className={`h-3 w-3 ${testInfo?.testing ? "animate-pulse" : ""}`} />
+                          <span>{testInfo?.testing ? "Testing" : "Test"}</span>
+                        </Button>
+                      </div>
+                    </Td>
 
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => onTestKey(conn.id)}
-                      disabled={testInfo?.testing}
-                      className="gap-1 text-[11px] font-medium"
-                      title="Test this single connection"
-                    >
-                      <Wifi
-                        className={`w-3 h-3 ${testInfo?.testing ? "animate-pulse text-brand-400" : ""}`}
+                    <Td>
+                      <Toggle
+                        checked={conn.isActive}
+                        onChange={() => onToggleKey(conn.id, conn.isActive)}
+                        label={conn.isActive ? "Disable this account" : "Enable this account"}
                       />
-                      <span>{testInfo?.testing ? "Testing..." : "Test"}</span>
-                    </Button>
+                    </Td>
 
-                    <IconButton
-                      label="Delete this key"
-                      icon={<Trash2 className="w-3.5 h-3.5" />}
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onDeleteKey(conn.id, conn.name)}
-                      className="text-fg-subtle hover:text-danger-fg hover:bg-danger-bg"
-                    />
-
-                    <Toggle
-                      checked={conn.isActive}
-                      onChange={() => onToggleKey(conn.id, conn.isActive)}
-                      label={conn.isActive ? "Disable this account" : "Enable this account"}
-                    />
-                  </div>
-                </div>
-              </Card>
-            );
-          })
+                    <Td className="border-l border-line-subtle text-right">
+                      <IconButton
+                        label="Delete this key"
+                        icon={<Trash2 className="h-3.5 w-3.5" />}
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDeleteKey(conn.id, conn.name)}
+                        className="hover:bg-danger-bg hover:text-danger-fg"
+                      />
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </TableBody>
+          </TableShell>
         )}
       </div>
 
-      {/* Footer with Delete Provider and Done */}
-      <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-micro">
         <Button
           type="button"
           variant="secondary"
@@ -884,17 +893,17 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({
               onClose();
             }
           }}
-          className="gap-1 font-semibold text-danger-fg hover:bg-danger-bg border-danger-border"
+          className="gap-1 border-danger-border text-danger-fg hover:bg-danger-bg"
           title="Delete this entire upstream provider"
         >
-          <Trash2 className="w-3.5 h-3.5" />
-          <span>Delete Provider</span>
+          <Trash2 className="h-3.5 w-3.5" />
+          <span>Delete provider</span>
         </Button>
-        <div className="flex items-center space-x-3">
-          <span className="text-fg-subtle text-[11px]">
+        <div className="flex items-center gap-3">
+          <span className="font-mono tabular-nums text-fg-subtle">
             {connectionsList.filter((k) => k.isActive).length} active connections
           </span>
-          <Button type="button" variant="primary" onClick={onClose} className="font-semibold">
+          <Button type="button" variant="primary" onClick={onClose}>
             Done
           </Button>
         </div>

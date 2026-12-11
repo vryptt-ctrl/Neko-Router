@@ -5,7 +5,6 @@ pub mod invites;
 pub mod keys;
 pub mod mcp;
 pub mod model_aliases;
-pub mod model_context;
 pub mod models;
 pub mod playground;
 pub mod proxy;

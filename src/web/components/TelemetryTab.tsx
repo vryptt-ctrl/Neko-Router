@@ -7,7 +7,7 @@ import { apiRequest, type TelemetryLogItem } from "../lib/api";
 import { ToolLogsSection } from "./ToolLogsSection";
 import { LogDetailModal } from "./telemetry/LogDetailModal";
 import { RequestLogsTable } from "./telemetry/RequestLogsTable";
-import { Button, Skeleton, SkeletonRows } from "./ui";
+import { Button, Card, PageHeader, Skeleton, SkeletonRows } from "./ui";
 
 export const TelemetryTab: React.FC = () => {
   const [logs, setLogs] = useState<TelemetryLogItem[]>([]);
@@ -51,19 +51,14 @@ export const TelemetryTab: React.FC = () => {
   if (loading && logs.length === 0 && activeSection === "requests") {
     return (
       <div aria-busy="true" className="space-y-6">
-        {/* Header + section toggle */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <Skeleton className="h-6 w-52" />
-            <Skeleton className="h-3 w-80" />
-          </div>
-          <Skeleton className="h-7 w-52" />
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-52" />
+          <Skeleton className="h-3 w-80" />
         </div>
 
-        {/* Logs table */}
-        <div className="skeuo-card overflow-hidden">
-          <div className="flex items-center gap-4 px-4 py-3 border-b border-line bg-surface-2">
-            {Array.from({ length: 10 }, (_, index) => (
+        <Card className="overflow-hidden">
+          <div className="flex items-center gap-4 border-b border-line bg-surface-2 px-4 py-3">
+            {Array.from({ length: 8 }, (_, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
               <Skeleton key={index} className="h-2.5 flex-1" />
             ))}
@@ -71,48 +66,50 @@ export const TelemetryTab: React.FC = () => {
           <div className="p-4">
             <SkeletonRows rows={8} />
           </div>
-        </div>
+        </Card>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {/* Header & Refresh */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-fg">Live Telemetry Logs</h2>
-          <p className="text-xs text-fg-subtle">
-            Inspect AI request telemetry plus search and fetch tool activity.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <div className="flex items-center p-0.5 rounded-md skeuo-inset text-xs">
-            {(["requests", "tools"] as const).map((section) => (
-              <Button
-                key={section}
-                size="sm"
-                variant={activeSection === section ? "secondary" : "ghost"}
-                onClick={() => setActiveSectionPersisted(section)}
-              >
-                {section === "requests" ? (
-                  <Activity className="w-3 h-3" />
-                ) : (
-                  <Search className="w-3 h-3" />
-                )}
-                {section === "requests" ? "Request Logs" : "Search & Fetch"}
-              </Button>
-            ))}
+      <PageHeader
+        title="Live Telemetry"
+        description="Inspect AI request telemetry plus search and fetch tool activity."
+        actions={
+          <div className="inline-flex items-center gap-0.5 rounded-control border border-line bg-surface-2 p-0.5">
+            {(["requests", "tools"] as const).map((section) => {
+              const active = activeSection === section;
+              return (
+                <Button
+                  key={section}
+                  size="sm"
+                  variant="ghost"
+                  aria-pressed={active}
+                  onClick={() => setActiveSectionPersisted(section)}
+                  className={
+                    active
+                      ? "bg-surface-4 text-fg hover:bg-surface-4"
+                      : "text-fg-subtle hover:text-fg"
+                  }
+                >
+                  {section === "requests" ? (
+                    <Activity className="h-3 w-3" />
+                  ) : (
+                    <Search className="h-3 w-3" />
+                  )}
+                  {section === "requests" ? "Request logs" : "Search & fetch"}
+                </Button>
+              );
+            })}
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {activeSection === "requests" ? (
         <>
-          {/* Logs Table */}
           <RequestLogsTable logs={logs} onSelectLog={setSelectedLog} />
 
-          {/* Log Detail Drawer / Modal */}
           {selectedLog && (
             <LogDetailModal
               log={selectedLog}

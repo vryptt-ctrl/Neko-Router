@@ -1202,52 +1202,49 @@ export const UpstreamKeysTab: React.FC = () => {
   if (loading && upstreams.length === 0) {
     return (
       <div className="space-y-6" aria-busy="true">
-        {/* Header bar: title, subtitle, search, view toggle, add buttons */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <Skeleton className="h-6 w-36" />
-            <Skeleton className="h-3 w-96 max-w-full" />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Skeleton className="h-8 w-44" />
-            <Skeleton className="h-8 w-16" />
-            <Skeleton className="h-8 w-40" />
-            <Skeleton className="h-8 w-36" />
+        <div className="space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-2">
+              <Skeleton className="h-6 w-36" />
+              <Skeleton className="h-3 w-96 max-w-full" />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Skeleton className="h-8 w-40" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-8 w-40" />
+              <Skeleton className="h-8 w-36" />
+            </div>
           </div>
         </div>
 
-        {/* Provider card grid sections */}
         <div className="space-y-8">
           {["custom-providers", "preset-providers"].map((section) => (
             <section key={section} className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="space-y-1.5">
-                  <Skeleton className="h-4 w-44" />
-                  <Skeleton className="h-3 w-72 max-w-full" />
-                </div>
-                <Skeleton className="h-4 w-12" />
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="h-3 w-72 max-w-full" />
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {["one", "two", "three"].map((card) => (
                   <div
                     key={`${section}-${card}`}
-                    className="p-4 rounded-xl skeuo-card flex flex-col justify-between"
+                    className="flex flex-col justify-between rounded-card border border-line bg-surface-1 p-4"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center space-x-3">
-                          <Skeleton className="h-10 w-10 rounded-lg shrink-0" />
+                        <div className="flex items-center gap-2.5">
+                          <Skeleton className="h-8 w-8 shrink-0" />
                           <div className="space-y-1.5">
                             <Skeleton className="h-3.5 w-28" />
                             <Skeleton className="h-2.5 w-20" />
                           </div>
                         </div>
-                        <Skeleton className="h-6 w-16" />
+                        <Skeleton className="h-5 w-12" />
                       </div>
                       <Skeleton className="h-2.5 w-full" />
                       <Skeleton className="h-2.5 w-3/4" />
                     </div>
-                    <div className="mt-4 pt-2.5 border-t border-line flex items-center justify-between">
+                    <div className="mt-4 flex items-center justify-between border-t border-line-subtle pt-3">
                       <Skeleton className="h-5 w-24" />
                       <Skeleton className="h-5 w-16" />
                     </div>

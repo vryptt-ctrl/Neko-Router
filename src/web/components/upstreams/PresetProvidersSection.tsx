@@ -15,6 +15,24 @@ interface PresetProvidersSectionProps {
   getPassThroughLinkedKeys: (upstreamId?: string) => unknown[];
 }
 
+const SectionHeading: React.FC<{
+  icon: React.ReactNode;
+  title: string;
+  count: number;
+  description: string;
+}> = ({ icon, title, count, description }) => (
+  <div className="flex items-end justify-between gap-3">
+    <div className="min-w-0">
+      <h2 className="flex items-center gap-2 text-section font-semibold tracking-tight text-fg">
+        {icon}
+        <span>{title}</span>
+        <span className="font-mono text-meta font-normal tabular-nums text-fg-subtle">{count}</span>
+      </h2>
+      <p className="mt-0.5 text-meta text-fg-subtle">{description}</p>
+    </div>
+  </div>
+);
+
 export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
   query,
   findUpstreamForPreset,
@@ -26,23 +44,14 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
 }) => (
   <>
     <section className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-bold text-fg flex items-center space-x-2">
-            <Rocket className="w-4 h-4 text-brand-400" />
-            <span>OAuth Providers</span>
-            <span className="text-xs font-normal text-fg-subtle">
-              ({PRESET_PROVIDERS.filter((p) => p.category === "oauth").length})
-            </span>
-          </h3>
-          <p className="text-[11px] text-fg-subtle mt-0.5">
-            Connect accounts via official OAuth. Store multiple accounts with automatic round-robin
-            request routing between active accounts.
-          </p>
-        </div>
-      </div>
+      <SectionHeading
+        icon={<Rocket className="h-4 w-4 text-fg-subtle" />}
+        title="OAuth Providers"
+        count={PRESET_PROVIDERS.filter((p) => p.category === "oauth").length}
+        description="Connect accounts through official OAuth flows. Multiple accounts rotate automatically."
+      />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-3.5">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
         {PRESET_PROVIDERS.filter((p) => p.category === "oauth")
           .filter((p) => !query || p.name.toLowerCase().includes(query) || p.id.includes(query))
           .map((preset) => {
@@ -57,7 +66,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
             return (
               <Card
                 key={preset.id}
-                className="relative p-4 hover:border-line transition-all flex flex-col justify-between group"
+                className="group relative flex flex-col p-4 transition-colors hover:border-line-strong"
               >
                 <Button
                   type="button"
@@ -69,68 +78,77 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                       openCreateModal(preset);
                     }
                   }}
-                  className="absolute inset-0 h-auto rounded-xl p-0 hover:bg-transparent"
+                  className="absolute inset-0 h-auto rounded-card p-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring/40"
                   aria-label={isConnected ? `Manage ${preset.name}` : `Set up ${preset.name}`}
                 />
                 <div className="pointer-events-none">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center space-x-3">
-                      <div
-                        className={`w-10 h-10 rounded-lg ${preset.iconBg} flex items-center justify-center font-bold shadow-xs group-hover:scale-105 transition-transform overflow-hidden`}
-                      >
-                        {preset.id === "antigravity" ? (
-                          <>
-                            <img
-                              src="https://antigravity.google/favicon.ico"
-                              alt="Antigravity"
-                              className="w-6 h-6 rounded object-contain"
-                              onError={(e) => {
-                                e.currentTarget.style.display = "none";
-                                const fallback =
-                                  e.currentTarget.parentElement?.querySelector(
-                                    ".antigravity-fallback",
-                                  );
-                                if (fallback) (fallback as HTMLElement).style.display = "block";
-                              }}
-                            />
-                            <Rocket className="antigravity-fallback hidden w-5 h-5 text-fg" />
-                          </>
-                        ) : preset.id === "openai-codex" ? (
-                          <OpenAIIcon className="w-5 h-5 text-fg" />
-                        ) : (
-                          <GithubIcon className="w-5 h-5 text-fg" />
-                        )}
+                  <div className="flex items-start gap-2.5">
+                    <div
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-control border ${preset.iconBg}`}
+                    >
+                      {preset.id === "antigravity" ? (
+                        <>
+                          <img
+                            src="https://antigravity.google/favicon.ico"
+                            alt="Antigravity"
+                            className="h-4 w-4 rounded object-contain"
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
+                              const fallback =
+                                e.currentTarget.parentElement?.querySelector(
+                                  ".antigravity-fallback",
+                                );
+                              if (fallback) (fallback as HTMLElement).style.display = "block";
+                            }}
+                          />
+                          <Rocket className="antigravity-fallback hidden h-4 w-4 text-fg" />
+                        </>
+                      ) : preset.id === "openai-codex" ? (
+                        <OpenAIIcon className="h-4 w-4 text-fg" />
+                      ) : (
+                        <GithubIcon className="h-4 w-4 text-fg" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="truncate text-body-sm font-semibold text-fg">
+                          {preset.name}
+                        </h3>
+                        <Badge tone="neutral" className="shrink-0">
+                          {preset.badge || "OAuth Flow"}
+                        </Badge>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center space-x-1.5">
-                          <h4 className="font-bold text-sm text-fg truncate">{preset.name}</h4>
-                          <Badge tone="neutral">{preset.badge || "OAuth Flow"}</Badge>
-                        </div>
-                        <div className="flex items-center space-x-1.5 text-[11px] mt-0.5">
-                          {isConnected ? (
-                            <span className="inline-flex items-center text-success-fg font-semibold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1 animate-pulse" />
-                              <span>
-                                {activeKeysCount} of {totalKeysCount} Active Accounts
-                              </span>
-                            </span>
-                          ) : (
-                            <span className="text-fg-subtle">No accounts saved yet</span>
-                          )}
-                        </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-micro">
+                        {isConnected ? (
+                          <span className="inline-flex items-center gap-1 font-mono text-success-fg tabular-nums">
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 rounded-full bg-success-solid"
+                            />
+                            {activeKeysCount} of {totalKeysCount} active accounts
+                          </span>
+                        ) : (
+                          <span className="text-fg-subtle">No accounts saved yet</span>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  <p className="text-xs text-fg-subtle mt-3 leading-relaxed">
+                  <p className="mt-3 text-meta leading-relaxed text-fg-subtle">
                     {preset.description}
                   </p>
+                  <div
+                    className="mt-2 truncate font-mono text-micro text-fg-subtle"
+                    title={preset.baseUrl}
+                  >
+                    {preset.baseUrl}
+                  </div>
                 </div>
 
-                <div className="pointer-events-none mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
-                  <div className="flex items-center space-x-2">
+                <div className="pointer-events-none mt-3 flex items-center justify-between gap-2 border-t border-line-subtle pt-3">
+                  <div className="flex items-center gap-1.5">
                     <Badge tone="neutral" className="gap-1 font-mono">
-                      <RotateCw className="w-2.5 h-2.5" />
+                      <RotateCw className="h-2.5 w-2.5" />
                       <span>Round-Robin</span>
                     </Badge>
                     {isConnected && connected && (
@@ -142,32 +160,32 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                           e.stopPropagation();
                           openModelsModal(connected);
                         }}
-                        className="pointer-events-auto px-2 py-0.5 gap-1 text-[10px] font-medium text-fg-muted hover:border-brand-500"
-                        title="Manage & toggle active models"
+                        className="pointer-events-auto gap-1"
+                        title="Manage and toggle active models"
                       >
-                        <Cpu className="w-3 h-3 text-brand-300" />
+                        <Cpu className="h-3 w-3 text-fg-subtle" />
                         <span>Models</span>
                         {connected.totalModelsCount && connected.totalModelsCount > 0 ? (
-                          <span className="font-bold text-success-fg">
+                          <span className="font-mono tabular-nums text-fg">
                             {connected.enabledModelsCount || 0}/{connected.totalModelsCount}
                           </span>
                         ) : (
-                          <span className="text-fg-subtle italic">None</span>
+                          <span className="text-fg-subtle">None</span>
                         )}
                       </Button>
                     )}
                   </div>
-                  <span className="text-fg font-semibold group-hover:underline flex items-center space-x-1">
+                  <span className="flex items-center gap-0.5 text-meta font-medium text-fg-muted transition-colors group-hover:text-fg">
                     <span>
                       {isConnected
-                        ? "Manage Accounts"
+                        ? "Manage accounts"
                         : preset.id === "antigravity"
-                          ? "+ Setup Antigravity"
+                          ? "Setup Antigravity"
                           : preset.id === "openai-codex"
-                            ? "+ Setup Codex"
-                            : "+ Setup Copilot"}
+                            ? "Setup Codex"
+                            : "Setup Copilot"}
                     </span>
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </span>
                 </div>
               </Card>
@@ -176,25 +194,15 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
       </div>
     </section>
 
-    {/* SECTION 3: API Providers (BandelBanget) — Exactly styled like OAuth Providers */}
     <section className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-bold text-fg flex items-center space-x-2">
-            <Sparkles className="w-4 h-4 text-brand-300" />
-            <span>API Providers</span>
-            <span className="text-xs font-normal text-fg-subtle">
-              ({PRESET_PROVIDERS.filter((p) => p.category === "api_provider").length})
-            </span>
-          </h3>
-          <p className="text-[11px] text-fg-subtle mt-0.5">
-            Pre-configured AI API providers. Choose between zero-key pass-through or custom key pool
-            rotation.
-          </p>
-        </div>
-      </div>
+      <SectionHeading
+        icon={<Sparkles className="h-4 w-4 text-fg-subtle" />}
+        title="API Providers"
+        count={PRESET_PROVIDERS.filter((p) => p.category === "api_provider").length}
+        description="Pre-configured API providers with zero-key pass-through or a custom key pool."
+      />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-3.5">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
         {PRESET_PROVIDERS.filter((p) => p.category === "api_provider")
           .filter((p) => !query || p.name.toLowerCase().includes(query) || p.id.includes(query))
           .map((preset) => {
@@ -213,7 +221,7 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
             return (
               <Card
                 key={preset.id}
-                className="relative p-4 hover:border-line transition-all flex flex-col justify-between group"
+                className="group relative flex flex-col p-4 transition-colors hover:border-line-strong"
               >
                 <Button
                   type="button"
@@ -221,15 +229,13 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                   onClick={() => {
                     if (isFollow) {
                       openPassThroughModal(connected || null);
+                    } else if (connected) {
+                      openConnectionsModal(connected);
                     } else {
-                      if (connected) {
-                        openConnectionsModal(connected);
-                      } else {
-                        openCreateModal(preset);
-                      }
+                      openCreateModal(preset);
                     }
                   }}
-                  className="absolute inset-0 h-auto rounded-xl p-0 hover:bg-transparent"
+                  className="absolute inset-0 h-auto rounded-card p-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring/40"
                   aria-label={
                     isFollow
                       ? `Configure ${preset.name} pass-through`
@@ -239,80 +245,97 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                   }
                 />
                 <div className="pointer-events-none">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center space-x-3">
-                      <div
-                        className={`w-10 h-10 rounded-lg ${preset.iconBg} flex items-center justify-center font-bold shadow-xs group-hover:scale-105 transition-transform overflow-hidden`}
-                      >
-                        <img
-                          src="https://bandelbanget.xyz/favicon.ico"
-                          alt="BandelBanget"
-                          className="w-6 h-6 rounded object-contain"
-                          onError={(e) => {
-                            e.currentTarget.style.display = "none";
-                            const fallback =
-                              e.currentTarget.parentElement?.querySelector(".bb-fallback");
-                            if (fallback) (fallback as HTMLElement).style.display = "block";
-                          }}
-                        />
-                        {isFollow ? (
-                          <Radio className="bb-fallback hidden w-5 h-5 text-fg" />
-                        ) : (
-                          <KeyRound className="bb-fallback hidden w-5 h-5 text-fg" />
-                        )}
+                  <div className="flex items-start gap-2.5">
+                    <div
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-control border ${preset.iconBg}`}
+                    >
+                      <img
+                        src="https://bandelbanget.xyz/favicon.ico"
+                        alt="BandelBanget"
+                        className="h-4 w-4 rounded object-contain"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                          const fallback =
+                            e.currentTarget.parentElement?.querySelector(".bb-fallback");
+                          if (fallback) (fallback as HTMLElement).style.display = "block";
+                        }}
+                      />
+                      {isFollow ? (
+                        <Radio className="bb-fallback hidden h-4 w-4 text-fg" />
+                      ) : (
+                        <KeyRound className="bb-fallback hidden h-4 w-4 text-fg" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="truncate text-body-sm font-semibold text-fg">
+                          {preset.name}
+                        </h3>
+                        <Badge tone="neutral" className="shrink-0">
+                          {preset.badge || "API Provider"}
+                        </Badge>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center space-x-1.5">
-                          <h4 className="font-bold text-sm text-fg truncate">{preset.name}</h4>
-                          <Badge tone="neutral">{preset.badge || "API Provider"}</Badge>
-                        </div>
-                        <div className="flex items-center space-x-1.5 text-[11px] mt-0.5">
-                          {isFollow ? (
-                            (() => {
-                              const linkedKeys = getPassThroughLinkedKeys(connected?.id);
-                              const isActive = linkedKeys.length > 0;
-                              return isActive ? (
-                                <span className="inline-flex items-center text-success-fg font-semibold">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1 animate-pulse" />
-                                  <span>
-                                    Pass-Through Active ({linkedKeys.length} Secret Key
-                                    {linkedKeys.length > 1 ? "s" : ""})
-                                  </span>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-micro">
+                        {isFollow ? (
+                          (() => {
+                            const linkedKeys = getPassThroughLinkedKeys(connected?.id);
+                            const isActive = linkedKeys.length > 0;
+                            return isActive ? (
+                              <span className="inline-flex items-center gap-1 font-mono text-success-fg tabular-nums">
+                                <span
+                                  aria-hidden="true"
+                                  className="h-1.5 w-1.5 rounded-full bg-success-solid"
+                                />
+                                <span>
+                                  Pass-through active ({linkedKeys.length} secret key
+                                  {linkedKeys.length > 1 ? "s" : ""})
                                 </span>
-                              ) : (
-                                <span className="inline-flex items-center text-fg-subtle font-medium">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-surface-4 mr-1" />
-                                  <span>Inactive (Not Setup in Secret Keys)</span>
-                                </span>
-                              );
-                            })()
-                          ) : isConnected && activeKeysCount > 0 ? (
-                            <span className="inline-flex items-center text-success-fg font-semibold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-success-solid mr-1 animate-pulse" />
-                              <span>
-                                {activeKeysCount} of {totalKeysCount} Active Keys
                               </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-fg-subtle">
+                                <span
+                                  aria-hidden="true"
+                                  className="h-1.5 w-1.5 rounded-full bg-fg-disabled"
+                                />
+                                <span>Inactive (not set up in Secret Keys)</span>
+                              </span>
+                            );
+                          })()
+                        ) : isConnected && activeKeysCount > 0 ? (
+                          <span className="inline-flex items-center gap-1 font-mono text-success-fg tabular-nums">
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 rounded-full bg-success-solid"
+                            />
+                            <span>
+                              {activeKeysCount} of {totalKeysCount} active keys
                             </span>
-                          ) : (
-                            <span className="text-fg-subtle">No API keys added yet</span>
-                          )}
-                        </div>
+                          </span>
+                        ) : (
+                          <span className="text-fg-subtle">No API keys added yet</span>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  <p className="text-xs text-fg-subtle mt-3 leading-relaxed">
+                  <p className="mt-3 text-meta leading-relaxed text-fg-subtle">
                     {preset.description}
                   </p>
+                  <div
+                    className="mt-2 truncate font-mono text-micro text-fg-subtle"
+                    title={preset.baseUrl}
+                  >
+                    {preset.baseUrl}
+                  </div>
                 </div>
 
-                <div className="pointer-events-none mt-4 pt-3 border-t border-line flex items-center justify-between text-xs">
-                  <div className="flex items-center space-x-2">
+                <div className="pointer-events-none mt-3 flex items-center justify-between gap-2 border-t border-line-subtle pt-3">
+                  <div className="flex items-center gap-1.5">
                     <Badge tone="neutral" className="gap-1 font-mono">
                       {isFollow ? (
-                        <Radio className="w-2.5 h-2.5 text-brand-300" />
+                        <Radio className="h-2.5 w-2.5" />
                       ) : (
-                        <RotateCw className="w-2.5 h-2.5" />
+                        <RotateCw className="h-2.5 w-2.5" />
                       )}
                       <span>{isFollow ? "Pass-Through Mode" : "Round-Robin"}</span>
                     </Badge>
@@ -325,32 +348,32 @@ export const PresetProvidersSection: React.FC<PresetProvidersSectionProps> = ({
                           e.stopPropagation();
                           openModelsModal(connected);
                         }}
-                        className="pointer-events-auto px-2 py-0.5 gap-1 text-[10px] font-medium text-fg-muted hover:border-brand-500"
-                        title="Manage & view models"
+                        className="pointer-events-auto gap-1"
+                        title="Manage and view models"
                       >
-                        <Cpu className="w-3 h-3 text-brand-300" />
+                        <Cpu className="h-3 w-3 text-fg-subtle" />
                         <span>Models</span>
                         {connected.totalModelsCount && connected.totalModelsCount > 0 ? (
-                          <span className="font-bold text-success-fg">
+                          <span className="font-mono tabular-nums text-fg">
                             {connected.enabledModelsCount || 0}/{connected.totalModelsCount}
                           </span>
                         ) : (
-                          <span className="text-fg-subtle italic">None</span>
+                          <span className="text-fg-subtle">None</span>
                         )}
                       </Button>
                     )}
                   </div>
-                  <span className="text-fg font-semibold group-hover:underline flex items-center space-x-1">
+                  <span className="flex items-center gap-0.5 text-meta font-medium text-fg-muted transition-colors group-hover:text-fg">
                     <span>
                       {isConnected
                         ? isFollow
-                          ? "Manage Pass-Through"
-                          : "Manage Keys"
+                          ? "Manage pass-through"
+                          : "Manage keys"
                         : isFollow
-                          ? "+ Setup Pass-Through"
-                          : "+ Setup BandelBanget"}
+                          ? "Setup pass-through"
+                          : "Setup BandelBanget"}
                     </span>
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </span>
                 </div>
               </Card>

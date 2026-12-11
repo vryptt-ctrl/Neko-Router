@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Database, Download, Trash2, Upload } from "lucide-react";
 import type React from "react";
 import type { RefObject } from "react";
-import { Button, Card, CardTitle } from "../ui";
+import { Button, Card, CardBody, CardHeader, CardTitle } from "../ui";
 
 interface DatabaseCardProps {
   importStatus: { success?: boolean; message?: string } | null;
@@ -14,6 +14,21 @@ interface DatabaseCardProps {
   onClearErrorLogs: () => Promise<void> | void;
 }
 
+const StatusLine: React.FC<{ status: { success?: boolean; message?: string } }> = ({ status }) => (
+  <div
+    className={`flex items-start gap-2 text-micro ${
+      status.success ? "text-success-fg" : "text-danger-fg"
+    }`}
+  >
+    {status.success ? (
+      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+    ) : (
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+    )}
+    <span className="break-words">{status.message}</span>
+  </div>
+);
+
 export const DatabaseCard: React.FC<DatabaseCardProps> = ({
   importStatus,
   importing,
@@ -24,111 +39,93 @@ export const DatabaseCard: React.FC<DatabaseCardProps> = ({
   errorClearStatus,
   onClearErrorLogs,
 }) => (
-  <Card className="p-6 space-y-5">
-    <div className="flex items-center space-x-2 pb-2 border-b border-line">
-      <Database className="w-5 h-5 text-brand-400" />
-      <CardTitle>Database Persistence & WAL</CardTitle>
-    </div>
-
-    <p className="text-xs text-fg-subtle leading-relaxed">
-      Neko-Router runs on native <code className="font-mono text-fg">bun:sqlite</code> with
-      Write-Ahead Logging (<code className="font-mono text-fg">PRAGMA journal_mode = WAL</code>) for
-      high concurrent throughput.
-    </p>
-
-    {importStatus && (
-      <div
-        className={`p-3 rounded-md text-xs flex items-center space-x-2 ${importStatus.success ? "bg-success-bg border border-success-border text-success-fg" : "bg-danger-bg border border-danger-border text-danger-fg"}`}
-      >
-        {importStatus.success ? (
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-        ) : (
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-        )}
-        <span>{importStatus.message}</span>
+  <Card>
+    <CardHeader>
+      <div className="flex items-center gap-2">
+        <Database className="h-4 w-4 text-fg-subtle" />
+        <CardTitle>Database Persistence</CardTitle>
       </div>
-    )}
+      <span className="font-mono text-micro uppercase tracking-wider text-fg-subtle">
+        SQLite WAL
+      </span>
+    </CardHeader>
+    <CardBody className="space-y-4">
+      <p className="text-body-sm leading-relaxed text-fg-muted">
+        Neko-Router runs on native <code className="font-mono text-micro text-fg">bun:sqlite</code>{" "}
+        with Write-Ahead Logging (
+        <code className="font-mono text-micro text-fg">PRAGMA journal_mode = WAL</code>) for high
+        concurrent throughput.
+      </p>
 
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-      {/* Export Button */}
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={onExport}
-        className="h-auto flex-col items-stretch justify-start gap-0 p-4 text-left group"
-      >
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold text-fg">Export Database</span>
-          <Download className="w-4 h-4 text-fg-muted group-hover:text-fg transition-colors" />
-        </div>
-        <p className="text-[11px] text-fg-subtle">
-          Checkpoints WAL and downloads a full <code className="font-mono">.sqlite</code> binary
-          snapshot.
-        </p>
-      </Button>
+      {importStatus && <StatusLine status={importStatus} />}
 
-      {/* Import Button */}
-      <div>
-        <input
-          type="file"
-          ref={fileInputRef}
-          accept=".sqlite,.db"
-          onChange={onImportFileChange}
-          className="hidden"
-        />
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Button
           type="button"
           variant="secondary"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={importing}
-          className="w-full h-full flex-col items-stretch justify-start gap-0 p-4 text-left group"
+          onClick={onExport}
+          className="h-auto items-start justify-start gap-2 px-3 py-2.5 text-left"
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-fg">
-              {importing ? "Validating DB..." : "Import Database"}
+          <Download className="mt-0.5 h-4 w-4 shrink-0 text-fg-muted" />
+          <span className="min-w-0">
+            <span className="block text-body-sm font-medium text-fg">Export Database</span>
+            <span className="mt-0.5 block text-micro font-normal text-fg-subtle">
+              Checkpoints WAL and downloads a full .sqlite snapshot.
             </span>
-            <Upload className="w-4 h-4 text-fg-muted group-hover:text-fg transition-colors" />
-          </div>
-          <p className="text-[11px] text-fg-subtle">
-            Upload an existing database with schema and integrity verification.
-          </p>
-        </Button>
-      </div>
-    </div>
-
-    {/* Model health reset */}
-    <div className="pt-2 border-t border-line space-y-2">
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={onClearErrorLogs}
-        disabled={clearingErrorLogs}
-        className="w-full h-auto flex-col items-stretch justify-start gap-0 p-4 text-left group border-danger-border"
-      >
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold text-danger-fg">
-            {clearingErrorLogs ? "Clearing error records..." : "Reset Model Health Status"}
           </span>
-          <Trash2 className="w-4 h-4 text-danger-fg group-hover:scale-110 transition-transform" />
-        </div>
-        <p className="text-[11px] text-fg-subtle">
-          Deletes all failed/error telemetry records so model success rates recalculate back to
-          100%. HTTP 400 (bad request) responses are no longer counted in model health metrics.
-        </p>
-      </Button>
+        </Button>
 
-      {errorClearStatus && (
-        <div
-          className={`p-3 rounded-md text-xs flex items-center space-x-2 ${errorClearStatus.success ? "bg-success-bg border border-success-border text-success-fg" : "bg-danger-bg border border-danger-border text-danger-fg"}`}
-        >
-          {errorClearStatus.success ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-          ) : (
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-          )}
-          <span>{errorClearStatus.message}</span>
+        <div>
+          <input
+            type="file"
+            ref={fileInputRef}
+            accept=".sqlite,.db"
+            onChange={onImportFileChange}
+            className="hidden"
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={importing}
+            className="h-full w-full items-start justify-start gap-2 border-danger-border px-3 py-2.5 text-left text-danger-fg hover:bg-danger-bg"
+          >
+            <Upload className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="min-w-0">
+              <span className="block text-body-sm font-medium">
+                {importing ? "Validating DB..." : "Import Database"}
+              </span>
+              <span className="mt-0.5 block text-micro font-normal text-fg-subtle">
+                Replaces current keys and logs after schema and integrity checks.
+              </span>
+            </span>
+          </Button>
         </div>
-      )}
-    </div>
+      </div>
+
+      <div className="space-y-2 border-t border-line pt-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-body-sm font-medium text-fg">Reset Model Health Status</p>
+            <p className="mt-0.5 text-micro leading-relaxed text-fg-subtle">
+              Deletes failed/error telemetry so success rates recalculate back toward 100%. HTTP 400
+              responses are no longer counted in model health metrics.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={onClearErrorLogs}
+            disabled={clearingErrorLogs}
+            className="shrink-0 border-danger-border text-danger-fg hover:bg-danger-bg"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {clearingErrorLogs ? "Clearing..." : "Reset"}
+          </Button>
+        </div>
+        {errorClearStatus && <StatusLine status={errorClearStatus} />}
+      </div>
+    </CardBody>
   </Card>
 );

@@ -7,7 +7,7 @@ import {
   type TelemetryLogItem,
   type UpstreamKeyItem,
 } from "../../lib/api";
-import { Badge, Button, Card, EmptyState, IconButton } from "../ui";
+import { Button, Card, EmptyState, IconButton } from "../ui";
 import { GithubIcon, GoogleIcon, OpenAIIcon } from "../upstreams/icons";
 import { formatTimeAgo, getProviderTag } from "./utils";
 
@@ -101,7 +101,7 @@ function renderNodeIcon(node: any) {
 
   // Fallback: 2-letter tag text
   return (
-    <span className="text-[10px] font-mono font-bold text-fg-muted">
+    <span className="font-mono text-micro font-bold text-fg-muted">
       {node.tag || (node.name ? node.name.slice(0, 2).toUpperCase() : "ND")}
     </span>
   );
@@ -122,21 +122,26 @@ interface ProviderNodeProps {
 const ProviderNode = memo(function ProviderNode({ node, isActive }: ProviderNodeProps) {
   return (
     <div
-      className="absolute z-10 -translate-x-1/2 -translate-y-1/2 transition-transform hover:scale-105"
+      className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
       style={{
         left: `${node.x}px`,
         top: `${node.y}px`,
       }}
     >
       <div
-        className={`px-3 py-1.5 rounded-lg bg-surface-3 transition-colors flex items-center space-x-2.5 ${isActive ? "border border-warning-border shadow-[0_0_18px_var(--warning-border)] ring-1 ring-ring" : "border border-line hover:border-line shadow-popover"}`}
+        className={`flex items-center gap-2 rounded-control border bg-surface-2 px-2.5 py-1.5 transition-colors ${
+          isActive ? "border-line-strong" : "border-line hover:border-line-strong"
+        }`}
       >
-        <div className="w-5 h-5 rounded flex items-center justify-center shrink-0 overflow-hidden bg-surface-3 border border-line shadow-xs">
+        <div className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-surface-3">
           {renderNodeIcon(node)}
         </div>
-        <span className="text-xs font-medium text-fg whitespace-nowrap">{node.name}</span>
+        <span className="whitespace-nowrap text-meta font-medium text-fg">{node.name}</span>
         <span
-          className={`w-1.5 h-1.5 rounded-full inline-block transition-colors ${isActive ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
+          aria-hidden="true"
+          className={`inline-block h-1.5 w-1.5 rounded-full transition-colors ${
+            isActive ? "animate-pulse bg-success-solid" : "bg-surface-4"
+          }`}
         />
       </div>
     </div>
@@ -146,12 +151,12 @@ const ProviderNode = memo(function ProviderNode({ node, isActive }: ProviderNode
 const FlowPath = memo(function FlowPath({ d }: { d: string }) {
   return (
     <g>
-      <path d={d} fill="none" stroke="var(--chart-7)" strokeWidth="2" strokeOpacity="0.35" />
+      <path d={d} fill="none" stroke="var(--chart-1)" strokeWidth="1.5" strokeOpacity="0.3" />
       <path
         d={d}
         fill="none"
-        stroke="var(--chart-7)"
-        strokeWidth="2.5"
+        stroke="var(--chart-1)"
+        strokeWidth="2"
         className="router-flow-active"
       />
     </g>
@@ -453,7 +458,7 @@ const TopologyCanvas = memo(function TopologyCanvas({
 
   return (
     <div
-      className="lg:col-span-8 relative min-h-[440px] flex items-center justify-center p-6 select-none overflow-hidden cursor-grab active:cursor-grabbing touch-none"
+      className="relative flex min-h-[340px] flex-1 cursor-grab touch-none select-none items-center justify-center overflow-hidden bg-canvas p-6 active:cursor-grabbing"
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -468,15 +473,11 @@ const TopologyCanvas = memo(function TopologyCanvas({
       role="application"
       aria-label="Router topology canvas"
       tabIndex={-1}
-      style={{
-        backgroundImage: "radial-gradient(circle, var(--chart-grid) 1px, transparent 1px)",
-        backgroundSize: "24px 24px",
-        touchAction: "none",
-      }}
+      style={{ touchAction: "none" }}
     >
-      {/* Zoom Controls (Floating on bottom left, identical to 9Router screenshot) */}
+      {/* Zoom controls */}
       <div
-        className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 flex flex-col space-y-1 bg-surface-2 backdrop-blur-md border border-line rounded-md p-1 shadow-lg pointer-events-auto"
+        className="pointer-events-auto absolute bottom-3 left-3 z-20 flex flex-col gap-1 rounded-control border border-line bg-surface-2 p-1 sm:bottom-4 sm:left-4"
         onMouseDown={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
         role="toolbar"
@@ -540,26 +541,31 @@ const TopologyCanvas = memo(function TopologyCanvas({
 
         {/* Center Core Node: NekoRouter (Placed dead center at 0,0) */}
         <div
-          className="absolute z-10 -translate-x-1/2 -translate-y-1/2 transition-transform hover:scale-105"
+          className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
           style={{ left: "0px", top: "0px" }}
         >
           <div
-            className={`px-4 py-2 rounded-lg bg-surface-2 border transition-colors ${isRouting ? "border-warning-border shadow-[0_0_24px_var(--warning-border)]" : "border-line shadow-popover"} flex items-center space-x-2.5`}
+            className={`flex items-center gap-2.5 rounded-control border bg-surface-2 px-3.5 py-2 transition-colors ${
+              isRouting ? "border-line-strong" : "border-line"
+            }`}
           >
-            <div className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 overflow-hidden bg-surface-3 border border-line shadow-xs">
+            <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-control border border-line bg-surface-3">
               <img
                 src="/favicon-32x32.png"
                 alt="Neko-Router"
                 width={32}
                 height={32}
                 decoding="async"
-                className="w-full h-full object-contain"
+                className="h-full w-full object-contain"
               />
             </div>
-            <div className="flex items-center space-x-1.5">
-              <span className="font-semibold text-xs text-fg tracking-wide">NekoRouter</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-meta font-semibold tracking-wide text-fg">NekoRouter</span>
               <span
-                className={`w-2 h-2 rounded-full inline-block transition-colors ${isRouting ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
+                aria-hidden="true"
+                className={`inline-block h-2 w-2 rounded-full transition-colors ${
+                  isRouting ? "animate-pulse bg-success-solid" : "bg-surface-4"
+                }`}
               />
             </div>
           </div>
@@ -568,10 +574,10 @@ const TopologyCanvas = memo(function TopologyCanvas({
         {/* Clean message when no providers are configured */}
         {activeUpstreams.length === 0 && (
           <div
-            className="absolute z-10 -translate-x-1/2 text-center pointer-events-none"
+            className="pointer-events-none absolute z-10 -translate-x-1/2 text-center"
             style={{ left: "0px", top: "45px" }}
           >
-            <span className="text-[11px] text-fg-muted font-mono whitespace-nowrap">
+            <span className="whitespace-nowrap font-mono text-micro text-fg-muted">
               No upstream providers connected yet
             </span>
           </div>
@@ -617,63 +623,69 @@ const RecentRequestsPanel = memo(function RecentRequestsPanel({
   );
 
   return (
-    <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-line bg-canvas p-4 flex flex-col">
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-[11px] font-bold tracking-wider text-fg-subtle uppercase">
-          Recent Requests
+    <div className="flex flex-col">
+      <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <Clock aria-hidden="true" className="h-3.5 w-3.5 text-fg-subtle" />
+          <h3 className="text-body-sm font-semibold text-fg">Recent activity</h3>
+        </div>
+        <span className="font-mono text-micro tabular-nums text-fg-subtle">
+          {recentLogs.length} logged
         </span>
-        <span className="text-[10px] text-fg-muted font-mono">{recentLogs.length} logged</span>
       </div>
 
-      {/* Table Header: Model | In / Out | When */}
-      <div className="grid grid-cols-12 text-[11px] text-fg-muted font-medium px-2 py-1.5 border-b border-line">
-        <span className="col-span-5">Model</span>
-        <span className="col-span-4 text-right">
-          {graphMetricView === "cost" ? "Est. Cost" : "In / Out"}
+      {/* Column labels: Model | In / Out | When */}
+      <div className="grid grid-cols-12 border-y border-line bg-subtle px-4 py-1.5 text-micro uppercase tracking-wider text-fg-subtle">
+        <span className="col-span-6">Model</span>
+        <span className="col-span-3 text-right">
+          {graphMetricView === "cost" ? "Est. cost" : "In / Out"}
         </span>
         <span className="col-span-3 text-right">When</span>
       </div>
 
-      {/* Request Rows */}
-      <div className="flex-1 overflow-y-auto space-y-1 mt-1 pr-1 max-h-[360px]">
+      {/* Request rows */}
+      <div className="max-h-[264px] flex-1 divide-y divide-line-subtle overflow-y-auto">
         {rows.length === 0 ? (
           <EmptyState
-            icon={<Clock className="w-5 h-5" />}
-            title="No recent requests logged yet"
+            icon={<Clock className="h-5 w-5" />}
+            title="No recent requests"
             description="Requests sent through your client key will appear here live."
           />
         ) : (
           rows.map((row) => (
             <div
               key={row.id}
-              className="grid grid-cols-12 items-center px-2 py-2 rounded text-xs hover:bg-surface-3 transition-colors"
+              className="grid min-h-11 grid-cols-12 items-center px-4 py-2 text-meta transition-colors hover:bg-surface-2"
             >
-              {/* Model with status dot */}
-              <div className="col-span-5 flex items-center space-x-1.5 truncate">
+              {/* Status dot + model id */}
+              <div className="col-span-6 flex min-w-0 items-center gap-2">
                 <span
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${row.isOk ? "bg-success-solid" : "bg-danger-solid"}`}
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${row.isOk ? "bg-success-solid" : "bg-danger-solid"}`}
                 />
-                <span className="font-mono text-[11px] text-fg-muted truncate" title={row.model}>
+                <span
+                  className="truncate font-mono text-micro text-fg-muted"
+                  title={`${row.model} · ${row.id}`}
+                >
                   {row.model}
                 </span>
               </div>
 
-              {/* Tokens or Cost */}
-              <div className="col-span-4 text-right font-mono text-[11px]">
+              {/* Tokens or cost */}
+              <div className="col-span-3 text-right font-mono text-micro tabular-nums">
                 {graphMetricView === "cost" ? (
-                  <span className="text-success-fg font-semibold">{formatCost(row.cost)}</span>
+                  <span className="text-fg">{formatCost(row.cost)}</span>
                 ) : (
-                  <>
-                    <span className="text-fg-muted">{row.promptTokens.toLocaleString()}</span>
-                    <span className="text-success-fg mx-0.5">↑</span>
+                  <span className="text-fg-muted">
+                    {row.promptTokens.toLocaleString()}
+                    <span className="mx-1 text-fg-disabled">/</span>
                     <span className="text-fg-subtle">{row.completionTokens.toLocaleString()}</span>
-                    <span className="text-info-fg ml-0.5">↓</span>
-                  </>
+                  </span>
                 )}
               </div>
 
               {/* When */}
-              <div className="col-span-3 text-right text-[11px] text-fg-muted truncate">
+              <div className="col-span-3 truncate text-right font-mono text-micro tabular-nums text-fg-subtle">
                 {formatTimeAgo(row.createdAt)}
               </div>
             </div>
@@ -719,81 +731,82 @@ export const RouterTopology = memo(function RouterTopology({
   );
 
   return (
-    <Card className="rounded-xl bg-canvas shadow-popover overflow-hidden relative">
-      {/* Top Bar inside Visualization Box */}
-      <div className="p-3.5 px-4 flex items-center justify-between border-b border-line bg-subtle">
-        {/* Subtab Switcher: Overview / Details */}
-        <div className="flex items-center p-0.5 rounded-lg bg-surface-3 border border-line text-xs">
-          <Button
-            size="sm"
-            variant={activeSubtab === "overview" ? "secondary" : "ghost"}
-            onClick={() => setActiveSubtab("overview")}
-          >
-            Overview
-          </Button>
-          <Button
-            size="sm"
-            variant={activeSubtab === "details" ? "secondary" : "ghost"}
-            onClick={() => setActiveSubtab("details")}
-          >
-            Details
-          </Button>
+    <Card className="flex h-full flex-col overflow-hidden">
+      {/* Header: view switcher + live routing state */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-body-sm font-semibold text-fg">Router topology</h2>
+          <fieldset className="m-0 flex min-w-0 items-center gap-0.5 rounded-control border border-line bg-canvas p-0.5">
+            <legend className="sr-only">Topology view</legend>
+            <Button
+              size="sm"
+              variant={activeSubtab === "overview" ? "secondary" : "ghost"}
+              aria-pressed={activeSubtab === "overview"}
+              onClick={() => setActiveSubtab("overview")}
+            >
+              Overview
+            </Button>
+            <Button
+              size="sm"
+              variant={activeSubtab === "details" ? "secondary" : "ghost"}
+              aria-pressed={activeSubtab === "details"}
+              onClick={() => setActiveSubtab("details")}
+            >
+              Details
+            </Button>
+          </fieldset>
         </div>
 
-        <div className="flex items-center space-x-3 text-xs text-fg-subtle">
-          <Badge tone="neutral" className="font-mono text-[11px]">
-            <span
-              className={`w-2 h-2 rounded-full inline-block ${activeUpstreamIds.length > 0 ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
-            />
+        <div className="flex items-center gap-1.5 text-micro text-fg-subtle">
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 rounded-full ${
+              activeUpstreamIds.length > 0 ? "animate-pulse bg-success-solid" : "bg-surface-4"
+            }`}
+          />
+          <span className="font-mono tabular-nums">
             {activeUpstreamIds.length > 0
-              ? `${activeUpstreamIds.length} Active Routing`
-              : `${connectedCount} Connected Nodes (Idle)`}
-          </Badge>
+              ? `${activeUpstreamIds.length} active`
+              : `${connectedCount} connected`}
+          </span>
+          <span>{activeUpstreamIds.length > 0 ? "routing" : "idle"}</span>
         </div>
       </div>
 
-      {/* Main Canvas & Recent Requests Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[460px] relative">
-        {/* Left / Center: Interactive Router Node Topology Canvas */}
-        <TopologyCanvas upstreams={upstreams} activeUpstreamIds={activeUpstreamIds} />
+      {/* Interactive router node canvas */}
+      <TopologyCanvas upstreams={upstreams} activeUpstreamIds={activeUpstreamIds} />
 
-        {/* Right: RECENT REQUESTS Panel (Exact 9Router Style) */}
+      {/* Recent activity */}
+      <div className="border-t border-line">
         <RecentRequestsPanel recentLogs={recentLogs} graphMetricView={graphMetricView} />
       </div>
 
-      {/* Bottom Bar: Metric Filter Toggles (Tokens / Cost) */}
-      <div className="p-3 px-4 border-t border-line bg-subtle flex items-center justify-between">
-        <div className="flex items-center space-x-1 p-0.5 rounded-md bg-surface-3 border border-line text-xs">
+      {/* Footer: metric switch for the activity list */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-subtle px-4 py-2">
+        <fieldset className="m-0 flex min-w-0 items-center gap-0.5 rounded-control border border-line bg-canvas p-0.5">
+          <legend className="sr-only">Recent activity metric</legend>
           <Button
             size="sm"
-            variant="ghost"
+            variant={graphMetricView === "tokens" ? "secondary" : "ghost"}
+            aria-pressed={graphMetricView === "tokens"}
             onClick={() => setGraphMetricView("tokens")}
-            className={
-              graphMetricView === "tokens"
-                ? "bg-warning-solid text-fg-inverse font-semibold hover:bg-warning-solid"
-                : undefined
-            }
           >
             Tokens
           </Button>
           <Button
             size="sm"
-            variant="ghost"
+            variant={graphMetricView === "cost" ? "secondary" : "ghost"}
+            aria-pressed={graphMetricView === "cost"}
             onClick={() => setGraphMetricView("cost")}
-            className={
-              graphMetricView === "cost"
-                ? "bg-warning-solid text-fg-inverse font-semibold hover:bg-warning-solid"
-                : undefined
-            }
           >
             Cost
           </Button>
-        </div>
+        </fieldset>
 
-        <div className="text-[11px] text-fg-muted hidden sm:block">
+        <div className="hidden text-micro text-fg-subtle sm:block">
           Real-time topology passthrough with zero buffering
         </div>
-        <div className="text-[10px] text-fg-muted sm:hidden">
+        <div className="text-micro text-fg-subtle sm:hidden">
           Drag to pan canvas • Pinch to zoom
         </div>
       </div>

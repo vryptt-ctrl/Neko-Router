@@ -8,12 +8,7 @@ export interface CardProps {
 
 /** Base panel: flat surface + hairline. Use only when a card groups a decision. */
 export const Card: React.FC<CardProps> = ({ className, children }) => (
-  <section
-    className={cn(
-      "rounded-card border border-line bg-surface-1 shadow-[var(--highlight-top),0_2px_4px_rgba(0,0,0,0.25)]",
-      className,
-    )}
-  >
+  <section className={cn("rounded-card border border-line bg-surface-1", className)}>
     {children}
   </section>
 );

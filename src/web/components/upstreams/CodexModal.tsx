@@ -19,6 +19,8 @@ interface CodexModalProps {
   onClose: () => void;
 }
 
+const STEP_LABEL = "block text-micro font-medium uppercase tracking-wider text-fg-subtle";
+
 export const CodexModal: React.FC<CodexModalProps> = ({
   status,
   statusText,
@@ -36,82 +38,67 @@ export const CodexModal: React.FC<CodexModalProps> = ({
   <Modal
     open={true}
     onClose={onClose}
-    ariaLabel="Connect OpenAI Codex"
+    title={
+      <span className="flex min-w-0 items-center gap-2">
+        <OpenAIIcon className="h-4 w-4 shrink-0 text-fg-subtle" />
+        <span className="truncate">Connect OpenAI Codex</span>
+        <Badge tone="neutral" className="shrink-0">
+          OAuth PKCE
+        </Badge>
+      </span>
+    }
     maxWidth="max-w-md"
-    className="space-y-4 p-6 rounded-2xl border border-line shadow-2xl"
+    className="space-y-4"
   >
-    <div className="flex items-center justify-between pb-3 border-b border-line">
-      <div className="flex items-center space-x-2.5">
-        <div className="w-8 h-8 rounded-lg bg-success-solid text-fg-inverse flex items-center justify-center border border-success-border shadow-xs">
-          <OpenAIIcon className="w-4 h-4 text-fg" />
-        </div>
-        <div>
-          <h3 className="text-sm font-bold text-fg flex items-center space-x-1.5">
-            <span>Connect OpenAI Codex</span>
-            <Badge tone="success">OAuth PKCE</Badge>
-          </h3>
-          <p className="text-[11px] text-fg-subtle">ChatGPT Codex CLI Authorization</p>
-        </div>
-      </div>
-      <Button
-        type="button"
-        onClick={onClose}
-        className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-        title="Close"
-      />
-    </div>
+    <p className="-mt-2 text-meta text-fg-subtle">ChatGPT Codex CLI authorization.</p>
 
     {loading && status === "idle" ? (
-      <div className="py-10 text-center space-y-3">
-        <Loader2 className="w-8 h-8 mx-auto animate-spin text-success-fg" />
-        <p className="text-xs text-fg-subtle">
+      <div className="space-y-3 py-10 text-center">
+        <Loader2 className="mx-auto h-6 w-6 animate-spin text-fg-muted" />
+        <p className="text-meta text-fg-subtle">
           {statusText || "Starting local listener and generating authorization link..."}
         </p>
       </div>
     ) : error && status === "error" && !authUrl ? (
-      <div className="p-4 rounded-xl bg-danger-bg border border-danger-border text-danger-fg text-xs space-y-3 text-center">
-        <AlertCircle className="w-6 h-6 mx-auto text-danger-fg" />
-        <p className="font-semibold">{error}</p>
+      <div className="space-y-3 rounded-card border border-danger-border bg-danger-bg p-4 text-center text-meta text-danger-fg">
+        <AlertCircle className="mx-auto h-5 w-5" />
+        <p className="font-medium">{error}</p>
         <Button type="button" variant="secondary" size="sm" onClick={() => onStartOAuth()}>
-          Try Again
+          Try again
         </Button>
       </div>
     ) : (
       <div className="space-y-4">
-        {/* Step 1: Open OpenAI Sign-In */}
         <div className="space-y-2">
-          <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
-            Step 1: Sign In & Authorize with OpenAI
-          </span>
+          <span className={STEP_LABEL}>Step 1: Sign in and authorize with OpenAI</span>
           <a
             href={authUrl}
             target="_blank"
             rel="noreferrer"
-            className="w-full py-2.5 px-4 rounded-xl bg-success-solid hover:bg-success-solid text-fg-inverse font-bold text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
+            className="flex h-8 w-full cursor-pointer items-center justify-center gap-2 rounded-control border border-brand-700 bg-brand px-3 text-body-sm font-medium text-white transition-colors hover:bg-brand-hover"
           >
-            <OpenAIIcon className="w-4 h-4 text-fg" />
-            <span>Open OpenAI Authorization Page</span>
-            <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+            <OpenAIIcon className="h-4 w-4" />
+            <span>Open OpenAI authorization page</span>
+            <ExternalLink className="h-3.5 w-3.5 opacity-80" />
           </a>
-          <div className="p-2.5 rounded-lg bg-surface-2 border border-line text-[11px] text-fg-subtle flex items-start space-x-2">
-            <span className="w-2 h-2 rounded-full bg-success-solid animate-ping mt-1 shrink-0" />
-            <div>
-              <p className="font-semibold text-fg">Automatic Callback Listener Active</p>
-              <p className="text-[10px] mt-0.5">
+          <div className="flex items-start gap-2 rounded-card border border-line bg-surface-1 p-2.5 text-micro text-fg-subtle">
+            <span
+              aria-hidden="true"
+              className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-success-solid"
+            />
+            <div className="min-w-0">
+              <p className="font-medium text-fg">Automatic callback listener active</p>
+              <p className="mt-0.5 leading-relaxed">
                 Listening on{" "}
-                <code className="text-success-fg font-mono">http://localhost:{localPort}</code>.
-                Once approved in your browser, Neko-Router will automatically complete the
-                connection!
+                <code className="font-mono text-fg-muted">http://localhost:{localPort}</code>. Once
+                approved in your browser, Neko-Router will automatically complete the connection.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Step 2: Fallback paste */}
         <div className="space-y-2">
-          <span className="text-[10px] uppercase font-bold tracking-wider text-fg-subtle block">
-            Step 2: Manual Fallback (Paste URL, Code, or Token)
-          </span>
+          <span className={STEP_LABEL}>Step 2: Manual fallback (paste URL, code, or token)</span>
           <div className="space-y-1.5">
             <Textarea
               value={code}
@@ -122,7 +109,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               placeholder="Paste redirected callback URL (http://localhost:1455/auth/callback?code=...), code parameter, or active ChatGPT session token"
               className="h-20 font-mono"
             />
-            {error && <p className="text-[11px] text-danger-fg font-medium">{error}</p>}
+            {error && <p className="text-micro font-medium text-danger-fg">{error}</p>}
           </div>
           <Button
             type="button"
@@ -130,24 +117,23 @@ export const CodexModal: React.FC<CodexModalProps> = ({
             onClick={onExchangeCode}
             disabled={loading || !code.trim()}
             loading={loading}
-            className="w-full font-bold"
+            className="w-full"
           >
             {loading ? (
-              <span>Verifying & Exchanging...</span>
+              <span>Verifying and exchanging...</span>
             ) : (
               <>
-                <Check className="w-3.5 h-3.5" />
-                <span>Confirm & Add Account</span>
+                <Check className="h-3.5 w-3.5" />
+                <span>Confirm and add account</span>
               </>
             )}
           </Button>
         </div>
 
-        {/* Status indicator */}
         {status === "success" && (
-          <div className="pt-2 border-t border-line text-center">
-            <div className="flex items-center justify-center space-x-2 text-xs text-success-fg font-bold animate-fade-in">
-              <CheckCircle2 className="w-4 h-4 text-success-fg" />
+          <div className="border-t border-line pt-2 text-center">
+            <div className="flex items-center justify-center gap-2 text-meta font-medium text-success-fg">
+              <CheckCircle2 className="h-4 w-4" />
               <span>{statusText}</span>
             </div>
           </div>

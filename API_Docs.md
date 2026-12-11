@@ -1269,38 +1269,22 @@ curl -X POST http://localhost:3000/api/model-aliases \
 
 ### I. Model Context Limits
 
-`/v1/models` and `/api/models` expose a resolved `context_window` per model plus
-`context_source`, which tells you where the value came from:
+`/v1/models` and `/api/models` expose `context_window` per model, taken from the
+metadata the upstream provider reports (`context_length`, `context_window`,
+`inputTokenLimit`, `capabilities.limits.max_context_window_tokens`, ...).
+When the upstream reports no usable value, the historical fallback of
+`1000000` tokens is used.
+
+`context_source` tells you which case applied:
 
 | `context_source` | Meaning |
 |---|---|
-| `override` | Admin override from `model_context_overrides` |
 | `upstream` | Metadata reported by the upstream provider |
-| `known` | Built-in table for well-known model families |
-| `default` | Configured fallback (`defaultContextWindow`) |
+| `default` | Upstream reported nothing; the 1M fallback is used |
 
-Resolution order is `override` → `upstream` → `known` → `default`, and values are
-validated (positive, within 1K–10M tokens). `max_output_tokens` is a separate
-output budget and is never used as the context window.
-
-Overrides are prefix matches on the model id, case-insensitive; the longest
-matching pattern wins (`gpt-4o` matches `gpt-4o-mini`, `gpt-4` does not).
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/model-context-overrides` | List overrides (`{ overrides: Override[] }`) |
-| `PUT` | `/api/model-context-overrides` | Upsert `{ pattern, contextWindow, maxOutputTokens? }` |
-| `DELETE` | `/api/model-context-overrides?pattern=...` | Delete an override |
-
-All endpoints require a dashboard session or a Router Integration API Key.
-
-#### Example
-```bash
-curl -X PUT http://localhost:3000/api/model-context-overrides \
-  -H "x-api-key: nr-api-your-router-key" \
-  -H "Content-Type: application/json" \
-  -d '{"pattern":"gpt-4o","contextWindow":128000,"maxOutputTokens":16384}'
-```
+Values are validated (positive, within 1K–10M tokens). `max_output_tokens` is a
+separate output budget reported by the upstream and is never used as the
+context window.
 
 ---
 

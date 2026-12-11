@@ -1,4 +1,4 @@
-import { ArrowRight, Lock, ShieldCheck, UserRound } from "lucide-react";
+import { AlertTriangle, ArrowRight, Lock, ShieldCheck, UserRound } from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { type AuthStatus, apiRequest } from "../lib/api";
@@ -27,6 +27,9 @@ interface LoginScreenProps {
   turnstileSiteKey?: string;
   turnstileEnabled?: boolean;
 }
+
+const AUTH_INPUT =
+  "h-10 w-full rounded-control border border-line-input bg-canvas px-3 pl-9 text-body-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-ring focus:ring-2 focus:ring-ring/30";
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onLoginSuccess,
@@ -170,26 +173,30 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
-      <div className="w-full max-w-sm skeuo-card p-8">
-        <div className="text-center mb-6">
+    <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
+      <section className="w-full max-w-sm rounded-card border border-line bg-surface-1 p-6 sm:p-7">
+        <div className="mb-6 flex flex-col items-center text-center">
           <img
             src="/android-chrome-192x192.png"
             alt="Neko-Router"
-            width={48}
-            height={48}
+            width={40}
+            height={40}
             decoding="async"
-            className="inline-block w-12 h-12 rounded-lg border border-line shadow-popover mb-3"
+            className="mb-3 h-10 w-10 rounded-control border border-line bg-surface-2"
           />
-          <h1 className="text-xl font-bold tracking-tight text-fg">Neko-Router Gateway</h1>
-          <p className="mt-1 text-xs text-fg-subtle">
+          <h1 className="text-page font-semibold tracking-tight text-fg">Neko-Router Gateway</h1>
+          <p className="mt-1 text-meta text-fg-subtle">
             Sign in to unlock the router control dashboard
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs text-center">
-            {error}
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-control border border-danger-border/60 bg-danger-bg/40 px-3 py-2 text-meta text-danger-fg"
+          >
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
@@ -197,7 +204,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <div>
             <label
               htmlFor="login-username"
-              className="block text-xs font-medium text-fg-muted mb-1"
+              className="mb-1 block text-micro font-medium text-fg-muted"
             >
               Username
             </label>
@@ -210,17 +217,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full px-3 py-2.5 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className={AUTH_INPUT}
                 placeholder="your username"
               />
-              <UserRound className="w-4 h-4 text-fg-subtle absolute left-3 top-3" />
+              <UserRound className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-fg-subtle" />
             </div>
           </div>
 
           <div>
             <label
               htmlFor="login-password"
-              className="block text-xs font-medium text-fg-muted mb-1"
+              className="mb-1 block text-micro font-medium text-fg-muted"
             >
               Password
             </label>
@@ -232,16 +239,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2.5 pl-9 rounded-md skeuo-inset text-fg text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className={AUTH_INPUT}
                 placeholder="••••••••"
               />
-              <Lock className="w-4 h-4 text-fg-subtle absolute left-3 top-3" />
+              <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-fg-subtle" />
             </div>
           </div>
 
           {/* Cloudflare Turnstile Container */}
           {turnstileActive && (
-            <div className="flex flex-col items-center justify-center pt-2 min-h-[66px]">
+            <div className="flex min-h-[66px] flex-col items-center justify-center pt-2">
               <div ref={turnstileContainerRef} className="cf-turnstile-wrapper" />
             </div>
           )}
@@ -249,32 +256,32 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <button
             type="submit"
             disabled={loading || !username || !password || (turnstileActive && !turnstileToken)}
-            className="w-full mt-4 py-2.5 px-4 rounded-md skeuo-btn-primary font-medium text-sm flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
+            className="mt-2 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-control border border-brand-700 bg-brand px-4 text-body font-medium text-white transition-colors hover:bg-brand-hover active:bg-brand-pressed disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span>{loading ? "Verifying..." : "Unlock Dashboard"}</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="h-4 w-4" />
           </button>
         </form>
 
-        <div className="mt-6 text-center text-xs text-fg-muted flex flex-col items-center justify-center space-y-1">
-          <div className="flex items-center space-x-1">
-            <Lock className="w-3 h-3" />
-            <span>Protected by Bun.password bcrypt auth</span>
-          </div>
+        <div className="mt-6 flex flex-col items-center gap-1 text-center text-micro text-fg-subtle">
+          <span className="inline-flex items-center gap-1">
+            <Lock className="h-3 w-3" />
+            Protected by Bun.password bcrypt auth
+          </span>
           {turnstileActive && (
-            <div className="flex items-center space-x-1 text-[11px] text-fg-subtle">
-              <ShieldCheck className="w-3 h-3 text-success-fg" />
-              <span>Cloudflare Turnstile Active</span>
-            </div>
+            <span className="inline-flex items-center gap-1">
+              <ShieldCheck className="h-3 w-3 text-success-fg" />
+              Cloudflare Turnstile Active
+            </span>
           )}
           <a
             href="/register"
-            className="mt-2 text-fg-muted hover:text-fg-muted underline underline-offset-2"
+            className="mt-2 text-fg-muted underline underline-offset-2 hover:text-fg"
           >
             Have an invite code? Create an account
           </a>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

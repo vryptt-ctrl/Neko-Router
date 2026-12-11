@@ -110,59 +110,52 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
   onClose,
 }) => {
   const confirmDialog = useConfirm();
+
+  const modalTitle = activePreset
+    ? editingUpstream
+      ? `Edit ${activePreset.name}`
+      : `Setup ${activePreset.name}`
+    : isAccountMode
+      ? isCurrentAntigravityPreset
+        ? editingUpstream
+          ? "Edit Antigravity"
+          : "Setup Antigravity"
+        : isCurrentCodexPreset
+          ? editingUpstream
+            ? "Edit OpenAI Codex"
+            : "Setup OpenAI Codex"
+          : isCurrentCopilotPreset
+            ? editingUpstream
+              ? "Edit GitHub Copilot"
+              : "Setup GitHub Copilot"
+            : "Setup OAuth Provider"
+      : editingUpstream
+        ? `Edit ${editingUpstream.name || `${provider === "openai" ? "OpenAI" : "Anthropic"} Compatible`}`
+        : `Add ${provider === "openai" ? "OpenAI" : "Anthropic"} Compatible`;
+
+  const poolLabel = isAccountMode
+    ? isCurrentAntigravityPreset
+      ? `Antigravity Google account pool (${formKeys.length} accounts) *`
+      : isCurrentCodexPreset
+        ? `OpenAI Codex account pool (${formKeys.length} accounts) *`
+        : `GitHub Copilot account pool (${formKeys.length} accounts) *`
+    : `API key pool (${formKeys.length} keys) *`;
+
   return (
     <Modal
       open={true}
       onClose={onClose}
-      ariaLabel="Provider Configuration"
+      title={modalTitle}
       maxWidth="max-w-lg"
-      className="p-6 max-h-[92vh] rounded-lg"
+      className="max-h-[92vh]"
     >
-      {/* Window Top Controls style matching 9Router */}
-      <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
-        <div className="flex items-center space-x-1.5">
-          <Button
-            type="button"
-            onClick={onClose}
-            className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-            title="Close"
-          />
-          <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
-          <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
-        </div>
-        <h3 className="text-sm font-bold text-fg">
-          {activePreset
-            ? editingUpstream
-              ? `Edit ${activePreset.name}`
-              : `Setup ${activePreset.name}`
-            : isAccountMode
-              ? isCurrentAntigravityPreset
-                ? editingUpstream
-                  ? "Edit Antigravity"
-                  : "Setup Antigravity"
-                : isCurrentCodexPreset
-                  ? editingUpstream
-                    ? "Edit OpenAI Codex"
-                    : "Setup OpenAI Codex"
-                  : isCurrentCopilotPreset
-                    ? editingUpstream
-                      ? "Edit GitHub Copilot"
-                      : "Setup GitHub Copilot"
-                    : "Setup OAuth Provider"
-              : editingUpstream
-                ? `Edit ${editingUpstream.name || `${provider === "openai" ? "OpenAI" : "Anthropic"} Compatible`}`
-                : `Add ${provider === "openai" ? "OpenAI" : "Anthropic"} Compatible`}
-        </h3>
-      </div>
-
-      {/* Antigravity / Codex / Copilot OAuth Mode Guide Banner */}
       {isAccountMode && (
-        <div className="mb-4 p-3 rounded-lg border border-line bg-surface-2 text-fg text-xs space-y-2">
+        <div className="mb-4 space-y-2 rounded-card border border-line bg-surface-2 p-3 text-meta">
           {isCurrentAntigravityPreset ? (
             <>
-              <div className="flex items-center justify-between">
-                <div className="font-semibold flex items-center space-x-1.5 text-fg">
-                  <Rocket className="w-4 h-4 text-brand-300 shrink-0" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-semibold text-fg">
+                  <Rocket className="h-4 w-4 shrink-0 text-fg-subtle" />
                   <span>Antigravity</span>
                 </div>
                 <Button
@@ -170,38 +163,37 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                   variant="primary"
                   size="sm"
                   onClick={() => onStartAntigravityOAuth()}
-                  className="gap-1.5 font-semibold"
+                  className="gap-1.5"
                 >
-                  <GoogleIcon className="w-3.5 h-3.5" />
-                  <span>+ Login via Google</span>
+                  <GoogleIcon className="h-3.5 w-3.5" />
+                  <span>Login via Google</span>
                 </Button>
               </div>
-              <p className="text-[11px] text-fg-subtle leading-relaxed">
-                Connect your Google accounts via Cloud Code OAuth. Store multiple accounts below and
-                Neko-Router will automatically rotate requests using Round-Robin across active
-                accounts.
+              <p className="text-micro leading-relaxed text-fg-subtle">
+                Connect Google accounts via Cloud Code OAuth. Store multiple accounts below and
+                Neko-Router rotates requests across active accounts.
               </p>
-              <div className="text-[10px] text-fg-subtle bg-canvas p-2.5 rounded-md border border-line space-y-1">
-                <div className="font-medium text-fg-muted">How to Connect:</div>
+              <div className="space-y-1 rounded-control border border-line-subtle bg-canvas p-2.5 text-micro text-fg-subtle">
+                <div className="font-medium text-fg-muted">How to connect</div>
                 <div>
-                  1. Click <strong>+ Login via Google</strong> above to open the official Google
-                  OAuth consent screen.
+                  1. Click <strong className="text-fg">Login via Google</strong> to open the
+                  official consent screen.
                 </div>
                 <div>
-                  2. After approval, copy and paste the redirected callback URL or authorization
-                  code into the prompt.
+                  2. After approval, paste the redirected callback URL or authorization code into
+                  the prompt.
                 </div>
                 <div>
-                  3. You can also manually paste existing active Google access tokens (
-                  <code>ya29...</code>) below.
+                  3. You can also paste an existing Google access token (<code>ya29...</code>)
+                  below.
                 </div>
               </div>
             </>
           ) : isCurrentCodexPreset ? (
             <>
-              <div className="flex items-center justify-between">
-                <div className="font-semibold flex items-center space-x-1.5 text-fg">
-                  <OpenAIIcon className="w-4 h-4 text-success-fg shrink-0" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-semibold text-fg">
+                  <OpenAIIcon className="h-4 w-4 shrink-0 text-fg-subtle" />
                   <span>OpenAI Codex</span>
                 </div>
                 <Button
@@ -209,38 +201,37 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                   variant="primary"
                   size="sm"
                   onClick={() => onStartCodexOAuth()}
-                  className="gap-1.5 bg-success-solid font-semibold text-fg-inverse hover:bg-success-solid"
+                  className="gap-1.5"
                 >
-                  <OpenAIIcon className="w-3.5 h-3.5 text-fg" />
-                  <span>+ Login via OpenAI</span>
+                  <OpenAIIcon className="h-3.5 w-3.5" />
+                  <span>Login via OpenAI</span>
                 </Button>
               </div>
-              <p className="text-[11px] text-fg-subtle leading-relaxed">
-                Connect your OpenAI accounts via Codex CLI OAuth. Store multiple ChatGPT accounts
-                below and Neko-Router will automatically rotate requests using Round-Robin across
-                active accounts.
+              <p className="text-micro leading-relaxed text-fg-subtle">
+                Connect OpenAI accounts via Codex CLI OAuth. Store multiple ChatGPT accounts below
+                and Neko-Router rotates requests across active accounts.
               </p>
-              <div className="text-[10px] text-fg-subtle bg-canvas p-2.5 rounded-md border border-line space-y-1">
-                <div className="font-medium text-fg-muted">How to Connect:</div>
+              <div className="space-y-1 rounded-control border border-line-subtle bg-canvas p-2.5 text-micro text-fg-subtle">
+                <div className="font-medium text-fg-muted">How to connect</div>
                 <div>
-                  1. Click <strong>+ Login via OpenAI</strong> above to open the official OpenAI
-                  OAuth login screen.
+                  1. Click <strong className="text-fg">Login via OpenAI</strong> to open the
+                  official OpenAI login screen.
                 </div>
                 <div>
-                  2. Sign in and approve authorization. The local callback on port 1455 will
-                  automatically catch and link the account.
+                  2. Sign in and approve. The local callback on port 1455 will catch and link the
+                  account.
                 </div>
                 <div>
-                  3. You can also manually paste existing ChatGPT access tokens (<code>eyJ...</code>
-                  ) or the callback URL into the prompt below.
+                  3. You can also paste a ChatGPT access token (<code>eyJ...</code>) or the callback
+                  URL below.
                 </div>
               </div>
             </>
           ) : isCurrentCopilotPreset ? (
             <>
-              <div className="flex items-center justify-between">
-                <div className="font-semibold flex items-center space-x-1.5 text-fg">
-                  <GithubIcon className="w-4 h-4 text-fg shrink-0" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-semibold text-fg">
+                  <GithubIcon className="h-4 w-4 shrink-0 text-fg-subtle" />
                   <span>GitHub Copilot</span>
                 </div>
                 <Button
@@ -248,21 +239,20 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                   variant="secondary"
                   size="sm"
                   onClick={() => onStartCopilotOAuth()}
-                  className="gap-1.5 font-semibold"
+                  className="gap-1.5"
                 >
-                  <GithubIcon className="w-3.5 h-3.5 text-fg" />
-                  <span>+ Login via GitHub</span>
+                  <GithubIcon className="h-3.5 w-3.5" />
+                  <span>Login via GitHub</span>
                 </Button>
               </div>
-              <p className="text-[11px] text-fg-subtle leading-relaxed">
-                Connect your GitHub account via Device Code OAuth. Store multiple GitHub Copilot
-                accounts below and Neko-Router will automatically rotate requests using Round-Robin
-                across active accounts.
+              <p className="text-micro leading-relaxed text-fg-subtle">
+                Connect GitHub accounts via device code OAuth. Store multiple Copilot accounts below
+                and Neko-Router rotates requests across active accounts.
               </p>
-              <div className="text-[10px] text-fg-subtle bg-canvas p-2.5 rounded-md border border-line space-y-1">
-                <div className="font-medium text-fg-muted">How to Connect:</div>
+              <div className="space-y-1 rounded-control border border-line-subtle bg-canvas p-2.5 text-micro text-fg-subtle">
+                <div className="font-medium text-fg-muted">How to connect</div>
                 <div>
-                  1. Click <strong>+ Login via GitHub (Device Flow)</strong> above to obtain a
+                  1. Click <strong className="text-fg">Login via GitHub</strong> to obtain a
                   verification code.
                 </div>
                 <div>
@@ -271,15 +261,15 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                     href="https://github.com/login/device"
                     target="_blank"
                     rel="noreferrer"
-                    className="underline text-brand-300 font-medium"
+                    className="font-medium text-brand-300 underline"
                   >
                     github.com/login/device
                   </a>{" "}
-                  and approve authorization.
+                  and approve.
                 </div>
                 <div>
-                  3. The account will automatically be added to the list below. You can also
-                  manually paste existing <code>ghu_...</code> tokens.
+                  3. The account is added automatically. You can also paste an existing{" "}
+                  <code>ghu_...</code> token.
                 </div>
               </div>
             </>
@@ -288,40 +278,41 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
       )}
 
       {modalError && (
-        <div className="mb-4 p-2.5 rounded-md bg-danger-bg border border-danger-border text-danger-fg text-xs">
+        <div className="mb-4 rounded-control border border-danger-border bg-danger-bg px-2.5 py-2 text-micro text-danger-fg">
           {modalError}
         </div>
       )}
 
-      <form onSubmit={onSave} className="space-y-3.5 text-xs">
+      <form onSubmit={onSave} className="space-y-3.5 text-meta">
         {activePreset && !isAccountMode ? (
-          <div className="p-3.5 rounded-xl bg-surface-2 border border-line flex items-center justify-between text-xs">
-            <div className="flex items-center space-x-3">
-              <div
-                className={`w-9 h-9 rounded-lg ${activePreset.iconBg} flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden shadow-xs`}
-              >
+          <div className="flex items-center justify-between gap-2 rounded-card border border-line bg-surface-2 p-3.5 text-meta">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-control border border-line bg-surface-1">
                 <img
                   src="https://bandelbanget.xyz/favicon.ico"
                   alt={activePreset.name}
-                  className="w-5 h-5 rounded object-contain"
+                  className="h-4 w-4 rounded object-contain"
                   onError={(e) => {
                     e.currentTarget.style.display = "none";
                   }}
                 />
               </div>
-              <div>
-                <div className="font-bold text-sm text-fg flex items-center space-x-2">
-                  <span>{activePreset.name}</span>
-                  <Badge tone="brand">{activePreset.badge || "Template Provider"}</Badge>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-body-sm font-semibold text-fg">
+                  <span className="truncate">{activePreset.name}</span>
+                  <Badge tone="neutral" className="shrink-0">
+                    {activePreset.badge || "Template Provider"}
+                  </Badge>
                 </div>
-                <div className="font-mono text-[11px] text-fg-subtle mt-0.5">{baseUrl}</div>
+                <div className="mt-0.5 truncate font-mono text-micro text-fg-subtle">{baseUrl}</div>
               </div>
             </div>
-            <Badge tone="success">Template Preconfigured</Badge>
+            <Badge tone="neutral" className="shrink-0">
+              Template preconfigured
+            </Badge>
           </div>
         ) : !isAccountMode ? (
           <>
-            {/* Name */}
             <Field
               label="Name *"
               htmlFor="provider-form-name"
@@ -339,11 +330,10 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
               />
             </Field>
 
-            {/* Prefix */}
             <Field
               label="Prefix (optional)"
               htmlFor="provider-form-prefix"
-              hint="Optional. Used as the provider prefix for model IDs (e.g. codex/gpt-5.4)."
+              hint="Used as the provider prefix for model IDs (e.g. codex/gpt-5.4)."
             >
               <Input
                 id="provider-form-prefix"
@@ -355,7 +345,6 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
               />
             </Field>
 
-            {/* API Type */}
             <Field label="API Type" htmlFor="provider-form-api-type">
               <Select
                 id="provider-form-api-type"
@@ -368,7 +357,6 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
               </Select>
             </Field>
 
-            {/* Base URL */}
             <Field
               label="Base URL *"
               htmlFor="provider-form-base-url"
@@ -389,44 +377,34 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
           </>
         ) : null}
 
-        {/* Multi-Key Pool / Account Pool & Round Robin */}
-        <div className="pt-2 border-t border-line">
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <span className="font-semibold text-fg text-xs flex items-center space-x-1.5">
+        <div className="border-t border-line pt-3">
+          <div className="mb-2 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <span className="flex items-center gap-1.5 text-body-sm font-semibold text-fg">
                 {isAccountMode ? (
                   isCurrentAntigravityPreset ? (
-                    <Rocket className="w-3.5 h-3.5 text-brand-300" />
+                    <Rocket className="h-3.5 w-3.5 text-fg-subtle" />
                   ) : isCurrentCodexPreset ? (
-                    <OpenAIIcon className="w-3.5 h-3.5 text-success-fg" />
+                    <OpenAIIcon className="h-3.5 w-3.5 text-fg-subtle" />
                   ) : (
-                    <GithubIcon className="w-3.5 h-3.5 text-fg-muted" />
+                    <GithubIcon className="h-3.5 w-3.5 text-fg-subtle" />
                   )
                 ) : (
-                  <KeyRound className="w-3.5 h-3.5 text-brand-400" />
+                  <KeyRound className="h-3.5 w-3.5 text-fg-subtle" />
                 )}
-                <span>
-                  {isAccountMode
-                    ? isCurrentAntigravityPreset
-                      ? `Antigravity Google Account Pool (${formKeys.length} accounts) *`
-                      : isCurrentCodexPreset
-                        ? `OpenAI Codex Account Pool (${formKeys.length} accounts) *`
-                        : `GitHub Copilot Account Pool (${formKeys.length} accounts) *`
-                    : `API Key Pool (${formKeys.length} keys) *`}
-                </span>
+                <span>{poolLabel}</span>
               </span>
-              <p className="text-[10px] text-fg-subtle">
+              <p className="mt-0.5 text-micro text-fg-subtle">
                 {isAccountMode
-                  ? "Store multiple OAuth accounts. Neko-Router automatically round-robins requests across active accounts."
-                  : "Configure keys. Toggle on/off individually."}
+                  ? "Store multiple OAuth accounts. Requests round-robin across active accounts."
+                  : "Configure keys and toggle them on or off individually."}
               </p>
             </div>
 
-            {/* Round Robin toggle */}
-            <div className="flex items-center space-x-1.5">
-              <span className="text-[11px] font-medium text-fg-subtle">Round Robin</span>
-              <span title="Rotate requests across active accounts/keys in this pool">
-                <Toggle checked={roundRobin} onChange={setRoundRobin} label="Round Robin" />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className="text-micro font-medium text-fg-subtle">Round robin</span>
+              <span title="Rotate requests across active accounts or keys in this pool">
+                <Toggle checked={roundRobin} onChange={setRoundRobin} label="Round robin" />
               </span>
             </div>
           </div>
@@ -435,9 +413,13 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
             {formKeys.map((k, idx) => (
               <div
                 key={k.id}
-                className={`p-2.5 rounded-lg border transition-all ${k.isActive ? "skeuo-card-subtle border-line" : "bg-surface-2 border-dashed border-line opacity-60"}`}
+                className={`rounded-card border p-2.5 transition-colors ${
+                  k.isActive
+                    ? "border-line bg-surface-1"
+                    : "border-dashed border-line bg-surface-2 opacity-60"
+                }`}
               >
-                <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
                   <Input
                     type="text"
                     value={k.name}
@@ -451,10 +433,10 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                             : `@github-account-${idx + 1}`
                         : `Key #${idx + 1}`
                     }
-                    className="h-auto max-w-[200px] flex-1 bg-surface-3 px-2 py-0.5 text-xs font-semibold"
+                    className="h-7 max-w-[220px] flex-1 bg-surface-2 px-2 font-medium"
                   />
 
-                  <div className="flex items-center space-x-1">
+                  <div className="flex shrink-0 items-center gap-1">
                     <span title={k.isActive ? "Disable account" : "Enable account"}>
                       <Toggle
                         checked={k.isActive}
@@ -464,11 +446,11 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                     </span>
                     <IconButton
                       label={formKeys.length > 1 ? "Remove this key" : "Clear this key"}
-                      icon={<Trash2 className="w-3.5 h-3.5" />}
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
                       variant="ghost"
                       size="sm"
                       onClick={() => onRemoveKey(idx)}
-                      className="text-fg-subtle hover:text-danger-fg"
+                      className="hover:bg-danger-bg hover:text-danger-fg"
                     />
                   </div>
                 </div>
@@ -482,12 +464,12 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                     placeholder={
                       isAccountMode
                         ? isCurrentAntigravityPreset
-                          ? "Paste Google Token (ya29...) or login via Google above"
+                          ? "Paste Google token (ya29...) or login via Google above"
                           : isCurrentCodexPreset
-                            ? "Paste ChatGPT Access Token (eyJ...) or login via OpenAI above"
+                            ? "Paste ChatGPT access token (eyJ...) or login via OpenAI above"
                             : isCurrentCopilotPreset
-                              ? "Paste GitHub Token (ghu_...) or login via GitHub above"
-                              : "Paste OAuth Token / Credential..."
+                              ? "Paste GitHub token (ghu_...) or login via GitHub above"
+                              : "Paste OAuth token or credential..."
                         : provider === "openai"
                           ? "sk-proj-... (or paste multiple keys)"
                           : "sk-ant-..."
@@ -496,60 +478,60 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                   />
                   {isAccountMode ? (
                     isCurrentAntigravityPreset ? (
-                      <Rocket className="w-3.5 h-3.5 text-brand-300 absolute left-2 top-2" />
+                      <Rocket className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-fg-subtle" />
                     ) : isCurrentCodexPreset ? (
-                      <OpenAIIcon className="w-3.5 h-3.5 text-success-fg absolute left-2 top-2" />
+                      <OpenAIIcon className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-fg-subtle" />
                     ) : isCurrentCopilotPreset ? (
-                      <GithubIcon className="w-3.5 h-3.5 text-fg-subtle absolute left-2 top-2" />
+                      <GithubIcon className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-fg-subtle" />
                     ) : (
-                      <KeyRound className="w-3.5 h-3.5 text-fg-subtle absolute left-2 top-2" />
+                      <KeyRound className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-fg-subtle" />
                     )
                   ) : (
-                    <KeyRound className="w-3.5 h-3.5 text-fg-subtle absolute left-2 top-2" />
+                    <KeyRound className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-fg-subtle" />
                   )}
                   <IconButton
                     label={k.showSecret ? "Hide secret" : "Show secret"}
                     icon={
                       k.showSecret ? (
-                        <EyeOff className="w-3.5 h-3.5" />
+                        <EyeOff className="h-3.5 w-3.5" />
                       ) : (
-                        <Eye className="w-3.5 h-3.5" />
+                        <Eye className="h-3.5 w-3.5" />
                       )
                     }
                     variant="ghost"
                     size="sm"
                     onClick={() => onToggleShowSecret(idx)}
-                    className="absolute right-2 top-1.5 h-auto w-auto p-0.5 text-fg-subtle hover:text-fg-muted"
+                    className="absolute right-1.5 top-1 h-auto w-auto p-0.5"
                   />
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="flex items-center justify-between mt-2 flex-wrap gap-2">
-            <div className="flex items-center space-x-3">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               {isAccountMode &&
                 (isCurrentAntigravityPreset ? (
                   <Button
                     type="button"
-                    variant="primary"
+                    variant="secondary"
                     size="sm"
                     onClick={() => onStartAntigravityOAuth()}
-                    className="h-auto gap-1 px-2.5 py-0.5 text-[11px] font-semibold"
+                    className="gap-1"
                   >
-                    <GoogleIcon className="w-3 h-3" />
-                    <span>+ Login via Google</span>
+                    <GoogleIcon className="h-3 w-3" />
+                    <span>Login via Google</span>
                   </Button>
                 ) : isCurrentCodexPreset ? (
                   <Button
                     type="button"
-                    variant="primary"
+                    variant="secondary"
                     size="sm"
                     onClick={() => onStartCodexOAuth()}
-                    className="h-auto gap-1 bg-success-solid px-2.5 py-0.5 text-[11px] font-semibold text-fg-inverse hover:bg-success-solid"
+                    className="gap-1"
                   >
-                    <OpenAIIcon className="w-3 h-3" />
-                    <span>+ Login via OpenAI</span>
+                    <OpenAIIcon className="h-3 w-3" />
+                    <span>Login via OpenAI</span>
                   </Button>
                 ) : isCurrentCopilotPreset ? (
                   <Button
@@ -557,10 +539,10 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                     variant="secondary"
                     size="sm"
                     onClick={() => onStartCopilotOAuth()}
-                    className="h-auto gap-1 px-2 py-0.5 text-[11px] font-semibold"
+                    className="gap-1"
                   >
-                    <GithubIcon className="w-3 h-3" />
-                    <span>+ Login via GitHub</span>
+                    <GithubIcon className="h-3 w-3" />
+                    <span>Login via GitHub</span>
                   </Button>
                 ) : null)}
               <Button
@@ -568,26 +550,26 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={onAddKey}
-                className="h-auto gap-1 p-0 text-[11px] font-medium text-brand-300 hover:bg-transparent hover:underline"
+                className="h-auto gap-1 p-0 text-fg-muted hover:bg-transparent hover:text-fg"
               >
-                <Plus className="w-3 h-3" />
-                <span>{isAccountMode ? "Add Manual Token Row" : "Add Key Row"}</span>
+                <Plus className="h-3 w-3" />
+                <span>{isAccountMode ? "Add manual token row" : "Add key row"}</span>
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsBulkPasteOpen(!isBulkPasteOpen)}
-                className="h-auto gap-1 p-0 text-[11px] font-medium text-fg-subtle hover:bg-transparent hover:underline"
+                className="h-auto gap-1 p-0 text-fg-subtle hover:bg-transparent hover:text-fg"
               >
-                <UploadCloud className="w-3 h-3" />
-                <span>{isAccountMode ? "Bulk Paste Multiple Accounts" : "Bulk Paste Keys"}</span>
+                <UploadCloud className="h-3 w-3" />
+                <span>{isAccountMode ? "Bulk paste accounts" : "Bulk paste keys"}</span>
               </Button>
             </div>
-            <span className="text-[10px] text-fg-subtle italic">
+            <span className="text-micro italic text-fg-subtle">
               {isAccountMode
                 ? isCurrentAntigravityPreset
-                  ? "Format: @email:ya29... or one token/code per line"
+                  ? "Format: @email:ya29... or one token per line"
                   : isCurrentCodexPreset
                     ? "Format: @email:eyJ... or one token per line"
                     : "Format: @username:ghu_... or one token per line"
@@ -596,20 +578,17 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
           </div>
 
           {isBulkPasteOpen && (
-            <div className="mt-2.5 p-3 rounded-lg border border-line bg-surface-4 space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-fg">
-                <span className="flex items-center space-x-1">
-                  <UploadCloud className="w-3.5 h-3.5 text-fg-muted" />
-                  <span>
-                    {isAccountMode ? "Bulk Paste Multiple Accounts" : "Paste Multiple Keys"}
-                  </span>
+            <div className="mt-2.5 space-y-2 rounded-card border border-line bg-surface-2 p-3">
+              <div className="flex items-center justify-between gap-2 text-body-sm font-semibold text-fg">
+                <span className="flex items-center gap-1">
+                  <UploadCloud className="h-3.5 w-3.5 text-fg-subtle" />
+                  <span>{isAccountMode ? "Bulk paste accounts" : "Paste multiple keys"}</span>
                 </span>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setIsBulkPasteOpen(false)}
-                  className="h-auto p-0 text-xs text-fg-subtle hover:bg-transparent hover:text-fg-muted"
                 >
                   Close
                 </Button>
@@ -621,45 +600,48 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                 placeholder={
                   isAccountMode
                     ? isCurrentAntigravityPreset
-                      ? "@user1:ya29.xxxx...\n@user2:ya29.yyyy...\nor paste tokens directly one per line..."
+                      ? "@user1:ya29.xxxx...\n@user2:ya29.yyyy...\nor paste tokens directly, one per line..."
                       : isCurrentCodexPreset
-                        ? "@account1:eyJxxxx...\n@account2:eyJyyyy...\nor paste ChatGPT tokens directly one per line..."
-                        : "@user1:ghu_xxxx...\n@user2:ghu_yyyy...\nor paste tokens directly one per line..."
+                        ? "@account1:eyJxxxx...\n@account2:eyJyyyy...\nor paste ChatGPT tokens directly, one per line..."
+                        : "@user1:ghu_xxxx...\n@user2:ghu_yyyy...\nor paste tokens directly, one per line..."
                     : "Paste keys here (one per line, comma separated, or Label: Key)..."
                 }
-                className="bg-surface-3 font-mono"
+                className="bg-canvas font-mono"
               />
               <div className="flex justify-end">
                 <Button type="button" variant="primary" size="sm" onClick={onBulkPasteIntoForm}>
-                  {isAccountMode ? "Add to Account List" : "Append to Form"}
+                  {isAccountMode ? "Add to account list" : "Append to form"}
                 </Button>
               </div>
             </div>
           )}
         </div>
 
-        {/* Check button & result (matching 9Router screenshot 3) */}
-        <div className="pt-2">
+        <div className="space-y-2 border-t border-line pt-3">
           <Button
             type="button"
             variant="secondary"
             onClick={onCheckConnection}
             disabled={checkingConnection}
             loading={checkingConnection}
-            className="gap-1.5 font-semibold"
+            className="gap-1.5"
           >
-            {!checkingConnection && <Wifi className="w-3.5 h-3.5 text-fg-subtle" />}
-            <span>{checkingConnection ? "Checking..." : "Check"}</span>
+            {!checkingConnection && <Wifi className="h-3.5 w-3.5 text-fg-subtle" />}
+            <span>{checkingConnection ? "Checking..." : "Check connection"}</span>
           </Button>
 
           {checkStatus && (
             <div
-              className={`mt-2 p-2 rounded-md text-xs flex items-center space-x-2 ${checkStatus.success ? "bg-success-bg text-success-fg border border-success-border" : "bg-danger-bg text-danger-fg border border-danger-border"}`}
+              className={`flex items-center gap-2 rounded-control border px-2 py-1.5 text-micro ${
+                checkStatus.success
+                  ? "border-success-border bg-success-bg text-success-fg"
+                  : "border-danger-border bg-danger-bg text-danger-fg"
+              }`}
             >
               {checkStatus.success ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-success-fg" />
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
               ) : (
-                <XCircle className="w-4 h-4 shrink-0 text-danger-fg" />
+                <XCircle className="h-4 w-4 shrink-0" />
               )}
               <span className="truncate">
                 {checkStatus.success
@@ -670,8 +652,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
           )}
         </div>
 
-        {/* Modal Actions */}
-        <div className="flex items-center justify-between pt-3 border-t border-line">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
           {editingUpstream ? (
             <Button
               type="button"
@@ -688,20 +669,20 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
                   onClose();
                 }
               }}
-              className="gap-1 text-danger-fg hover:bg-danger-bg border-danger-border"
+              className="gap-1 border-danger-border text-danger-fg hover:bg-danger-bg"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Delete Provider</span>
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete provider</span>
             </Button>
           ) : (
             <div />
           )}
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center gap-2">
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? "Saving..." : editingUpstream ? "Save Changes" : "Create"}
+              {saving ? "Saving..." : editingUpstream ? "Save changes" : "Create"}
             </Button>
           </div>
         </div>

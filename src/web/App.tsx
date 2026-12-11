@@ -252,8 +252,8 @@ export const App: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas text-fg-muted">
-        <Loader2 className="w-8 h-8 animate-spin" />
+      <div className="flex min-h-screen items-center justify-center bg-canvas text-fg-muted">
+        <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
   }
@@ -319,8 +319,8 @@ export const App: React.FC = () => {
           />
 
           <div
-            className={`flex-1 flex flex-col min-w-0 min-h-0 h-screen lg:transition-[padding-left] lg:duration-200 ${
-              sidebarCollapsed ? "lg:pl-[72px]" : "lg:pl-64"
+            className={`flex h-screen min-h-0 min-w-0 flex-1 flex-col lg:transition-[padding-left] lg:duration-200 ${
+              sidebarCollapsed ? "lg:pl-16" : "lg:pl-60"
             }`}
           >
             <Topbar
@@ -334,8 +334,8 @@ export const App: React.FC = () => {
               onNavigate={handleTabChange}
             />
 
-            <main className="flex-1 min-h-0 overflow-y-auto">
-              <div className="max-w-[1440px] mx-auto w-full p-4 sm:p-6 lg:p-8">
+            <main className="min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
                 <TabContent activeTab={activeTab} currentUser={authStatus?.user} />
               </div>
             </main>

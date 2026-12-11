@@ -12,9 +12,7 @@ use actix_web::http::header::{HeaderMap, AUTHORIZATION};
 use serde_json::{json, Map, Value};
 
 use crate::db::models::{ClientKey, ModelAlias, UpstreamKey};
-use crate::db::repo::{
-    model_aliases as alias_repo, model_context as context_repo, upstreams as upstream_repo,
-};
+use crate::db::repo::{model_aliases as alias_repo, upstreams as upstream_repo};
 use crate::db::Databases;
 use crate::error::AppError;
 use crate::services::optimizer::{self, OptimizationSettings};
@@ -71,12 +69,7 @@ pub fn get_model_capabilities(model_id: &str) -> Value {
     })
 }
 
-pub fn enrich_model(
-    prefix: &str,
-    model: &Value,
-    default_created: Option<i64>,
-    context: &crate::services::model_limits::ContextResolver<'_>,
-) -> Value {
+pub fn enrich_model(prefix: &str, model: &Value, default_created: Option<i64>) -> Value {
     let source = model.as_object().cloned().unwrap_or_default();
 
     let id_value = source.get("id").cloned().unwrap_or(Value::Null);
@@ -163,7 +156,7 @@ pub fn enrich_model(
     object.insert("description".into(), json!(description));
     object.insert("provider".into(), json!(provider));
     object.insert("type".into(), json!(model_type));
-    let limits = context.resolve(&source);
+    let limits = crate::services::model_limits::resolve_context_limit(&source);
     object.insert("context_window".into(), json!(limits.context_window));
     object.insert("context_length".into(), json!(limits.context_window));
     object.insert("context_source".into(), json!(limits.source.as_str()));
@@ -489,7 +482,6 @@ fn push_upstream_models(
     map: &mut OrderedModels,
     upstream: &UpstreamKey,
     settings: &OptimizationSettings,
-    context: &crate::services::model_limits::ContextResolver<'_>,
 ) {
     let prefix = if settings.model_prefix_enabled {
         upstream.prefix.as_deref().unwrap_or("").trim()
@@ -498,7 +490,7 @@ fn push_upstream_models(
     };
     for model in parse_upstream_models(upstream.models.as_deref()) {
         if model_enabled(&model) {
-            let enriched = enrich_model(prefix, &model, None, context);
+            let enriched = enrich_model(prefix, &model, None);
             let id = enriched.get("id").map(js_string).unwrap_or_default();
             map.set(id, enriched);
         }
@@ -512,11 +504,6 @@ pub async fn available_models(
     headers: Option<&HeaderMap>,
 ) -> Result<Vec<Value>, AppError> {
     let settings = optimizer::get_settings(&databases.read).await;
-    let context_overrides = context_repo::list(&databases.read).await?;
-    let context = crate::services::model_limits::ContextResolver::new(
-        settings.default_context_window,
-        &context_overrides,
-    );
 
     let auth_header = headers
         .and_then(|headers| headers.get(AUTHORIZATION))
@@ -590,7 +577,10 @@ pub async fn available_models(
                                 .map(|item| {
                                     let mut object = item.as_object().cloned().unwrap_or_default();
                                     object.insert("owned_by".into(), json!("NekoRouter"));
-                                    let limits = context.resolve(&object);
+                                    let limits =
+                                        crate::services::model_limits::resolve_context_limit(
+                                            &object,
+                                        );
                                     object.insert(
                                         "context_window".into(),
                                         json!(limits.context_window),
@@ -660,7 +650,7 @@ pub async fn available_models(
                 // BandelBanget helper, deferred with the other live fetches.
                 continue;
             }
-            push_upstream_models(&mut enabled, upstream, &settings, &context);
+            push_upstream_models(&mut enabled, upstream, &settings);
         }
 
         let aliases = alias_repo::list_enabled(&databases.read).await?;
@@ -671,7 +661,7 @@ pub async fn available_models(
         if upstream.follow_upstream != 0 {
             continue;
         }
-        push_upstream_models(&mut enabled, upstream, &settings, &context);
+        push_upstream_models(&mut enabled, upstream, &settings);
     }
 
     // Follow upstream live models are deferred (see above).
@@ -687,9 +677,7 @@ mod tests {
     #[test]
     fn strips_vendor_prefix_and_applies_router_prefix() {
         let model = json!({ "id": "deepseek-ai/deepseek-chat", "enabled": true });
-        let context =
-            crate::services::model_limits::ContextResolver::new(DEFAULT_CONTEXT_WINDOW, &[]);
-        let enriched = enrich_model("hive", &model, Some(123), &context);
+        let enriched = enrich_model("hive", &model, Some(123));
         assert_eq!(enriched["id"], "hive/deepseek-chat");
         assert_eq!(enriched["root"], "deepseek-chat");
         assert_eq!(enriched["created"], 123);
@@ -703,9 +691,7 @@ mod tests {
             "context_length": 32_000,
             "max_output_tokens": 4_096,
         });
-        let context =
-            crate::services::model_limits::ContextResolver::new(DEFAULT_CONTEXT_WINDOW, &[]);
-        let enriched = enrich_model("", &model, None, &context);
+        let enriched = enrich_model("", &model, None);
         assert_eq!(enriched["context_window"], 32_000);
         assert_eq!(enriched["context_length"], 32_000);
         assert_eq!(enriched["context_source"], "upstream");

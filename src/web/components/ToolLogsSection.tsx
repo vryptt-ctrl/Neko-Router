@@ -1,11 +1,10 @@
-import { Activity, Check, Copy, Globe, Search, X } from "lucide-react";
+import { Activity, Check, Copy, Globe, Search } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type ToolLogItem } from "../lib/api";
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -16,7 +15,9 @@ import {
   TableHead,
   TableShell,
   Td,
+  TdNumeric,
   Th,
+  ThNumeric,
   Tr,
 } from "./ui";
 
@@ -25,6 +26,27 @@ function formatCount(value: number): string {
   if (value < 1000) return value.toLocaleString();
   return `${(value / 1000).toFixed(1)}k`;
 }
+
+function statusTone(statusCode: number): { dot: string; text: string } {
+  if (statusCode >= 200 && statusCode < 300) {
+    return { dot: "bg-success-solid", text: "text-success-fg" };
+  }
+  if (statusCode >= 400 && statusCode < 500) {
+    return { dot: "bg-warning-solid", text: "text-warning-fg" };
+  }
+  return { dot: "bg-danger-solid", text: "text-danger-fg" };
+}
+
+const DefRow: React.FC<{ label: string; className?: string; children: React.ReactNode }> = ({
+  label,
+  className,
+  children,
+}) => (
+  <div className={`min-w-0 ${className ?? ""}`}>
+    <dt className="text-micro uppercase tracking-wider text-fg-subtle">{label}</dt>
+    <dd className="mt-0.5 min-w-0 text-meta text-fg-muted">{children}</dd>
+  </div>
+);
 
 export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey = 0 }) => {
   const [logs, setLogs] = useState<ToolLogItem[]>([]);
@@ -53,20 +75,22 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
   const { copied: copiedLogId, copy: copyLogId } = useCopyToClipboard<boolean>();
   const handleCopyLogId = (id: string) => copyLogId(id, true);
 
+  const selectedTone = selectedLog ? statusTone(selectedLog.statusCode) : null;
+
   return (
     <div className="space-y-4">
       <Card className="overflow-hidden">
-        <TableShell>
+        <TableShell className="[&>table]:min-w-[880px]">
           <TableHead>
             <Tr className="hover:bg-transparent">
-              <Th className="py-3">Timestamp</Th>
-              <Th className="py-3">Client Key</Th>
-              <Th className="py-3">Type</Th>
-              <Th className="py-3">Engine / Target</Th>
-              <Th className="py-3">Query / URL</Th>
-              <Th className="py-3">Result</Th>
-              <Th className="py-3">Latency</Th>
-              <Th className="py-3 text-right">Status</Th>
+              <Th>Timestamp</Th>
+              <Th>Client key</Th>
+              <Th>Type</Th>
+              <Th>Engine / target</Th>
+              <Th>Query / URL</Th>
+              <ThNumeric>Result</ThNumeric>
+              <ThNumeric>Duration</ThNumeric>
+              <Th className="text-right">Status</Th>
             </Tr>
           </TableHead>
           <TableBody>
@@ -83,10 +107,10 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
                 <Td colSpan={8} className="px-4 py-12 text-center text-fg-subtle">
                   <EmptyState
                     className="py-0"
-                    icon={<Activity className="w-8 h-8" />}
+                    icon={<Activity className="h-8 w-8" />}
                     title="No search or fetch logs yet"
                     action={
-                      <p className="text-[11px]">
+                      <p className="text-meta">
                         Call <code className="font-mono text-fg-muted">/v1/tools/search</code> or{" "}
                         <code className="font-mono text-fg-muted">/v1/tools/fetch</code> to see
                         activity here.
@@ -97,48 +121,61 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
               </Tr>
             ) : (
               logs.map((log) => {
-                const isOk = log.statusCode >= 200 && log.statusCode < 300;
-                const isWarning = log.statusCode >= 400 && log.statusCode < 500;
+                const tone = statusTone(log.statusCode);
                 const isSearch = log.toolType === "search";
                 return (
-                  <Tr key={log.id} onClick={() => setSelectedLog(log)} className="cursor-pointer">
-                    <Td className="text-fg-subtle whitespace-nowrap text-[11px]">
+                  <Tr
+                    key={log.id}
+                    onClick={() => setSelectedLog(log)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setSelectedLog(log);
+                      }
+                    }}
+                    tabIndex={0}
+                    className="h-11 cursor-pointer"
+                  >
+                    <Td className="whitespace-nowrap font-mono text-micro text-fg-subtle">
                       {new Date(log.createdAt).toLocaleTimeString()}
                     </Td>
-                    <Td className="font-medium text-fg">
+                    <Td className="text-meta text-fg-muted">
                       {log.clientKeyName || (
-                        <span className="text-fg-subtle italic">Anonymous</span>
+                        <span className="italic text-fg-subtle">Anonymous</span>
                       )}
                     </Td>
                     <Td>
-                      <Badge tone={isSearch ? "info" : "brand"} className="uppercase">
-                        {isSearch ? <Search className="w-3 h-3" /> : <Globe className="w-3 h-3" />}
+                      <span className="inline-flex items-center gap-1 text-micro text-fg-muted">
+                        {isSearch ? <Search className="h-3 w-3" /> : <Globe className="h-3 w-3" />}
                         {log.toolType}
-                      </Badge>
+                      </span>
                     </Td>
                     <Td>
-                      <span className="font-mono text-[11px] text-fg">
+                      <code className="font-mono text-micro text-fg">
                         {log.provider || (isSearch ? "search" : "fetch")}
-                      </span>
+                      </code>
                     </Td>
                     <Td className="max-w-[280px]">
                       <span
-                        className="block truncate font-mono text-[11px] text-fg-subtle"
+                        className="block truncate font-mono text-micro text-fg-subtle"
                         title={log.query || log.url || ""}
                       >
                         {log.query || log.url || "-"}
                       </span>
                     </Td>
-                    <Td className="font-mono text-[11px] text-fg-subtle whitespace-nowrap">
+                    <TdNumeric className="whitespace-nowrap text-fg-subtle">
                       {isSearch
                         ? `${log.resultCount.toLocaleString()} results`
                         : `${formatCount(log.contentLength)} chars`}
-                    </Td>
-                    <Td className="text-fg-subtle font-mono text-[11px]">{log.durationMs}ms</Td>
+                    </TdNumeric>
+                    <TdNumeric className="text-fg-subtle">{log.durationMs} ms</TdNumeric>
                     <Td className="text-right">
-                      <Badge tone={isOk ? "success" : isWarning ? "warning" : "danger"}>
+                      <span
+                        className={`inline-flex items-center gap-1.5 font-mono text-micro tabular-nums ${tone.text}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
                         {log.statusCode}
-                      </Badge>
+                      </span>
                     </Td>
                   </Tr>
                 );
@@ -148,150 +185,90 @@ export const ToolLogsSection: React.FC<{ refreshKey?: number }> = ({ refreshKey 
         </TableShell>
       </Card>
 
-      {selectedLog && (
+      {selectedLog && selectedTone && (
         <Modal
           open={Boolean(selectedLog)}
           onClose={() => setSelectedLog(null)}
-          ariaLabel="Search & Fetch Log Detail"
+          title="Search & fetch log detail"
           maxWidth="max-w-lg"
-          className="text-xs"
+          footer={
+            <Button variant="secondary" onClick={() => setSelectedLog(null)}>
+              Close
+            </Button>
+          }
         >
-          <div className="flex items-center space-x-3 mb-4 pb-2 border-b border-line">
-            <div className="flex items-center space-x-1.5">
-              <button
-                type="button"
-                onClick={() => setSelectedLog(null)}
-                className="w-3 h-3 rounded-full skeuo-btn-danger transition-colors inline-block cursor-pointer"
-                title="Close"
-              />
-              <span className="w-3 h-3 rounded-full bg-warning-solid inline-block" />
-              <span className="w-3 h-3 rounded-full bg-success-solid inline-block" />
-            </div>
-            <h3 className="text-sm font-bold text-fg">Search & Fetch Log Detail</h3>
-            <IconButton
-              label="Close"
-              variant="ghost"
-              size="sm"
-              className="ml-auto"
-              icon={<X className="w-3.5 h-3.5" />}
-              onClick={() => setSelectedLog(null)}
-            />
-          </div>
-
-          <div className="space-y-3">
-            <Card className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-md bg-surface-2 border-line-subtle">
-              <div className="min-w-0">
-                <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-                  Log ID
-                </span>
-                <div className="flex items-center space-x-1.5 mt-0.5">
-                  <span className="font-mono text-fg break-all select-all text-xs font-semibold">
+          <div className="space-y-4">
+            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              <DefRow label="Log ID" className="sm:col-span-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <code className="min-w-0 break-all font-mono text-micro text-fg">
                     {selectedLog.id}
-                  </span>
+                  </code>
                   <IconButton
-                    label="Copy Log ID"
+                    label="Copy log ID"
                     variant="ghost"
                     size="sm"
                     icon={
                       copiedLogId ? (
-                        <Check className="w-3 h-3 text-success-fg" />
+                        <Check className="h-3 w-3 text-success-fg" />
                       ) : (
-                        <Copy className="w-3 h-3" />
+                        <Copy className="h-3 w-3" />
                       )
                     }
                     onClick={() => handleCopyLogId(selectedLog.id)}
                   />
                 </div>
-              </div>
-              <div className="min-w-0 sm:text-right">
-                <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-                  Timestamp
-                </span>
-                <span className="text-fg text-xs font-mono block mt-0.5">
+              </DefRow>
+              <DefRow label="Timestamp">
+                <span className="font-mono text-micro">
                   {new Date(selectedLog.createdAt).toLocaleString()}
                 </span>
-              </div>
-            </Card>
-
-            <Card className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-md bg-surface-2 border-line-subtle">
-              <div className="min-w-0">
-                <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-                  Type
-                </span>
-                <span className="font-mono text-fg block mt-0.5 font-medium capitalize">
-                  {selectedLog.toolType}
-                </span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-                  Engine / Target
-                </span>
-                <span className="font-mono text-fg block mt-0.5">
+              </DefRow>
+              <DefRow label="Type">
+                <span className="capitalize">{selectedLog.toolType}</span>
+              </DefRow>
+              <DefRow label="Engine / target">
+                <code className="font-mono text-micro">
                   {selectedLog.provider || (selectedLog.toolType === "search" ? "search" : "fetch")}
-                </span>
-              </div>
-            </Card>
-
-            <Card className="p-3 rounded-md bg-surface-2 border-line-subtle">
-              <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-                {selectedLog.toolType === "search" ? "Query" : "URL"}
-              </span>
-              <span className="font-mono text-fg break-all block mt-0.5">
-                {selectedLog.query || selectedLog.url || "-"}
-              </span>
-            </Card>
-
-            <Card className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-md bg-surface-2 border-line-subtle text-center">
-              <div className="min-w-0">
-                <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-                  Status
-                </span>
-                <span className="font-mono font-bold text-fg text-xs">
+                </code>
+              </DefRow>
+              <DefRow label="Client key">{selectedLog.clientKeyName || "Anonymous"}</DefRow>
+              <DefRow label="Status">
+                <span
+                  className={`inline-flex items-center gap-1.5 font-mono text-micro ${selectedTone.text}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${selectedTone.dot}`} />
                   {selectedLog.statusCode}
                 </span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-                  Latency
-                </span>
-                <span className="font-mono font-bold text-fg text-xs">
-                  {selectedLog.durationMs}ms
-                </span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-                  {selectedLog.toolType === "search" ? "Results" : "Chars"}
-                </span>
-                <span className="font-mono font-bold text-fg text-xs">
+              </DefRow>
+              <DefRow label="Duration">
+                <span className="font-mono tabular-nums">{selectedLog.durationMs} ms</span>
+              </DefRow>
+              <DefRow label={selectedLog.toolType === "search" ? "Results" : "Chars"}>
+                <span className="font-mono tabular-nums">
                   {selectedLog.toolType === "search"
                     ? selectedLog.resultCount.toLocaleString()
                     : selectedLog.contentLength.toLocaleString()}
                 </span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-fg-subtle block text-[10px] uppercase font-semibold tracking-wider">
-                  Client Key
+              </DefRow>
+            </dl>
+
+            <dl className="rounded-control border border-line bg-surface-2 p-3">
+              <DefRow label={selectedLog.toolType === "search" ? "Query" : "URL"}>
+                <span className="break-all font-mono text-micro">
+                  {selectedLog.query || selectedLog.url || "-"}
                 </span>
-                <span className="text-fg font-medium block mt-0.5 truncate">
-                  {selectedLog.clientKeyName || "Anonymous"}
-                </span>
-              </div>
-            </Card>
+              </DefRow>
+            </dl>
 
             {selectedLog.errorMessage && (
-              <div className="p-3 rounded-md bg-danger-bg border border-danger-border text-danger-fg">
-                <span className="font-semibold block mb-1">Error:</span>
-                <pre className="text-[11px] whitespace-pre-wrap break-all font-mono max-h-48 overflow-y-auto">
+              <div className="rounded-control border border-danger-border bg-danger-bg p-3 text-danger-fg">
+                <div className="text-micro uppercase tracking-wider">Error</div>
+                <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono text-micro">
                   {selectedLog.errorMessage}
                 </pre>
               </div>
             )}
-          </div>
-
-          <div className="mt-5 flex justify-end">
-            <Button variant="primary" onClick={() => setSelectedLog(null)}>
-              Close
-            </Button>
           </div>
         </Modal>
       )}

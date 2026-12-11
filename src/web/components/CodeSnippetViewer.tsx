@@ -1,4 +1,6 @@
+import { Check, Copy } from "lucide-react";
 import type React from "react";
+import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 
 interface CodeSnippetViewerProps {
   code: string;
@@ -7,6 +9,7 @@ interface CodeSnippetViewerProps {
 
 export const CodeSnippetViewer: React.FC<CodeSnippetViewerProps> = ({ code, language }) => {
   const isCurl = language === "curl";
+  const { copied, copy } = useCopyToClipboard<"code">();
 
   const renderHighlightedLine = (line: string) => {
     if (!line) return "\n";
@@ -140,18 +143,38 @@ export const CodeSnippetViewer: React.FC<CodeSnippetViewerProps> = ({ code, lang
   const lines = code.split("\n");
 
   return (
-    <pre className="text-xs font-mono overflow-x-auto leading-relaxed text-fg selection:bg-surface-4">
-      <code>
-        {lines.map((line, idx) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: lines are static per render
-          <div key={idx} className="table-row">
-            <span className="table-cell pr-4 select-none text-fg-muted text-right text-[11px] w-7 font-mono">
-              {idx + 1}
-            </span>
-            <span className="table-cell whitespace-pre">{renderHighlightedLine(line)}</span>
-          </div>
-        ))}
-      </code>
-    </pre>
+    <div className="overflow-hidden rounded-card border border-line bg-canvas">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-1 px-3 py-1.5">
+        <span className="font-mono text-micro uppercase tracking-wider text-fg-subtle">
+          {language}
+        </span>
+        <button
+          type="button"
+          onClick={() => copy(code, "code")}
+          aria-label="Copy code snippet"
+          className="inline-flex h-7 items-center gap-1.5 rounded-control px-2 text-micro font-medium text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg"
+        >
+          {copied === "code" ? (
+            <Check className="h-3.5 w-3.5 text-success-fg" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" />
+          )}
+          {copied === "code" ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <pre className="max-h-96 overflow-auto p-3 font-mono text-meta leading-relaxed text-fg selection:bg-surface-4">
+        <code>
+          {lines.map((line, idx) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: lines are static per render
+            <div key={idx} className="table-row">
+              <span className="table-cell w-8 select-none pr-4 text-right font-mono text-micro text-fg-subtle">
+                {idx + 1}
+              </span>
+              <span className="table-cell whitespace-pre">{renderHighlightedLine(line)}</span>
+            </div>
+          ))}
+        </code>
+      </pre>
+    </div>
   );
 };

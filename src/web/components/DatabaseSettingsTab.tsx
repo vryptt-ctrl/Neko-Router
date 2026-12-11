@@ -6,6 +6,7 @@ import { DatabaseCard } from "./settings/DatabaseCard";
 import { OptimizersCard } from "./settings/OptimizersCard";
 import { SystemDiagnosticsCard } from "./settings/SystemDiagnosticsCard";
 import { useConfirm } from "./ui/ConfirmDialog";
+import { PageHeader } from "./ui/PageHeader";
 import { Skeleton } from "./ui/Skeleton";
 
 export const DatabaseSettingsTab: React.FC = () => {
@@ -23,7 +24,6 @@ export const DatabaseSettingsTab: React.FC = () => {
     httpsOnly: false,
     requestTimeoutSeconds: 0,
     modelPrefixEnabled: true,
-    defaultContextWindow: 128000,
   });
   const [optSaving, setOptSaving] = useState(false);
   const [cacheClearStatus, setCacheClearStatus] = useState<string | null>(null);
@@ -190,76 +190,52 @@ export const DatabaseSettingsTab: React.FC = () => {
   if (loadingInfo && !systemInfo) {
     return (
       <div className="space-y-6" aria-busy="true">
-        {/* Header */}
         <div className="space-y-2">
           <Skeleton className="h-6 w-72 max-w-full" />
           <Skeleton className="h-3 w-full max-w-2xl" />
         </div>
 
-        {/* Optimizers card */}
-        <div className="skeuo-card p-6 space-y-6">
-          <div className="flex items-center gap-3 pb-3 border-b border-line">
-            <Skeleton className="h-9 w-9 rounded-md" />
-            <div className="space-y-1.5">
-              <Skeleton className="h-4 w-56 max-w-full" />
-              <Skeleton className="h-3 w-72 max-w-full" />
-            </div>
+        <div className="space-y-4 rounded-card border border-line bg-surface-1 p-4">
+          <div className="flex items-center gap-2 border-b border-line pb-3">
+            <Skeleton className="h-4 w-4 rounded" />
+            <Skeleton className="h-4 w-56 max-w-full" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Skeleton className="h-24 rounded-md" />
-            <Skeleton className="h-24 rounded-md" />
-            <Skeleton className="h-24 rounded-md" />
-            <Skeleton className="h-24 rounded-md" />
+          <div className="space-y-3">
+            <Skeleton className="h-11 rounded-control" />
+            <Skeleton className="h-11 rounded-control" />
+            <Skeleton className="h-11 rounded-control" />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Database card */}
-          <div className="skeuo-card p-6 space-y-5">
-            <div className="flex items-center gap-2 pb-2 border-b border-line">
-              <Skeleton className="h-5 w-5" />
-              <Skeleton className="h-4 w-48" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="space-y-4 rounded-card border border-line bg-surface-1 p-4">
+            <Skeleton className="h-4 w-48 max-w-full" />
+            <Skeleton className="h-3 w-full" />
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Skeleton className="h-14 rounded-control" />
+              <Skeleton className="h-14 rounded-control" />
             </div>
-            <div className="space-y-1.5">
-              <Skeleton className="h-3 w-full" />
-              <Skeleton className="h-3 w-4/5" />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              <Skeleton className="h-20 rounded-md" />
-              <Skeleton className="h-20 rounded-md" />
-            </div>
-            <Skeleton className="h-20 rounded-md" />
           </div>
-
-          {/* System diagnostics card */}
-          <div className="lg:col-span-2 skeuo-card p-6 space-y-4">
-            <div className="flex items-center gap-2 pb-2 border-b border-line">
-              <Skeleton className="h-5 w-5" />
-              <Skeleton className="h-4 w-52" />
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <Skeleton className="h-14 rounded-md" />
-              <Skeleton className="h-14 rounded-md" />
-              <Skeleton className="h-14 rounded-md" />
-              <Skeleton className="h-14 rounded-md" />
+          <div className="space-y-4 rounded-card border border-line bg-surface-1 p-4">
+            <Skeleton className="h-4 w-52 max-w-full" />
+            <div className="grid grid-cols-2 gap-4">
+              <Skeleton className="h-12 rounded" />
+              <Skeleton className="h-12 rounded" />
+              <Skeleton className="h-12 rounded" />
+              <Skeleton className="h-12 rounded" />
             </div>
           </div>
         </div>
       </div>
     );
   }
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-xl font-bold tracking-tight text-fg">
-          Global Router & System Settings
-        </h2>
-        <p className="text-xs text-fg-subtle">
-          Configure global prompt compression, token caching engines, database backups, and security
-          credentials.
-        </p>
-      </div>
+      <PageHeader
+        title="Database & Settings"
+        description="Prompt optimizers, SQLite persistence and runtime diagnostics."
+      />
 
       <OptimizersCard
         optimizations={optimizations}
@@ -269,7 +245,7 @@ export const DatabaseSettingsTab: React.FC = () => {
         handleClearCache={handleClearCache}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <DatabaseCard
           importStatus={importStatus}
           importing={importing}

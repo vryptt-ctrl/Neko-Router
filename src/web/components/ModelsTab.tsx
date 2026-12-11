@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, Boxes, Check, Copy, Gauge, Hash, Zap } from "lucide-react";
+import { AlertTriangle, Check, Copy } from "lucide-react";
 import type React from "react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
@@ -6,38 +6,10 @@ import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type ClientKeyItem, type RouterModelsResponse } from "../lib/api";
 import { formatCompact } from "./models/format";
 import { ModelAliasesCard } from "./models/ModelAliasesCard";
-import { ModelContextOverridesCard } from "./models/ModelContextOverridesCard";
 import { ModelsFilters } from "./models/ModelsFilters";
 import { ModelsListView } from "./models/ModelsListView";
 import { normalizeModelForView } from "./models/normalize";
-import { Button, Card, Skeleton } from "./ui";
-
-function StatCard({
-  label,
-  value,
-  hint,
-  icon,
-  accent,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-  icon: React.ReactNode;
-  accent: string;
-}) {
-  return (
-    <Card className="p-3.5">
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold tracking-wider uppercase text-fg-muted">
-          {label}
-        </span>
-        <span className={`p-1.5 rounded-md ${accent}`}>{icon}</span>
-      </div>
-      <div className="mt-1.5 text-xl font-bold tracking-tight text-fg">{value}</div>
-      <div className="text-[10px] text-fg-subtle mt-0.5">{hint}</div>
-    </Card>
-  );
-}
+import { Button, Card, PageHeader, Skeleton, Stat } from "./ui";
 
 export const ModelsTab: React.FC = () => {
   const [keys, setKeys] = useState<ClientKeyItem[]>([]);
@@ -149,21 +121,11 @@ export const ModelsTab: React.FC = () => {
   const hasNoProviders = Boolean(data?.key) && (data?.key?.allowedProviders?.length || 0) === 0;
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-bold text-fg flex items-center space-x-2">
-            <Boxes className="w-4 h-4 text-brand-400" />
-            <span>Router Model Catalog</span>
-          </h2>
-          <p className="text-[11px] text-fg-subtle mt-0.5">
-            Model IDs resolved exactly like <code className="font-mono">/v1/models</code> — copy
-            them straight into your AI client. Filter by client key to see only the models that key
-            can actually use.
-          </p>
-        </div>
-        <div className="flex items-center space-x-2 shrink-0">
+    <div className="space-y-6">
+      <PageHeader
+        title="Model Catalog"
+        description="Model IDs resolved exactly like /v1/models. Copy them straight into your AI client, or filter by client key to see only what that key can use."
+        actions={
           <Button
             variant="secondary"
             onClick={copyAll}
@@ -172,18 +134,17 @@ export const ModelsTab: React.FC = () => {
             title="Copy all visible model IDs"
           >
             {copiedId === "__all__" ? (
-              <Check className="w-3.5 h-3.5 text-success-fg" />
+              <Check className="h-3.5 w-3.5 text-success-fg" />
             ) : (
-              <Copy className="w-3.5 h-3.5" />
+              <Copy className="h-3.5 w-3.5" />
             )}
             <span>
               {copiedId === "__all__" ? "Copied!" : `Copy IDs (${filteredModels.length})`}
             </span>
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      {/* Filters */}
       <ModelsFilters
         keys={keys}
         selectedKeyId={selectedKeyId}
@@ -196,62 +157,52 @@ export const ModelsTab: React.FC = () => {
         providers={providers}
       />
 
-      {/* Stats */}
       {data && (
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-          <StatCard
-            label="Models"
-            value={String(data.stats.total_models)}
-            hint={`${data.stats.operational_models} operational · ${data.stats.idle_models} idle`}
-            icon={<Boxes className="w-3.5 h-3.5" />}
-            accent="bg-brand-subtle text-brand-400"
-          />
-          <StatCard
-            label="Requests 24h"
-            value={formatCompact(data.stats.requests_24h)}
-            hint={
-              data.stats.requests_24h > 0
-                ? `${data.stats.success_rate_24h.toFixed(1)}% success rate`
-                : "no traffic yet"
-            }
-            icon={<Activity className="w-3.5 h-3.5" />}
-            accent="bg-success-bg text-success-fg"
-          />
-          <StatCard
-            label="Tokens 24h"
-            value={formatCompact(data.stats.total_tokens_24h)}
-            hint="prompt + completion"
-            icon={<Hash className="w-3.5 h-3.5" />}
-            accent="bg-info-bg text-info-fg"
-          />
-          <StatCard
-            label="Avg Latency"
-            value={
-              data.stats.avg_latency_ms > 0
-                ? `${data.stats.avg_latency_ms.toLocaleString()} ms`
-                : "—"
-            }
-            hint="weighted by requests"
-            icon={<Gauge className="w-3.5 h-3.5" />}
-            accent="bg-warning-bg text-warning-fg"
-          />
-          <StatCard
-            label="Avg TPS"
-            value={data.stats.avg_tps > 0 ? data.stats.avg_tps.toFixed(1) : "—"}
-            hint="tokens per second"
-            icon={<Zap className="w-3.5 h-3.5" />}
-            accent="bg-brand-subtle text-brand-400"
-          />
-        </div>
+        <Card className="p-4">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3 xl:grid-cols-5">
+            <Stat
+              label="Models"
+              value={String(data.stats.total_models)}
+              hint={`${data.stats.operational_models} operational · ${data.stats.idle_models} idle`}
+            />
+            <Stat
+              label="Requests 24h"
+              value={formatCompact(data.stats.requests_24h)}
+              hint={
+                data.stats.requests_24h > 0
+                  ? `${data.stats.success_rate_24h.toFixed(1)}% success rate`
+                  : "no traffic yet"
+              }
+            />
+            <Stat
+              label="Tokens 24h"
+              value={formatCompact(data.stats.total_tokens_24h)}
+              hint="prompt + completion"
+            />
+            <Stat
+              label="Avg latency"
+              value={
+                data.stats.avg_latency_ms > 0
+                  ? `${data.stats.avg_latency_ms.toLocaleString()} ms`
+                  : "—"
+              }
+              hint="weighted by requests"
+            />
+            <Stat
+              label="Avg TPS"
+              value={data.stats.avg_tps > 0 ? data.stats.avg_tps.toFixed(1) : "—"}
+              hint="tokens per second"
+            />
+          </div>
+        </Card>
       )}
 
-      {/* Error */}
       {error && (
-        <div className="flex items-start space-x-2 p-3 rounded-xl border border-danger-border bg-danger-bg text-xs text-danger-fg">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="font-semibold">Could not load the model catalog</p>
-            <p className="text-[11px] mt-0.5 opacity-90">{error}</p>
+        <div className="flex flex-col gap-2 rounded-card border border-danger-border bg-danger-bg p-3 text-danger-fg sm:flex-row sm:items-center">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-body-sm font-semibold">Could not load the model catalog</p>
+            <p className="mt-0.5 break-words text-meta opacity-90">{error}</p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => loadModels(selectedKeyId)}>
             Retry
@@ -259,28 +210,24 @@ export const ModelsTab: React.FC = () => {
         </div>
       )}
 
-      {/* Loading */}
       {loading && !data ? (
-        <div aria-busy="true" className="space-y-5">
-          {/* Stat cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-            {Array.from({ length: 5 }, (_, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
-              <Card key={index} className="p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
+        <div aria-busy="true" className="space-y-6">
+          <Card className="p-4">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3 xl:grid-cols-5">
+              {Array.from({ length: 5 }, (_, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
+                <div key={index} className="space-y-2">
                   <Skeleton className="h-2.5 w-1/2" />
-                  <Skeleton className="h-7 w-7" />
+                  <Skeleton className="h-6 w-2/3" />
+                  <Skeleton className="h-2.5 w-3/4" />
                 </div>
-                <Skeleton className="h-6 w-2/3" />
-                <Skeleton className="h-2.5 w-3/4" />
-              </Card>
-            ))}
-          </div>
+              ))}
+            </div>
+          </Card>
 
-          {/* Models table */}
           <Card className="overflow-hidden">
-            <div className="flex items-center gap-4 px-4 py-3 border-b border-line bg-surface-2">
-              {Array.from({ length: 10 }, (_, index) => (
+            <div className="flex items-center gap-4 border-b border-line bg-surface-2 px-4 py-3">
+              {Array.from({ length: 8 }, (_, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: static decorative placeholders, never reordered.
                 <Skeleton key={index} className="h-2.5 flex-1" />
               ))}
@@ -294,7 +241,7 @@ export const ModelsTab: React.FC = () => {
                   <Skeleton className="h-4 w-24" />
                   <Skeleton className="h-3 w-12" />
                   <Skeleton className="h-4 w-14" />
-                  <Skeleton className="h-3 w-10 ml-auto" />
+                  <Skeleton className="ml-auto h-3 w-10" />
                   <Skeleton className="h-3 w-10" />
                   <Skeleton className="h-3 w-10" />
                   <Skeleton className="h-3 w-12" />
@@ -319,7 +266,6 @@ export const ModelsTab: React.FC = () => {
       )}
 
       <ModelAliasesCard models={data?.models || []} />
-      <ModelContextOverridesCard />
     </div>
   );
 };

@@ -6,9 +6,9 @@ export type ButtonSize = "sm" | "md" | "lg";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "bg-brand text-white border border-brand-700 hover:bg-brand-hover active:bg-brand-pressed shadow-[var(--highlight-top)]",
+    "bg-brand text-white border border-brand-700 hover:bg-brand-hover active:bg-brand-pressed",
   secondary:
-    "bg-surface-2 text-fg border border-line hover:bg-surface-3 hover:border-line-strong active:bg-surface-4 shadow-[var(--highlight-top)]",
+    "bg-surface-2 text-fg border border-line hover:bg-surface-3 hover:border-line-strong active:bg-surface-4",
   ghost: "bg-transparent text-fg-muted border border-transparent hover:bg-surface-3 hover:text-fg",
   danger: "bg-danger-solid text-white border border-danger-solid hover:brightness-90",
 };
@@ -40,7 +40,7 @@ export const Button: React.FC<ButtonProps> = ({
     disabled={disabled || loading}
     className={cn(
       "inline-flex select-none items-center justify-center rounded-control font-medium transition-colors duration-150",
-      "cursor-pointer active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50",
+      "cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
       VARIANTS[variant],
       SIZES[size],
       className,
