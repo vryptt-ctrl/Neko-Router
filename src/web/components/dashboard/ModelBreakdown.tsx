@@ -1,5 +1,5 @@
 import { Layers } from "lucide-react";
-import type React from "react";
+import { memo } from "react";
 import { calculateTokenCost, formatCost, type TelemetryStats } from "../../lib/api";
 import { Badge, Card, CardTitle } from "../ui";
 import type { TimeFilter } from "./utils";
@@ -9,7 +9,10 @@ interface ModelBreakdownProps {
   timeFilter: TimeFilter;
 }
 
-export const ModelBreakdown: React.FC<ModelBreakdownProps> = ({ stats, timeFilter }) => {
+export const ModelBreakdown = memo(function ModelBreakdown({
+  stats,
+  timeFilter,
+}: ModelBreakdownProps) {
   if (!stats?.modelStats || stats.modelStats.length === 0) return null;
 
   return (
@@ -58,4 +61,4 @@ export const ModelBreakdown: React.FC<ModelBreakdownProps> = ({ stats, timeFilte
       </div>
     </Card>
   );
-};
+});

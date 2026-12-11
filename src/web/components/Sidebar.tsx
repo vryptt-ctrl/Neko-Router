@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import type React from "react";
+import { memo, useCallback, useMemo } from "react";
 import { TAB_ROUTES } from "../App";
 import type { AuthUser } from "../lib/api";
 
@@ -38,7 +39,36 @@ function userInitials(username: string): string {
   return (clean.slice(0, 2) || "?").toUpperCase();
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({
+/** Static navigation structure, hoisted so it is not rebuilt every render. */
+const BASE_NAVIGATION: NavSection[] = [
+  {
+    group: "Workspace",
+    items: [
+      { id: "dashboard", label: "Overview & Metrics", icon: BarChart3 },
+      { id: "playground", label: "Playground", icon: FlaskConical },
+    ],
+  },
+  {
+    group: "Gateway",
+    items: [
+      { id: "client-keys", label: "Endpoint & Keys", icon: KeyRound },
+      { id: "upstream-keys", label: "Upstream Providers", icon: Layers },
+      { id: "model-list", label: "Model Catalog", icon: Boxes },
+    ],
+  },
+  {
+    group: "Monitoring",
+    items: [{ id: "telemetry", label: "Live Telemetry", icon: Activity }],
+  },
+  {
+    group: "Settings",
+    items: [{ id: "database", label: "Database & Settings", icon: Database }],
+  },
+];
+
+const OWNER_NAV_ITEM: NavItem = { id: "access", label: "Users & Invites", icon: Users };
+
+const SidebarComponent: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
   isOpen,
@@ -46,42 +76,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentUser,
   collapsed,
 }) => {
-  const navigation: NavSection[] = [
-    {
-      group: "Workspace",
-      items: [
-        { id: "dashboard", label: "Overview & Metrics", icon: BarChart3 },
-        { id: "playground", label: "Playground", icon: FlaskConical },
-      ],
+  const navigation = useMemo<NavSection[]>(() => {
+    if (currentUser?.role !== "owner") return BASE_NAVIGATION;
+    return BASE_NAVIGATION.map((section) =>
+      section.group === "Settings"
+        ? { ...section, items: [...section.items, OWNER_NAV_ITEM] }
+        : section,
+    );
+  }, [currentUser?.role]);
+
+  const handleNavigate = useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>, tabId: string) => {
+      event.preventDefault();
+      setActiveTab(tabId);
+      onClose();
     },
-    {
-      group: "Gateway",
-      items: [
-        { id: "client-keys", label: "Endpoint & Keys", icon: KeyRound },
-        { id: "upstream-keys", label: "Upstream Providers", icon: Layers },
-        { id: "model-list", label: "Model Catalog", icon: Boxes },
-      ],
-    },
-    {
-      group: "Monitoring",
-      items: [{ id: "telemetry", label: "Live Telemetry", icon: Activity }],
-    },
-    {
-      group: "Settings",
-      items: [
-        { id: "database", label: "Database & Settings", icon: Database },
-        ...(currentUser?.role === "owner"
-          ? [
-              {
-                id: "access",
-                label: "Users & Invites",
-                icon: Users,
-              },
-            ]
-          : []),
-      ],
-    },
-  ];
+    [setActiveTab, onClose],
+  );
 
   return (
     <>
@@ -93,13 +104,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             if (e.key === "Escape") onClose();
           }}
           aria-hidden="true"
-          className="fixed inset-0 z-40 bg-scrim backdrop-blur-xs lg:hidden animate-backdrop-in"
+          className="fixed inset-0 z-40 topbar-surface [--topbar-surface-bg:var(--scrim)] [--topbar-blur:4px] lg:hidden animate-backdrop-in"
         />
       )}
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-subtle border-r border-line-subtle flex flex-col transition-[transform,width] duration-200 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-subtle border-r border-line-subtle flex flex-col transition-[transform] lg:transition-[transform,width] duration-200 ease-in-out lg:translate-x-0 ${
           isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"
         } ${collapsed ? "lg:w-[72px]" : "lg:w-64"}`}
       >
@@ -112,8 +123,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="flex items-center justify-between w-full">
             <div className={`flex items-center gap-2.5 min-w-0 ${collapsed ? "lg:mx-auto" : ""}`}>
               <img
-                src="/android-chrome-192x192.png"
+                src="/favicon-32x32.png"
                 alt="Neko-Router"
+                width={32}
+                height={32}
+                decoding="async"
                 className="w-8 h-8 rounded-md border border-line shadow-popover shrink-0"
               />
               {!collapsed && (
@@ -171,11 +185,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       key={item.id}
                       href={href}
                       title={collapsed ? item.label : undefined}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setActiveTab(item.id);
-                        onClose();
-                      }}
+                      onClick={(e) => handleNavigate(e, item.id)}
                       className={`relative flex items-center gap-3 rounded-md px-2.5 py-2 text-xs transition-colors group cursor-pointer ${
                         collapsed ? "lg:justify-center lg:px-0" : ""
                       } ${
@@ -226,3 +236,5 @@ export const Sidebar: React.FC<SidebarProps> = ({
     </>
   );
 };
+
+export const Sidebar = memo(SidebarComponent);

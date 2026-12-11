@@ -1,6 +1,6 @@
 import { Activity } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import {
   apiRequest,
@@ -18,12 +18,38 @@ import { Button, Skeleton } from "./ui";
 
 const TIME_FILTERS: TimeFilter[] = ["Today", "24h", "7D", "30D", "All"];
 
+const ACTIVE_POLL_FAST_MS = 1200;
+const ACTIVE_POLL_IDLE_MS = 5000;
+const RECENT_ACTIVITY_WINDOW_MS = 120_000;
+
+/** Compares two id lists ignoring order so identical polls don't trigger a render. */
+function sameIdSet(a: string[], b: string[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  const sortedA = [...a].sort();
+  const sortedB = [...b].sort();
+  for (let i = 0; i < sortedA.length; i++) {
+    if (sortedA[i] !== sortedB[i]) return false;
+  }
+  return true;
+}
+
 export const DashboardTab: React.FC = () => {
   const [stats, setStats] = useState<TelemetryStats | null>(null);
   const [upstreams, setUpstreams] = useState<UpstreamKeyItem[]>([]);
   const [recentLogs, setRecentLogs] = useState<TelemetryLogItem[]>([]);
   const [activeUpstreamIds, setActiveUpstreamIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Tracks whether the fast poller has ever returned live data, so the slower
+  // stats refresh only falls back to stats.activeUpstreamIds when it hasn't.
+  const activePolledRef = useRef(false);
+
+  // Content-stable setter: an identical poll keeps the previous array identity
+  // and therefore causes no re-render.
+  const applyActiveUpstreamIds = useCallback((ids: string[]) => {
+    setActiveUpstreamIds((prev) => (sameIdSet(prev, ids) ? prev : ids));
+  }, []);
 
   const [timeFilter, setTimeFilterState] = useState<TimeFilter>(() => {
     if (typeof window !== "undefined") {
@@ -66,24 +92,29 @@ export const DashboardTab: React.FC = () => {
           statsUrl = "/api/telemetry/stats?hours=24";
         }
 
-        const [statsData, upstreamsData, logsData, activeData] = await Promise.all([
+        // Upstreams change rarely: load them once (and on explicit reloads), not
+        // on every background poll.
+        const upstreamsRequest = silent
+          ? Promise.resolve(null)
+          : apiRequest<{ upstreams: UpstreamKeyItem[] }>("/api/upstreams").catch(() => ({
+              upstreams: [],
+            }));
+
+        const [statsData, upstreamsData, logsData] = await Promise.all([
           apiRequest<TelemetryStats>(statsUrl).catch(() => null),
-          apiRequest<{ upstreams: UpstreamKeyItem[] }>("/api/upstreams").catch(() => ({
-            upstreams: [],
-          })),
+          upstreamsRequest,
           apiRequest<{ logs: TelemetryLogItem[] }>("/api/telemetry/logs?limit=12").catch(() => ({
             logs: [],
           })),
-          apiRequest<{ activeUpstreamIds: string[] }>("/api/telemetry/active").catch(() => null),
         ]);
 
         if (statsData) {
           setStats(statsData);
         }
-        if (activeData && Array.isArray(activeData.activeUpstreamIds)) {
-          setActiveUpstreamIds(activeData.activeUpstreamIds);
-        } else if (statsData && Array.isArray(statsData.activeUpstreamIds)) {
-          setActiveUpstreamIds(statsData.activeUpstreamIds);
+        // Fallback only until the fast poller has delivered live data; otherwise
+        // a slightly stale stats payload could clobber it every refresh.
+        if (!activePolledRef.current && statsData && Array.isArray(statsData.activeUpstreamIds)) {
+          applyActiveUpstreamIds(statsData.activeUpstreamIds);
         }
         if (upstreamsData?.upstreams) setUpstreams(upstreamsData.upstreams);
         if (logsData?.logs) setRecentLogs(logsData.logs);
@@ -93,7 +124,7 @@ export const DashboardTab: React.FC = () => {
         if (!silent) setLoading(false);
       }
     },
-    [timeFilter],
+    [timeFilter, applyActiveUpstreamIds],
   );
 
   useEffect(() => {
@@ -129,24 +160,36 @@ export const DashboardTab: React.FC = () => {
     return 0;
   }, [stats]);
 
-  // Fast real-time polling for active request routing animations (every 1.2s),
-  // paused while the tab is hidden.
+  // Single fast poller for active request routing (the only consumer of
+  // /api/telemetry/active). Paused while the tab is hidden by useAutoRefresh.
   const fetchActive = useCallback(async () => {
     try {
       const res = await apiRequest<{ activeUpstreamIds: string[] }>("/api/telemetry/active");
       if (Array.isArray(res?.activeUpstreamIds)) {
-        setActiveUpstreamIds(res.activeUpstreamIds);
+        activePolledRef.current = true;
+        applyActiveUpstreamIds(res.activeUpstreamIds);
       }
     } catch {
       // ignore error
     }
-  }, []);
+  }, [applyActiveUpstreamIds]);
 
   useEffect(() => {
     void fetchActive();
   }, [fetchActive]);
 
-  useAutoRefresh(fetchActive, 1200);
+  // Adaptive cadence: poll quickly while routing is active or a request landed
+  // recently, and back off when the router is idle.
+  const hasRecentActivity = useMemo(() => {
+    if (recentLogs.length === 0) return false;
+    const latest = recentLogs.reduce((max, log) => Math.max(max, log.createdAt), 0);
+    return Date.now() - latest < RECENT_ACTIVITY_WINDOW_MS;
+  }, [recentLogs]);
+
+  useAutoRefresh(
+    fetchActive,
+    activeUpstreamIds.length > 0 || hasRecentActivity ? ACTIVE_POLL_FAST_MS : ACTIVE_POLL_IDLE_MS,
+  );
 
   const originUrl =
     typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";

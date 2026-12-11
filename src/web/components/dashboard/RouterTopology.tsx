@@ -1,6 +1,6 @@
 import { Clock, Maximize2, Minus, Plus } from "lucide-react";
 import type React from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   calculateTokenCost,
   formatCost,
@@ -23,6 +23,10 @@ function renderNodeIcon(node: any) {
       <img
         src="https://bandelbanget.xyz/favicon.ico"
         alt="BB"
+        width={14}
+        height={14}
+        loading="lazy"
+        decoding="async"
         className="w-3.5 h-3.5 object-contain rounded-xs"
         onError={(e) => {
           e.currentTarget.style.display = "none";
@@ -41,6 +45,10 @@ function renderNodeIcon(node: any) {
       <img
         src="https://antigravity.google/favicon.ico"
         alt="AG"
+        width={14}
+        height={14}
+        loading="lazy"
+        decoding="async"
         className="w-3.5 h-3.5 object-contain rounded-xs"
         onError={(e) => {
           e.currentTarget.style.display = "none";
@@ -79,6 +87,10 @@ function renderNodeIcon(node: any) {
       <img
         src="https://www.deepseek.com/favicon.ico"
         alt="DS"
+        width={14}
+        height={14}
+        loading="lazy"
+        decoding="async"
         className="w-3.5 h-3.5 object-contain rounded-xs"
         onError={(e) => {
           e.currentTarget.style.display = "none";
@@ -95,36 +107,68 @@ function renderNodeIcon(node: any) {
   );
 }
 
-interface RouterTopologyProps {
-  upstreams: UpstreamKeyItem[];
-  activeUpstreamIds: string[];
-  recentLogs: TelemetryLogItem[];
+type ProviderPosition = UpstreamKeyItem & {
+  tag: string;
+  x: number;
+  y: number;
+  connected: boolean;
+};
+
+interface ProviderNodeProps {
+  node: ProviderPosition;
+  isActive: boolean;
 }
 
-export const RouterTopology: React.FC<RouterTopologyProps> = ({
+const ProviderNode = memo(function ProviderNode({ node, isActive }: ProviderNodeProps) {
+  return (
+    <div
+      className="absolute z-10 -translate-x-1/2 -translate-y-1/2 transition-transform hover:scale-105"
+      style={{
+        left: `${node.x}px`,
+        top: `${node.y}px`,
+      }}
+    >
+      <div
+        className={`px-3 py-1.5 rounded-lg bg-surface-3 transition-colors flex items-center space-x-2.5 ${isActive ? "border border-warning-border shadow-[0_0_18px_var(--warning-border)] ring-1 ring-ring" : "border border-line hover:border-line shadow-popover"}`}
+      >
+        <div className="w-5 h-5 rounded flex items-center justify-center shrink-0 overflow-hidden bg-surface-3 border border-line shadow-xs">
+          {renderNodeIcon(node)}
+        </div>
+        <span className="text-xs font-medium text-fg whitespace-nowrap">{node.name}</span>
+        <span
+          className={`w-1.5 h-1.5 rounded-full inline-block transition-colors ${isActive ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
+        />
+      </div>
+    </div>
+  );
+});
+
+const FlowPath = memo(function FlowPath({ d }: { d: string }) {
+  return (
+    <g>
+      <path d={d} fill="none" stroke="var(--chart-7)" strokeWidth="2" strokeOpacity="0.35" />
+      <path
+        d={d}
+        fill="none"
+        stroke="var(--chart-7)"
+        strokeWidth="2.5"
+        className="router-flow-active"
+      />
+    </g>
+  );
+});
+
+interface TopologyCanvasProps {
+  upstreams: UpstreamKeyItem[];
+  activeUpstreamIds: string[];
+}
+
+const TopologyCanvas = memo(function TopologyCanvas({
   upstreams,
   activeUpstreamIds,
-  recentLogs,
-}) => {
-  // Overview / Details subtab (persisted)
-  const [activeSubtab, setActiveSubtabState] = useState<"overview" | "details">(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("neko_dashboard_subtab");
-      if (saved === "overview" || saved === "details") return saved;
-    }
-    return "overview";
-  });
-
-  const setActiveSubtab = (tab: "overview" | "details") => {
-    setActiveSubtabState(tab);
-    try {
-      localStorage.setItem("neko_dashboard_subtab", tab);
-    } catch {}
-  };
-
-  const [graphMetricView, setGraphMetricView] = useState<"tokens" | "cost">("tokens");
-
-  // Router Graph Canvas Zoom & Pan
+}: TopologyCanvasProps) {
+  // Zoom & pan: live values live in refs and are written straight to the stage
+  // element during gestures. React state only holds committed values.
   const [zoom, setZoom] = useState(() => {
     if (typeof window !== "undefined" && window.innerWidth < 640) {
       return 0.8;
@@ -133,53 +177,107 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
   });
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
+  const [isPinching, setIsPinching] = useState(false);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const panRef = useRef(pan);
+  const zoomRef = useRef(zoom);
+  const draggingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, y: 0 });
   const pinchStartDistRef = useRef<number | null>(null);
   const pinchStartZoomRef = useRef<number>(1);
-  const panRef = useRef(pan);
-  panRef.current = pan;
-  const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
 
-  // Zoom helpers
-  const handleZoomIn = () => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))));
-  const handleZoomOut = () => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))));
+  const applyTransform = useCallback(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    stage.style.transform = `translate(${panRef.current.x}px, ${panRef.current.y}px) scale(${zoomRef.current})`;
+  }, []);
+
+  // Re-apply the live transform after any render so concurrent re-renders can
+  // never snap the stage back to stale state mid-gesture.
+  useLayoutEffect(() => {
+    applyTransform();
+  });
+
+  const updatePan = useCallback(
+    (x: number, y: number) => {
+      panRef.current = { x, y };
+      applyTransform();
+    },
+    [applyTransform],
+  );
+
+  const updateZoom = useCallback(
+    (next: number) => {
+      zoomRef.current = next;
+      applyTransform();
+    },
+    [applyTransform],
+  );
+
+  const commitTransform = useCallback(() => {
+    setPan(panRef.current);
+    setZoom(zoomRef.current);
+  }, []);
+
+  const beginDrag = useCallback((clientX: number, clientY: number) => {
+    draggingRef.current = true;
+    setIsDragging(true);
+    dragStartRef.current = {
+      x: clientX - panRef.current.x,
+      y: clientY - panRef.current.y,
+    };
+  }, []);
+
+  // Zoom helpers (buttons/reset commit straight to state)
+  const handleZoomIn = () => {
+    const next = Math.min(1.8, Number((zoomRef.current + 0.15).toFixed(2)));
+    updateZoom(next);
+    setZoom(next);
+  };
+  const handleZoomOut = () => {
+    const next = Math.max(0.5, Number((zoomRef.current - 0.15).toFixed(2)));
+    updateZoom(next);
+    setZoom(next);
+  };
   const handleResetView = () => {
     const defaultZoom = typeof window !== "undefined" && window.innerWidth < 640 ? 0.8 : 1;
-    setZoom(defaultZoom);
+    panRef.current = { x: 0, y: 0 };
+    zoomRef.current = defaultZoom;
+    applyTransform();
     setPan({ x: 0, y: 0 });
+    setZoom(defaultZoom);
   };
 
   // Mouse pan dragging
   const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
-    setIsDragging(true);
-    dragStartRef.current = { x: e.clientX - panRef.current.x, y: e.clientY - panRef.current.y };
+    beginDrag(e.clientX, e.clientY);
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging) return;
-    setPan({
-      x: e.clientX - dragStartRef.current.x,
-      y: e.clientY - dragStartRef.current.y,
-    });
+    if (!draggingRef.current) return;
+    updatePan(e.clientX - dragStartRef.current.x, e.clientY - dragStartRef.current.y);
   };
 
-  const handleMouseUp = () => setIsDragging(false);
+  const handleMouseUp = () => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    setIsDragging(false);
+    commitTransform();
+  };
 
   // Touch drag & multi-touch pinch-to-zoom handlers for mobile
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 1) {
       const touch = e.touches[0];
       if (!touch) return;
-      setIsDragging(true);
-      dragStartRef.current = {
-        x: touch.clientX - panRef.current.x,
-        y: touch.clientY - panRef.current.y,
-      };
+      beginDrag(touch.clientX, touch.clientY);
       pinchStartDistRef.current = null;
     } else if (e.touches.length === 2) {
+      draggingRef.current = false;
       setIsDragging(false);
+      setIsPinching(true);
       const t1 = e.touches[0];
       const t2 = e.touches[1];
       if (!t1 || !t2) return;
@@ -189,13 +287,10 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 1 && isDragging) {
+    if (e.touches.length === 1 && draggingRef.current) {
       const touch = e.touches[0];
       if (!touch) return;
-      setPan({
-        x: touch.clientX - dragStartRef.current.x,
-        y: touch.clientY - dragStartRef.current.y,
-      });
+      updatePan(touch.clientX - dragStartRef.current.x, touch.clientY - dragStartRef.current.y);
     } else if (e.touches.length === 2 && pinchStartDistRef.current) {
       const t1 = e.touches[0];
       const t2 = e.touches[1];
@@ -204,15 +299,18 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
       if (pinchStartDistRef.current > 0) {
         const factor = currentDist / pinchStartDistRef.current;
         const nextZoom = Math.min(1.8, Math.max(0.5, pinchStartZoomRef.current * factor));
-        setZoom(Number(nextZoom.toFixed(2)));
+        updateZoom(Number(nextZoom.toFixed(2)));
       }
     }
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (e.touches.length === 0) {
+      draggingRef.current = false;
       setIsDragging(false);
+      setIsPinching(false);
       pinchStartDistRef.current = null;
+      commitTransform();
     } else if (e.touches.length === 1) {
       const touch = e.touches[0];
       if (!touch) return;
@@ -220,8 +318,11 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
         x: touch.clientX - panRef.current.x,
         y: touch.clientY - panRef.current.y,
       };
+      draggingRef.current = true;
       setIsDragging(true);
+      setIsPinching(false);
       pinchStartDistRef.current = null;
+      commitTransform();
     }
   };
 
@@ -230,26 +331,22 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
     if (!isDragging) return;
 
     const onWindowMouseMove = (e: MouseEvent) => {
-      setPan({
-        x: e.clientX - dragStartRef.current.x,
-        y: e.clientY - dragStartRef.current.y,
-      });
+      updatePan(e.clientX - dragStartRef.current.x, e.clientY - dragStartRef.current.y);
     };
 
     const onWindowTouchMove = (e: TouchEvent) => {
       if (e.touches.length === 1) {
         const touch = e.touches[0];
         if (!touch) return;
-        setPan({
-          x: touch.clientX - dragStartRef.current.x,
-          y: touch.clientY - dragStartRef.current.y,
-        });
+        updatePan(touch.clientX - dragStartRef.current.x, touch.clientY - dragStartRef.current.y);
       }
     };
 
     const onWindowRelease = () => {
+      draggingRef.current = false;
       setIsDragging(false);
       pinchStartDistRef.current = null;
+      commitTransform();
     };
 
     window.addEventListener("mousemove", onWindowMouseMove);
@@ -265,12 +362,14 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
       window.removeEventListener("touchend", onWindowRelease);
       window.removeEventListener("touchcancel", onWindowRelease);
     };
-  }, [isDragging]);
+  }, [isDragging, updatePan, commitTransform]);
 
   // Active connected upstreams for the router graph
   const activeUpstreams = useMemo(() => {
     return upstreams.filter((u) => u.isActive !== 0);
   }, [upstreams]);
+
+  const activeIdSet = useMemo(() => new Set(activeUpstreamIds), [activeUpstreamIds]);
 
   // Dynamic layout coordinates for provider nodes relative to center (0, 0)
   const providerPositions = useMemo(() => {
@@ -350,6 +449,275 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
     });
   }, [activeUpstreams]);
 
+  const isRouting = activeUpstreamIds.length > 0;
+
+  return (
+    <div
+      className="lg:col-span-8 relative min-h-[440px] flex items-center justify-center p-6 select-none overflow-hidden cursor-grab active:cursor-grabbing touch-none"
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") handleResetView();
+      }}
+      role="application"
+      aria-label="Router topology canvas"
+      tabIndex={-1}
+      style={{
+        backgroundImage: "radial-gradient(circle, var(--chart-grid) 1px, transparent 1px)",
+        backgroundSize: "24px 24px",
+        touchAction: "none",
+      }}
+    >
+      {/* Zoom Controls (Floating on bottom left, identical to 9Router screenshot) */}
+      <div
+        className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 flex flex-col space-y-1 bg-surface-2 backdrop-blur-md border border-line rounded-md p-1 shadow-lg pointer-events-auto"
+        onMouseDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        role="toolbar"
+        aria-label="Zoom controls"
+      >
+        <IconButton
+          label="Zoom In"
+          variant="ghost"
+          size="sm"
+          icon={<Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
+          onClick={handleZoomIn}
+        />
+        <IconButton
+          label="Zoom Out"
+          variant="ghost"
+          size="sm"
+          icon={<Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
+          onClick={handleZoomOut}
+        />
+        <IconButton
+          label="Reset View"
+          variant="ghost"
+          size="sm"
+          icon={<Maximize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
+          onClick={handleResetView}
+        />
+      </div>
+
+      {/* Transformable Canvas Stage: Origin (0,0) is anchored at exact 50% / 50% center of the canvas */}
+      <div
+        ref={stageRef}
+        className={`absolute left-1/2 top-1/2 ${
+          isDragging || isPinching
+            ? "transition-none"
+            : "transition-transform duration-150 ease-out"
+        }`}
+        style={{ transformOrigin: "0 0" }}
+      >
+        {/* Dynamic SVG Curves: connects center node (0,0) to active upstream nodes */}
+        {providerPositions.length > 0 && (
+          <svg
+            aria-hidden="true"
+            className="absolute left-0 top-0 overflow-visible pointer-events-none z-0"
+          >
+            {providerPositions.map((node) => {
+              // Strictly only connect to the node if a request is actively routing through it
+              if (!activeIdSet.has(node.id)) return null;
+
+              const startX = 0;
+              const startY = 0;
+              const targetX = node.x;
+              const targetY = node.y;
+
+              const midY = (startY + targetY) / 2;
+              const d = `M ${startX} ${startY} C ${startX} ${midY}, ${targetX} ${midY}, ${targetX} ${targetY}`;
+
+              return <FlowPath key={node.id} d={d} />;
+            })}
+          </svg>
+        )}
+
+        {/* Center Core Node: NekoRouter (Placed dead center at 0,0) */}
+        <div
+          className="absolute z-10 -translate-x-1/2 -translate-y-1/2 transition-transform hover:scale-105"
+          style={{ left: "0px", top: "0px" }}
+        >
+          <div
+            className={`px-4 py-2 rounded-lg bg-surface-2 border transition-colors ${isRouting ? "border-warning-border shadow-[0_0_24px_var(--warning-border)]" : "border-line shadow-popover"} flex items-center space-x-2.5`}
+          >
+            <div className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 overflow-hidden bg-surface-3 border border-line shadow-xs">
+              <img
+                src="/favicon-32x32.png"
+                alt="Neko-Router"
+                width={32}
+                height={32}
+                decoding="async"
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div className="flex items-center space-x-1.5">
+              <span className="font-semibold text-xs text-fg tracking-wide">NekoRouter</span>
+              <span
+                className={`w-2 h-2 rounded-full inline-block transition-colors ${isRouting ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Clean message when no providers are configured */}
+        {activeUpstreams.length === 0 && (
+          <div
+            className="absolute z-10 -translate-x-1/2 text-center pointer-events-none"
+            style={{ left: "0px", top: "45px" }}
+          >
+            <span className="text-[11px] text-fg-muted font-mono whitespace-nowrap">
+              No upstream providers connected yet
+            </span>
+          </div>
+        )}
+
+        {/* Surrounding Connected Upstream Nodes (Symmetrically placed around 0,0) */}
+        {providerPositions.map((node) => (
+          <ProviderNode key={node.id} node={node} isActive={activeIdSet.has(node.id)} />
+        ))}
+      </div>
+    </div>
+  );
+});
+
+interface RecentRequestsPanelProps {
+  recentLogs: TelemetryLogItem[];
+  graphMetricView: "tokens" | "cost";
+}
+
+const RecentRequestsPanel = memo(function RecentRequestsPanel({
+  recentLogs,
+  graphMetricView,
+}: RecentRequestsPanelProps) {
+  // Precompute per-row derived values once per logs update instead of on every
+  // unrelated re-render (e.g. metric toggle, parent refresh).
+  const rows = useMemo(
+    () =>
+      recentLogs.map((log) => ({
+        id: log.id,
+        model: log.model,
+        isOk: log.statusCode >= 200 && log.statusCode < 300,
+        promptTokens: log.promptTokens,
+        completionTokens: log.completionTokens,
+        createdAt: log.createdAt,
+        cost: calculateTokenCost(
+          log.model,
+          log.promptTokens,
+          log.completionTokens,
+          log.cachedTokens,
+        ),
+      })),
+    [recentLogs],
+  );
+
+  return (
+    <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-line bg-canvas p-4 flex flex-col">
+      <div className="flex items-center justify-between mb-3">
+        <span className="text-[11px] font-bold tracking-wider text-fg-subtle uppercase">
+          Recent Requests
+        </span>
+        <span className="text-[10px] text-fg-muted font-mono">{recentLogs.length} logged</span>
+      </div>
+
+      {/* Table Header: Model | In / Out | When */}
+      <div className="grid grid-cols-12 text-[11px] text-fg-muted font-medium px-2 py-1.5 border-b border-line">
+        <span className="col-span-5">Model</span>
+        <span className="col-span-4 text-right">
+          {graphMetricView === "cost" ? "Est. Cost" : "In / Out"}
+        </span>
+        <span className="col-span-3 text-right">When</span>
+      </div>
+
+      {/* Request Rows */}
+      <div className="flex-1 overflow-y-auto space-y-1 mt-1 pr-1 max-h-[360px]">
+        {rows.length === 0 ? (
+          <EmptyState
+            icon={<Clock className="w-5 h-5" />}
+            title="No recent requests logged yet"
+            description="Requests sent through your client key will appear here live."
+          />
+        ) : (
+          rows.map((row) => (
+            <div
+              key={row.id}
+              className="grid grid-cols-12 items-center px-2 py-2 rounded text-xs hover:bg-surface-3 transition-colors"
+            >
+              {/* Model with status dot */}
+              <div className="col-span-5 flex items-center space-x-1.5 truncate">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${row.isOk ? "bg-success-solid" : "bg-danger-solid"}`}
+                />
+                <span className="font-mono text-[11px] text-fg-muted truncate" title={row.model}>
+                  {row.model}
+                </span>
+              </div>
+
+              {/* Tokens or Cost */}
+              <div className="col-span-4 text-right font-mono text-[11px]">
+                {graphMetricView === "cost" ? (
+                  <span className="text-success-fg font-semibold">{formatCost(row.cost)}</span>
+                ) : (
+                  <>
+                    <span className="text-fg-muted">{row.promptTokens.toLocaleString()}</span>
+                    <span className="text-success-fg mx-0.5">↑</span>
+                    <span className="text-fg-subtle">{row.completionTokens.toLocaleString()}</span>
+                    <span className="text-info-fg ml-0.5">↓</span>
+                  </>
+                )}
+              </div>
+
+              {/* When */}
+              <div className="col-span-3 text-right text-[11px] text-fg-muted truncate">
+                {formatTimeAgo(row.createdAt)}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+});
+
+interface RouterTopologyProps {
+  upstreams: UpstreamKeyItem[];
+  activeUpstreamIds: string[];
+  recentLogs: TelemetryLogItem[];
+}
+
+export const RouterTopology = memo(function RouterTopology({
+  upstreams,
+  activeUpstreamIds,
+  recentLogs,
+}: RouterTopologyProps) {
+  // Overview / Details subtab (persisted)
+  const [activeSubtab, setActiveSubtabState] = useState<"overview" | "details">(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("neko_dashboard_subtab");
+      if (saved === "overview" || saved === "details") return saved;
+    }
+    return "overview";
+  });
+
+  const setActiveSubtab = (tab: "overview" | "details") => {
+    setActiveSubtabState(tab);
+    try {
+      localStorage.setItem("neko_dashboard_subtab", tab);
+    } catch {}
+  };
+
+  const [graphMetricView, setGraphMetricView] = useState<"tokens" | "cost">("tokens");
+
+  const connectedCount = useMemo(
+    () => upstreams.filter((u) => u.isActive !== 0).length,
+    [upstreams],
+  );
+
   return (
     <Card className="rounded-xl bg-canvas shadow-popover overflow-hidden relative">
       {/* Top Bar inside Visualization Box */}
@@ -379,7 +747,7 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
             />
             {activeUpstreamIds.length > 0
               ? `${activeUpstreamIds.length} Active Routing`
-              : `${activeUpstreams.length} Connected Nodes (Idle)`}
+              : `${connectedCount} Connected Nodes (Idle)`}
           </Badge>
         </div>
       </div>
@@ -387,255 +755,10 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
       {/* Main Canvas & Recent Requests Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[460px] relative">
         {/* Left / Center: Interactive Router Node Topology Canvas */}
-        <div
-          className="lg:col-span-8 relative min-h-[440px] flex items-center justify-center p-6 select-none overflow-hidden cursor-grab active:cursor-grabbing touch-none"
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchEnd}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") handleResetView();
-          }}
-          role="application"
-          aria-label="Router topology canvas"
-          tabIndex={-1}
-          style={{
-            backgroundImage: "radial-gradient(circle, var(--chart-grid) 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
-            touchAction: "none",
-          }}
-        >
-          {/* Zoom Controls (Floating on bottom left, identical to 9Router screenshot) */}
-          <div
-            className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 flex flex-col space-y-1 bg-surface-2 backdrop-blur-md border border-line rounded-md p-1 shadow-lg pointer-events-auto"
-            onMouseDown={(e) => e.stopPropagation()}
-            onTouchStart={(e) => e.stopPropagation()}
-            role="toolbar"
-            aria-label="Zoom controls"
-          >
-            <IconButton
-              label="Zoom In"
-              variant="ghost"
-              size="sm"
-              icon={<Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
-              onClick={handleZoomIn}
-            />
-            <IconButton
-              label="Zoom Out"
-              variant="ghost"
-              size="sm"
-              icon={<Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
-              onClick={handleZoomOut}
-            />
-            <IconButton
-              label="Reset View"
-              variant="ghost"
-              size="sm"
-              icon={<Maximize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
-              onClick={handleResetView}
-            />
-          </div>
-
-          {/* Transformable Canvas Stage: Origin (0,0) is anchored at exact 50% / 50% center of the canvas */}
-          <div
-            className={`absolute left-1/2 top-1/2 ${isDragging ? "transition-none" : "transition-transform duration-150 ease-out"}`}
-            style={{
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-              transformOrigin: "0 0",
-            }}
-          >
-            {/* Dynamic SVG Curves: connects center node (0,0) to active upstream nodes */}
-            {providerPositions.length > 0 && (
-              <svg
-                aria-hidden="true"
-                className="absolute left-0 top-0 overflow-visible pointer-events-none z-0"
-              >
-                {providerPositions.map((node) => {
-                  // Strictly only connect to the node if a request is actively routing through it
-                  const isNodeActive = activeUpstreamIds.includes(node.id);
-                  if (!isNodeActive) return null;
-
-                  const startX = 0;
-                  const startY = 0;
-                  const targetX = node.x;
-                  const targetY = node.y;
-
-                  const midY = (startY + targetY) / 2;
-                  const d = `M ${startX} ${startY} C ${startX} ${midY}, ${targetX} ${midY}, ${targetX} ${targetY}`;
-
-                  return (
-                    <g key={node.id}>
-                      <path
-                        d={d}
-                        fill="none"
-                        stroke="var(--chart-7)"
-                        strokeWidth="2"
-                        strokeOpacity="0.35"
-                      />
-                      <path
-                        d={d}
-                        fill="none"
-                        stroke="var(--chart-7)"
-                        strokeWidth="2.5"
-                        className="router-flow-active"
-                      />
-                    </g>
-                  );
-                })}
-              </svg>
-            )}
-
-            {/* Center Core Node: NekoRouter (Placed dead center at 0,0) */}
-            <div
-              className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
-              style={{ left: "0px", top: "0px" }}
-            >
-              <div
-                className={`px-4 py-2 rounded-lg bg-surface-2 border transition-all ${activeUpstreamIds.length > 0 ? "border-warning-border shadow-[0_0_24px_var(--warning-border)]" : "border-line shadow-popover"} flex items-center space-x-2.5 hover:scale-105`}
-              >
-                <div className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 overflow-hidden bg-surface-3 border border-line shadow-xs">
-                  <img
-                    src="/android-chrome-192x192.png"
-                    alt="Neko-Router"
-                    className="w-full h-full object-contain"
-                  />
-                </div>
-                <div className="flex items-center space-x-1.5">
-                  <span className="font-semibold text-xs text-fg tracking-wide">NekoRouter</span>
-                  <span
-                    className={`w-2 h-2 rounded-full inline-block transition-colors ${activeUpstreamIds.length > 0 ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Clean message when no providers are configured */}
-            {activeUpstreams.length === 0 && (
-              <div
-                className="absolute z-10 -translate-x-1/2 text-center pointer-events-none"
-                style={{ left: "0px", top: "45px" }}
-              >
-                <span className="text-[11px] text-fg-muted font-mono whitespace-nowrap">
-                  No upstream providers connected yet
-                </span>
-              </div>
-            )}
-
-            {/* Surrounding Connected Upstream Nodes (Symmetrically placed around 0,0) */}
-            {providerPositions.map((node) => {
-              const isNodeActive = activeUpstreamIds.includes(node.id);
-              return (
-                <div
-                  key={node.id}
-                  className="absolute z-10 -translate-x-1/2 -translate-y-1/2 transition-transform hover:scale-105"
-                  style={{
-                    left: `${node.x}px`,
-                    top: `${node.y}px`,
-                  }}
-                >
-                  <div
-                    className={`px-3 py-1.5 rounded-lg bg-surface-3 transition-all flex items-center space-x-2.5 ${isNodeActive ? "border border-warning-border shadow-[0_0_18px_var(--warning-border)] ring-1 ring-ring" : "border border-line hover:border-line shadow-popover"}`}
-                  >
-                    <div className="w-5 h-5 rounded flex items-center justify-center shrink-0 overflow-hidden bg-surface-3 border border-line shadow-xs">
-                      {renderNodeIcon(node)}
-                    </div>
-                    <span className="text-xs font-medium text-fg whitespace-nowrap">
-                      {node.name}
-                    </span>
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full inline-block transition-colors ${isNodeActive ? "bg-success-solid animate-pulse" : "bg-surface-4"}`}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <TopologyCanvas upstreams={upstreams} activeUpstreamIds={activeUpstreamIds} />
 
         {/* Right: RECENT REQUESTS Panel (Exact 9Router Style) */}
-        <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-line bg-canvas p-4 flex flex-col">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-bold tracking-wider text-fg-subtle uppercase">
-              Recent Requests
-            </span>
-            <span className="text-[10px] text-fg-muted font-mono">{recentLogs.length} logged</span>
-          </div>
-
-          {/* Table Header: Model | In / Out | When */}
-          <div className="grid grid-cols-12 text-[11px] text-fg-muted font-medium px-2 py-1.5 border-b border-line">
-            <span className="col-span-5">Model</span>
-            <span className="col-span-4 text-right">
-              {graphMetricView === "cost" ? "Est. Cost" : "In / Out"}
-            </span>
-            <span className="col-span-3 text-right">When</span>
-          </div>
-
-          {/* Request Rows */}
-          <div className="flex-1 overflow-y-auto space-y-1 mt-1 pr-1 max-h-[360px]">
-            {recentLogs.length === 0 ? (
-              <EmptyState
-                icon={<Clock className="w-5 h-5" />}
-                title="No recent requests logged yet"
-                description="Requests sent through your client key will appear here live."
-              />
-            ) : (
-              recentLogs.map((log) => {
-                const isOk = log.statusCode >= 200 && log.statusCode < 300;
-                const logCost = calculateTokenCost(
-                  log.model,
-                  log.promptTokens,
-                  log.completionTokens,
-                  log.cachedTokens,
-                );
-
-                return (
-                  <div
-                    key={log.id}
-                    className="grid grid-cols-12 items-center px-2 py-2 rounded text-xs hover:bg-surface-3 transition-colors"
-                  >
-                    {/* Model with status dot */}
-                    <div className="col-span-5 flex items-center space-x-1.5 truncate">
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOk ? "bg-success-solid" : "bg-danger-solid"}`}
-                      />
-                      <span
-                        className="font-mono text-[11px] text-fg-muted truncate"
-                        title={log.model}
-                      >
-                        {log.model}
-                      </span>
-                    </div>
-
-                    {/* Tokens or Cost */}
-                    <div className="col-span-4 text-right font-mono text-[11px]">
-                      {graphMetricView === "cost" ? (
-                        <span className="text-success-fg font-semibold">{formatCost(logCost)}</span>
-                      ) : (
-                        <>
-                          <span className="text-fg-muted">{log.promptTokens.toLocaleString()}</span>
-                          <span className="text-success-fg mx-0.5">↑</span>
-                          <span className="text-fg-subtle">
-                            {log.completionTokens.toLocaleString()}
-                          </span>
-                          <span className="text-info-fg ml-0.5">↓</span>
-                        </>
-                      )}
-                    </div>
-
-                    {/* When */}
-                    <div className="col-span-3 text-right text-[11px] text-fg-muted truncate">
-                      {formatTimeAgo(log.createdAt)}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+        <RecentRequestsPanel recentLogs={recentLogs} graphMetricView={graphMetricView} />
       </div>
 
       {/* Bottom Bar: Metric Filter Toggles (Tokens / Cost) */}
@@ -676,4 +799,4 @@ export const RouterTopology: React.FC<RouterTopologyProps> = ({
       </div>
     </Card>
   );
-};
+});

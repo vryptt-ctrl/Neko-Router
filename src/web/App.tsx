@@ -1,19 +1,12 @@
 import { Loader2 } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
-import { AccessTab } from "./components/AccessTab";
-import { ClientKeysTab } from "./components/ClientKeysTab";
-import { DashboardTab } from "./components/DashboardTab";
-import { DatabaseSettingsTab } from "./components/DatabaseSettingsTab";
 import { LoginScreen } from "./components/LoginScreen";
-import { ModelsTab } from "./components/ModelsTab";
-import { PlaygroundTab } from "./components/PlaygroundTab";
 import { RegisterScreen } from "./components/RegisterScreen";
 import { SetupScreen } from "./components/SetupScreen";
 import { Sidebar } from "./components/Sidebar";
-import { TelemetryTab } from "./components/TelemetryTab";
+import { TabContent } from "./components/TabContent";
 import { Topbar } from "./components/Topbar";
-import { UpstreamKeysTab } from "./components/UpstreamKeysTab";
 import { ConfirmProvider } from "./components/ui/ConfirmDialog";
 import { ToastProvider } from "./components/ui/Toast";
 import { type AuthStatus, apiRequest } from "./lib/api";
@@ -193,7 +186,7 @@ export const App: React.FC = () => {
     }
   }, [sidebarCollapsed]);
 
-  const handleTabChange = (tabId: string) => {
+  const handleTabChange = useCallback((tabId: string) => {
     setActiveTabState(tabId);
     try {
       localStorage.setItem("neko_active_tab", tabId);
@@ -204,7 +197,11 @@ export const App: React.FC = () => {
     } catch (_e) {
       // ignore
     }
-  };
+  }, []);
+
+  const openSidebar = useCallback(() => setSidebarOpen(true), []);
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+  const toggleSidebarCollapsed = useCallback(() => setSidebarCollapsed((v) => !v), []);
 
   // Sync with browser back/forward buttons
   useEffect(() => {
@@ -244,14 +241,14 @@ export const App: React.FC = () => {
     checkAuth();
   }, [checkAuth]);
 
-  const handleLogout = async () => {
+  const handleLogout = useCallback(async () => {
     try {
       await apiRequest("/api/auth/logout", { method: "POST" });
     } catch (_e) {
       // ignore
     }
     setAuthStatus((prev) => (prev ? { ...prev, authenticated: false } : null));
-  };
+  }, []);
 
   if (loading) {
     return (
@@ -316,22 +313,22 @@ export const App: React.FC = () => {
             activeTab={activeTab}
             setActiveTab={handleTabChange}
             isOpen={sidebarOpen}
-            onClose={() => setSidebarOpen(false)}
+            onClose={closeSidebar}
             currentUser={authStatus?.user}
             collapsed={sidebarCollapsed}
           />
 
           <div
-            className={`flex-1 flex flex-col min-w-0 min-h-0 h-screen transition-[padding-left] duration-200 ${
+            className={`flex-1 flex flex-col min-w-0 min-h-0 h-screen lg:transition-[padding-left] lg:duration-200 ${
               sidebarCollapsed ? "lg:pl-[72px]" : "lg:pl-64"
             }`}
           >
             <Topbar
               group={currentMeta.group}
               title={currentMeta.title}
-              onOpenSidebar={() => setSidebarOpen(true)}
+              onOpenSidebar={openSidebar}
               collapsed={sidebarCollapsed}
-              onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
+              onToggleCollapsed={toggleSidebarCollapsed}
               currentUser={authStatus?.user}
               onLogout={handleLogout}
               onNavigate={handleTabChange}
@@ -339,16 +336,7 @@ export const App: React.FC = () => {
 
             <main className="flex-1 min-h-0 overflow-y-auto">
               <div className="max-w-[1440px] mx-auto w-full p-4 sm:p-6 lg:p-8">
-                {activeTab === "dashboard" && <DashboardTab />}
-                {activeTab === "client-keys" && <ClientKeysTab />}
-                {activeTab === "upstream-keys" && <UpstreamKeysTab />}
-                {activeTab === "model-list" && <ModelsTab />}
-                {activeTab === "telemetry" && <TelemetryTab />}
-                {activeTab === "database" && <DatabaseSettingsTab />}
-                {activeTab === "playground" && <PlaygroundTab />}
-                {activeTab === "access" && authStatus?.user && (
-                  <AccessTab currentUser={authStatus.user} />
-                )}
+                <TabContent activeTab={activeTab} currentUser={authStatus?.user} />
               </div>
             </main>
           </div>

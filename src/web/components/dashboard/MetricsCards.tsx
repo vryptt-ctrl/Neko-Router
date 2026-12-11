@@ -1,5 +1,5 @@
 import { Sparkles } from "lucide-react";
-import type React from "react";
+import { memo } from "react";
 import { formatCost, type TelemetryStats } from "../../lib/api";
 import { Badge, Card } from "../ui";
 import type { TimeFilter } from "./utils";
@@ -10,7 +10,11 @@ interface MetricsCardsProps {
   totalCost: number;
 }
 
-export const MetricsCards: React.FC<MetricsCardsProps> = ({ stats, timeFilter, totalCost }) => {
+export const MetricsCards = memo(function MetricsCards({
+  stats,
+  timeFilter,
+  totalCost,
+}: MetricsCardsProps) {
   const periodLabel = timeFilter === "All" ? "all time" : timeFilter.toLowerCase();
 
   return (
@@ -79,4 +83,4 @@ export const MetricsCards: React.FC<MetricsCardsProps> = ({ stats, timeFilter, t
       </Card>
     </div>
   );
-};
+});

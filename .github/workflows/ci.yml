@@ -39,3 +39,8 @@ jobs:
         run: |
           bun run css:build
           git diff --exit-code -- src/web/compiled.css
+
+      - name: Check web bundle budget
+        run: |
+          NODE_ENV=production bun scripts/build-web.ts
+          bun run budget

@@ -63,6 +63,74 @@ export async function readSSE(
   }
 }
 
+export type StreamFlush = (chunks: ReadonlyMap<string, string>) => void;
+
+export interface StreamBuffer {
+  append(id: string, chunk: string): void;
+  flush(): void;
+  dispose(): void;
+}
+
+const FLUSH_INTERVAL_MS = 50;
+
+/**
+ * Coalesces streamed text per message id and flushes it at most once per
+ * animation frame (or every ~50ms where rAF is unavailable), so a token stream
+ * triggers one state update per frame instead of one per token.
+ */
+export function createStreamBuffer(onFlush: StreamFlush): StreamBuffer {
+  const pending = new Map<string, string>();
+  let frame: number | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const cancel = () => {
+    if (frame !== null) {
+      cancelAnimationFrame(frame);
+      frame = null;
+    }
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  const flush = () => {
+    cancel();
+    if (pending.size === 0) return;
+    const chunks = new Map(pending);
+    pending.clear();
+    onFlush(chunks);
+  };
+
+  const schedule = () => {
+    if (frame !== null || timer !== null) return;
+    if (typeof requestAnimationFrame === "function") {
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        flush();
+      });
+    } else {
+      timer = setTimeout(() => {
+        timer = null;
+        flush();
+      }, FLUSH_INTERVAL_MS);
+    }
+  };
+
+  return {
+    append(id, chunk) {
+      if (!chunk) return;
+      pending.set(id, (pending.get(id) || "") + chunk);
+      schedule();
+    },
+    flush,
+    dispose() {
+      cancel();
+      pending.clear();
+    },
+  };
+}
+
 export function extractErrorMessage(payload: any, fallback: string): string {
   return payload?.error?.message || payload?.message || payload?.error?.error?.message || fallback;
 }

@@ -176,6 +176,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <img
             src="/android-chrome-192x192.png"
             alt="Neko-Router"
+            width={48}
+            height={48}
+            decoding="async"
             className="inline-block w-12 h-12 rounded-lg border border-line shadow-popover mb-3"
           />
           <h1 className="text-xl font-bold tracking-tight text-fg">Neko-Router Gateway</h1>

@@ -102,7 +102,11 @@
   border: 1px solid var(--border-default);
   color: var(--text-primary);
   box-shadow: var(--highlight-top);
-  transition: all 0.12s ease;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    box-shadow 0.12s ease,
+    transform 0.12s ease;
 }
 .skeuo-btn:hover {
   background: var(--surface-3);
@@ -120,7 +124,10 @@
   border: 1px solid var(--brand-700);
   color: #ffffff;
   box-shadow: var(--highlight-top);
-  transition: all 0.12s ease;
+  transition:
+    background-color 0.12s ease,
+    box-shadow 0.12s ease,
+    transform 0.12s ease;
 }
 .skeuo-btn-primary:hover {
   background: var(--brand-hover);
@@ -165,6 +172,52 @@
 
 .skeuo-scrim {
   background: var(--scrim);
+}
+
+/* Glass surface shared by the topbar and the mobile sidebar scrim.
+   Backdrop blur over scrolling content is expensive on mid-range phones,
+   so small screens get an opaque-enough translucent fill and the frosted
+   effect only turns on from the md breakpoint up. Consumers may override
+   --topbar-surface-bg (fill) and --topbar-blur (blur radius). */
+.topbar-surface {
+  background-color: var(--topbar-surface-bg, var(--bg-subtle));
+}
+
+/* Nearly opaque on small screens: no blur, but the content behind still
+   reads as a soft tint rather than a hard block. */
+@supports (color: color-mix(in lab, red, red)) {
+  .topbar-surface {
+    background-color: color-mix(
+      in srgb,
+      var(--topbar-surface-bg, var(--bg-subtle)) 96%,
+      transparent
+    );
+  }
+}
+
+@media (min-width: 768px) {
+  .topbar-surface {
+    background-color: var(--topbar-surface-bg, var(--bg-subtle));
+    -webkit-backdrop-filter: blur(var(--topbar-blur, 12px));
+    backdrop-filter: blur(var(--topbar-blur, 12px));
+  }
+  @supports (color: color-mix(in lab, red, red)) {
+    .topbar-surface {
+      background-color: color-mix(
+        in srgb,
+        var(--topbar-surface-bg, var(--bg-subtle)) 90%,
+        transparent
+      );
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .topbar-surface {
+    background-color: var(--topbar-surface-bg, var(--bg-subtle));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* Continuous corners (squircle) with graceful fallback.

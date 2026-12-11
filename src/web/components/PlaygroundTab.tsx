@@ -1,6 +1,6 @@
 import { AlertTriangle, FlaskConical, KeyRound, RefreshCw, Trash2 } from "lucide-react";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   apiRequest,
   calculateTokenCost,
@@ -10,7 +10,7 @@ import {
 } from "../lib/api";
 import { ChatPanel } from "./playground/ChatPanel";
 import { ConfigPanel } from "./playground/ConfigPanel";
-import { extractErrorMessage, readSSE, uid } from "./playground/stream";
+import { createStreamBuffer, extractErrorMessage, readSSE, uid } from "./playground/stream";
 import type { ChatMessage, Protocol } from "./playground/types";
 import { Button, Card, EmptyState, Skeleton } from "./ui";
 
@@ -34,7 +34,6 @@ export const PlaygroundTab: React.FC = () => {
   const [loadingModels, setLoadingModels] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     (async () => {
@@ -82,26 +81,14 @@ export const PlaygroundTab: React.FC = () => {
   // Abort an in-flight completion when the tab unmounts (e.g. switching tabs).
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: messages is the intended trigger for auto-scrolling the chat; the effect only reads scrollRef.
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages]);
-
   const selectedKey = keys.find((k) => k.id === keyId);
   const selectedModel = models.find((m) => m.id === modelId);
 
-  const updateAssistant = (id: string, patch: Partial<ChatMessage>) => {
+  const updateAssistant = useCallback((id: string, patch: Partial<ChatMessage>) => {
     setMessages((prev) =>
       prev.map((m) => (m.id === id ? { ...m, ...patch, meta: { ...m.meta, ...patch.meta } } : m)),
     );
-  };
-
-  const appendAssistant = (id: string, chunk: string) => {
-    setMessages((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, content: m.content + chunk } : m)),
-    );
-  };
+  }, []);
 
   const runCompletion = async (history: ChatMessage[]) => {
     if (!keyId || !modelId || busy) return;
@@ -113,6 +100,17 @@ export const PlaygroundTab: React.FC = () => {
 
     const assistantId = uid();
     setMessages([...history, { id: assistantId, role: "assistant", content: "", pending: true }]);
+
+    // Coalesce streamed chunks into one state update per frame instead of one per token.
+    const streamBuffer = createStreamBuffer((chunks) => {
+      setMessages((prev) =>
+        prev.map((m) => {
+          const chunk = chunks.get(m.id);
+          return chunk ? { ...m, content: m.content + chunk } : m;
+        }),
+      );
+    });
+    const appendAssistant = (id: string, chunk: string) => streamBuffer.append(id, chunk);
 
     const apiMessages = history.map((m) => ({
       role: m.role,
@@ -154,6 +152,8 @@ export const PlaygroundTab: React.FC = () => {
     const finalize = () => {
       if (finished) return;
       finished = true;
+      // Make sure buffered text lands before the final metadata patch.
+      streamBuffer.flush();
       const endedAt = performance.now();
       const latencyMs = Math.round(endedAt - startedAt);
       const ttftMs = firstTokenAt !== null ? Math.round(firstTokenAt - startedAt) : undefined;
@@ -284,6 +284,7 @@ export const PlaygroundTab: React.FC = () => {
       finalize();
     } catch (e: any) {
       if (e?.name === "AbortError") {
+        streamBuffer.flush();
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -292,6 +293,7 @@ export const PlaygroundTab: React.FC = () => {
           ),
         );
       } else {
+        streamBuffer.flush();
         const message = e?.message || "Request failed";
         setError(message);
         updateAssistant(assistantId, {
@@ -300,6 +302,7 @@ export const PlaygroundTab: React.FC = () => {
         });
       }
     } finally {
+      streamBuffer.dispose();
       abortRef.current = null;
       setBusy(false);
     }
@@ -318,15 +321,15 @@ export const PlaygroundTab: React.FC = () => {
     }
   };
 
-  const handleStop = () => {
+  const handleStop = useCallback(() => {
     abortRef.current?.abort();
-  };
+  }, []);
 
-  const handleClear = () => {
+  const handleClear = useCallback(() => {
     abortRef.current?.abort();
     setMessages([]);
     setError("");
-  };
+  }, []);
 
   const handleRegenerate = () => {
     if (busy) return;
@@ -492,7 +495,6 @@ export const PlaygroundTab: React.FC = () => {
 
           <ChatPanel
             messages={messages}
-            scrollRef={scrollRef}
             selectedModel={selectedModel}
             input={input}
             onInputChange={setInput}

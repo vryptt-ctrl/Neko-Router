@@ -6,6 +6,7 @@
     "dev": "bun scripts/dev.ts",
     "build": "bun run web:build",
     "web:build": "bun scripts/build-web.ts",
+    "budget": "bun scripts/check-web-budget.ts",
     "start": "cargo run --release --manifest-path backend/Cargo.toml",
     "start:debug": "cargo run --manifest-path backend/Cargo.toml",
     "rust:test": "cargo test --manifest-path backend/Cargo.toml --all-targets",

@@ -1,5 +1,6 @@
 import { BookOpen, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type React from "react";
+import { memo } from "react";
 import type { AuthUser } from "../lib/api";
 import { UserMenu } from "./UserMenu";
 
@@ -14,7 +15,7 @@ interface TopbarProps {
   onNavigate: (tab: string) => void;
 }
 
-export const Topbar: React.FC<TopbarProps> = ({
+const TopbarComponent: React.FC<TopbarProps> = ({
   group,
   title,
   onOpenSidebar,
@@ -25,7 +26,7 @@ export const Topbar: React.FC<TopbarProps> = ({
   onNavigate,
 }) => {
   return (
-    <header className="sticky top-0 z-30 w-full h-14 border-b border-line-subtle bg-subtle/90 backdrop-blur-md flex items-center shrink-0">
+    <header className="sticky top-0 z-30 w-full h-14 border-b border-line-subtle topbar-surface flex items-center shrink-0">
       <div className="w-full px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-3">
         {/* Left: sidebar toggles + breadcrumb */}
         <div className="flex items-center gap-2 min-w-0">
@@ -81,3 +82,5 @@ export const Topbar: React.FC<TopbarProps> = ({
     </header>
   );
 };
+
+export const Topbar = memo(TopbarComponent);

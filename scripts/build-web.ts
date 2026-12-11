@@ -1,9 +1,14 @@
 // Builds the React dashboard into `src/web/dist` so the Rust backend can
 // serve it as static files (the Bun backend bundles it in memory instead).
 //
+// `splitting` keeps lazy tabs and shared code in separate chunks. Every
+// output gets a sha256 content hash in its filename so the backend can serve
+// it as immutable, and chunk references are rewritten to the final names.
+//
 // Usage: bun scripts/build-web.ts            (development bundle)
 //        NODE_ENV=production bun scripts/build-web.ts
 
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -11,14 +16,17 @@ import { join } from "node:path";
 const root = join(import.meta.dir, "..");
 const webDir = join(root, "src", "web");
 const outDir = join(webDir, "dist");
+const webOutDir = join(outDir, "_web");
 const isDev = process.env.NODE_ENV !== "production";
 
 await rm(outDir, { recursive: true, force: true });
-await mkdir(join(outDir, "_web"), { recursive: true });
+await mkdir(webOutDir, { recursive: true });
 
 const result = await Bun.build({
   entrypoints: [join(webDir, "main.tsx")],
   target: "browser",
+  format: "esm",
+  splitting: true,
   minify: !isDev,
   sourcemap: isDev ? "inline" : "none",
   define: {
@@ -31,15 +39,90 @@ if (!result.success) {
   process.exit(1);
 }
 
+type OutputKind = "entry-point" | "chunk" | "asset" | "sourcemap" | "bytecode";
+
+interface PendingFile {
+  kind: OutputKind;
+  oldName: string;
+  name: string;
+  bytes: Uint8Array;
+}
+
+const HASH_LENGTH = 10;
+
+const contentHash = (bytes: Uint8Array, length = HASH_LENGTH) =>
+  createHash("sha256").update(bytes).digest("hex").slice(0, length);
+
+const pending: PendingFile[] = [];
 for (const output of result.outputs) {
-  const bytes = new Uint8Array(await output.arrayBuffer());
-  if (output.kind === "entry-point") {
-    await writeFile(join(outDir, "_web", "main.js"), bytes);
-  } else if (output.kind === "asset" && output.path.endsWith(".css")) {
-    await writeFile(join(outDir, "_web", "main.css"), bytes);
-  } else if (output.kind === "asset") {
-    const name = output.path.split(/[\\/]/).pop()!;
-    await writeFile(join(outDir, "_web", name), bytes);
+  pending.push({
+    kind: output.kind,
+    oldName: output.path.split(/[\\/]/).pop()!,
+    name: "",
+    bytes: new Uint8Array(await output.arrayBuffer()),
+  });
+}
+
+// Assign deterministic, hex-hashed names. Bun's own `[hash]` token is not
+// hexadecimal, so it cannot be used with the backend's immutable-cache rule.
+const usedNames = new Set<string>();
+const renames = new Map<string, string>();
+
+for (const file of pending) {
+  const dot = file.oldName.lastIndexOf(".");
+  const stem = dot === -1 ? file.oldName : file.oldName.slice(0, dot);
+  const extension = dot === -1 ? "" : file.oldName.slice(dot + 1);
+
+  for (let length = HASH_LENGTH; length <= 32; length += 2) {
+    const hash = contentHash(file.bytes, length);
+    const candidate =
+      file.kind === "entry-point"
+        ? `main.${hash}.${extension}`
+        : file.kind === "chunk"
+          ? `chunk.${hash}.${extension}`
+          : `${stem.replace(/-[a-z0-9]+$/, "") || "asset"}.${hash}.${extension}`;
+    if (usedNames.has(candidate)) continue;
+    usedNames.add(candidate);
+    file.name = candidate;
+    renames.set(file.oldName, candidate);
+    break;
+  }
+
+  if (!file.name) throw new Error(`could not find a unique output name for ${file.oldName}`);
+}
+
+const specifierPattern = /(["'])\.\/([^"'\n]+)\1/g;
+
+const rewriteReferences = (source: string) =>
+  source.replace(specifierPattern, (match, quote: string, specifier: string) => {
+    const renamed = renames.get(specifier);
+    return renamed ? `${quote}./${renamed}${quote}` : match;
+  });
+
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
+for (const file of pending) {
+  if (file.name.endsWith(".js") || file.name.endsWith(".mjs")) {
+    file.bytes = encoder.encode(rewriteReferences(decoder.decode(file.bytes)));
+  }
+  await writeFile(join(webOutDir, file.name), file.bytes);
+}
+
+const entry = pending.find((file) => file.kind === "entry-point");
+const css = pending.find((file) => file.name.endsWith(".css"));
+if (!entry || !css) throw new Error("build did not produce a JS entry and a CSS bundle");
+
+// Every relative JS/CSS reference between outputs (entry chunk manifest,
+// static imports and dynamic imports) must resolve to a file we just wrote.
+for (const file of pending) {
+  if (!file.name.endsWith(".js") && !file.name.endsWith(".mjs")) continue;
+  for (const match of decoder.decode(file.bytes).matchAll(specifierPattern)) {
+    const specifier = match[2]!;
+    if (!/\.(?:js|mjs|css)$/.test(specifier)) continue;
+    if (!existsSync(join(webOutDir, specifier))) {
+      throw new Error(`${file.name} references missing output: ${specifier}`);
+    }
   }
 }
 
@@ -71,13 +154,16 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Neko-Router | High Performance AI Gateway</title>
 <link rel="stylesheet" href="/public/fonts.css" />
-<link rel="stylesheet" href="/_web/main.css" />
+<link rel="stylesheet" href="/_web/${css.name}" />
 </head>
 <body>
 <div id="root"></div>
-<script type="module" src="/_web/main.js"></script>
+<script type="module" src="/_web/${entry.name}"></script>
 </body>
 </html>`;
 
 await writeFile(join(outDir, "index.html"), html);
-console.log(`[web] dashboard built into ${outDir} (${isDev ? "development" : "production"})`);
+console.log(
+  `[web] dashboard built into ${outDir} (${isDev ? "development" : "production"}): ` +
+    `${pending.length} files, entry ${entry.name}, css ${css.name}`,
+);

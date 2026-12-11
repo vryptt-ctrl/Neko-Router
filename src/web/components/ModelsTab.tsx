@@ -1,6 +1,6 @@
 import { Activity, AlertTriangle, Boxes, Check, Copy, Gauge, Hash, Zap } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type ClientKeyItem, type RouterModelsResponse } from "../lib/api";
@@ -115,8 +115,11 @@ export const ModelsTab: React.FC = () => {
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [data]);
 
+  // Keep the search input responsive while the (potentially large) list re-filters.
+  const deferredSearch = useDeferredValue(search);
+
   const filteredModels = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = deferredSearch.trim().toLowerCase();
     return (data?.models || [])
       .filter((m) => {
         if (providerFilter !== "all" && m.provider !== providerFilter) return false;
@@ -129,7 +132,7 @@ export const ModelsTab: React.FC = () => {
         );
       })
       .map(normalizeModelForView);
-  }, [data, search, providerFilter]);
+  }, [data, deferredSearch, providerFilter]);
 
   const { copied: copiedId, copy: copyText } = useCopyToClipboard(1800);
 
@@ -138,9 +141,9 @@ export const ModelsTab: React.FC = () => {
     copyText(filteredModels.map((m) => m.id).join("\n"), "__all__");
   };
 
-  const toggleExpand = (id: string) => {
+  const toggleExpand = useCallback((id: string) => {
     setExpandedId((prev) => (prev === id ? null : id));
-  };
+  }, []);
 
   const hasNoProviders = Boolean(data?.key) && (data?.key?.allowedProviders?.length || 0) === 0;
 
@@ -308,6 +311,7 @@ export const ModelsTab: React.FC = () => {
           copiedId={copiedId}
           expandedId={expandedId}
           selectedKey={selectedKey}
+          resetKey={`${deferredSearch}\u0000${providerFilter}\u0000${selectedKeyId}`}
           onCopy={copyText}
           onToggleExpand={toggleExpand}
         />
