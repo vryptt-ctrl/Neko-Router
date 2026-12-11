@@ -2864,7 +2864,7 @@ dependencies = [
 
 [[package]]
 name = "tenrouter"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "actix-cors",
  "actix-files",
