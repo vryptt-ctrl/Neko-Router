@@ -622,6 +622,28 @@ export function createScenario(options: { mockBaseUrl: string }): Scenario {
       path: "/mcp",
       auth: "router",
       body: { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
+      // The Rust rewrite intentionally exposes a superset of the legacy tool
+      // registry and adds MCP annotations plus stricter JSON Schemas. Compare
+      // the shared legacy tools by name and description, order-insensitively.
+      normalize: {
+        sortArrays: ["tools"],
+        ignoreKeys: ["annotations", "inputSchema"],
+        keepArrayItems: {
+          tools: [
+            "search_web",
+            "fetch_url",
+            "list_models",
+            "model_status",
+            "telemetry_stats",
+            "list_client_keys",
+            "list_upstreams",
+            "list_router_keys",
+            "list_model_aliases",
+            "create_model_alias",
+            "delete_model_alias",
+          ],
+        },
+      },
     },
 
     // --- telemetry (after the proxy traffic has been flushed) -------------

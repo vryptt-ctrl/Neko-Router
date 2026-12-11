@@ -17,6 +17,17 @@ pub async fn count_owners(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
         .await
 }
 
+/// Earliest active owner, used to attribute invites created by MCP tools,
+/// which do not carry the caller's user id.
+pub async fn first_active_owner_id(pool: &SqlitePool) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT id FROM users WHERE role = 'owner' AND is_active = 1
+         ORDER BY created_at ASC, id ASC LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await
+}
+
 pub async fn find_by_username(
     pool: &SqlitePool,
     username: &str,

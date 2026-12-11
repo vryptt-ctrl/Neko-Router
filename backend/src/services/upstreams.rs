@@ -1,11 +1,16 @@
 //! Upstream provider parsing/serialization helpers, ported from
 //! `src/services/router.ts` and `src/services/upstream-utils.ts`.
 
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::db::models::UpstreamKey;
-use crate::util::js_string;
+use crate::db::repo::upstreams as upstream_repo;
+use crate::db::Databases;
+use crate::error::AppError;
+use crate::util::{js_string, now_ms};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -768,6 +773,972 @@ pub fn parse_raw_keys_input(
     }
 
     results
+}
+
+// ---------------------------------------------------------------------------
+// Shared upstream CRUD/service layer.
+//
+// Both the HTTP routes (`/api/upstreams`) and the MCP tools call these
+// functions so validation, defaults and mutations live in one place. The
+// routes keep their original JSON envelopes by formatting the returned
+// domain values exactly as before.
+// ---------------------------------------------------------------------------
+
+pub const UNAUTHORIZED_UPSTREAM: &str = "Unauthorized access to upstream keys";
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyEntryInput {
+    pub id: Option<String>,
+    pub name: Option<String>,
+    pub key: Option<String>,
+    pub is_active: Option<bool>,
+    pub created_at: Option<i64>,
+    pub refresh_token: Option<String>,
+    pub expires_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateUpstreamInput {
+    pub provider: String,
+    pub name: String,
+    pub prefix: Option<Value>,
+    pub api_key: Option<String>,
+    pub api_keys: Option<Vec<String>>,
+    pub raw_keys: Option<String>,
+    pub key_entries: Option<Vec<KeyEntryInput>>,
+    pub base_url: Option<String>,
+    pub weight: Option<f64>,
+    pub round_robin: Option<bool>,
+    pub follow_upstream: Option<bool>,
+    pub models: Option<Vec<Value>>,
+    pub id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PatchUpstreamInput {
+    pub provider: Option<String>,
+    pub name: Option<String>,
+    pub prefix: Option<Value>,
+    pub api_key: Option<String>,
+    pub api_keys: Option<Vec<String>>,
+    pub raw_keys: Option<String>,
+    pub key_entries: Option<Vec<KeyEntryInput>>,
+    pub base_url: Option<Value>,
+    pub is_active: Option<bool>,
+    pub round_robin: Option<bool>,
+    pub weight: Option<f64>,
+    pub follow_upstream: Option<bool>,
+    pub models: Option<Vec<Value>>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddKeysInput {
+    pub key: Option<String>,
+    pub name: Option<String>,
+    pub is_active: Option<bool>,
+    pub keys: Option<Vec<String>>,
+    pub raw_keys: Option<String>,
+    pub key_entries: Option<Vec<KeyEntryInput>>,
+}
+
+/// A row split into its key pool, active indexes and models.
+pub struct ParsedUpstream {
+    pub is_follow: bool,
+    pub entries: Vec<UpstreamKeyEntry>,
+    pub active_indexes: Vec<usize>,
+    pub models: Vec<Value>,
+    pub first_key: String,
+}
+
+pub fn parse_upstream(item: &UpstreamKey) -> ParsedUpstream {
+    let is_follow = item.follow_upstream != 0;
+    let entries = if is_follow {
+        Vec::new()
+    } else {
+        parse_upstream_key_entries(item.api_keys.as_deref(), &item.api_key)
+    };
+    let active_indexes: Vec<usize> = entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| entry.is_active)
+        .map(|(index, _)| index)
+        .collect();
+    let models = parse_upstream_models(item.models.as_deref());
+    let first_key = active_indexes
+        .first()
+        .and_then(|index| entries.get(*index))
+        .map(|entry| entry.key.clone())
+        .or_else(|| entries.first().map(|entry| entry.key.clone()))
+        .unwrap_or_else(|| item.api_key.clone());
+
+    ParsedUpstream {
+        is_follow,
+        entries,
+        active_indexes,
+        models,
+        first_key,
+    }
+}
+
+pub fn nullable_string(value: &Option<Value>, trim: bool) -> Option<String> {
+    match value {
+        Some(Value::String(text)) => {
+            let text = if trim { text.trim() } else { text.as_str() };
+            if text.is_empty() {
+                None
+            } else {
+                Some(text.to_string())
+            }
+        }
+        _ => None,
+    }
+}
+
+pub fn entries_from_strings(values: &[String], now: i64) -> Vec<UpstreamKeyEntry> {
+    values
+        .iter()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .enumerate()
+        .map(|(index, key)| UpstreamKeyEntry {
+            id: format!("key_{now}_{index}"),
+            name: format!("API Key #{}", index + 1),
+            key,
+            is_active: true,
+            created_at: Some(now),
+            refresh_token: None,
+            expires_at: None,
+        })
+        .collect()
+}
+
+pub fn masked(entries: &[UpstreamKeyEntry]) -> Vec<MaskedKeyEntry> {
+    entries.iter().map(MaskedKeyEntry::from).collect()
+}
+
+pub fn active_count(entries: &[UpstreamKeyEntry]) -> usize {
+    entries.iter().filter(|entry| entry.is_active).count()
+}
+
+pub fn first_active_key(entries: &[UpstreamKeyEntry]) -> String {
+    entries
+        .iter()
+        .find(|entry| entry.is_active)
+        .or_else(|| entries.first())
+        .map(|entry| entry.key.clone())
+        .unwrap_or_default()
+}
+
+pub async fn get_upstream(db: &Databases, id: &str) -> Result<Option<UpstreamKey>, AppError> {
+    Ok(upstream_repo::find_upstream(&db.read, id).await?)
+}
+
+pub struct CreatedUpstream {
+    pub row: UpstreamKey,
+    pub entries: Vec<UpstreamKeyEntry>,
+    pub is_follow: bool,
+    pub api_key: String,
+}
+
+pub enum CreateUpstreamOutcome {
+    Success(Box<CreatedUpstream>),
+    MissingKey,
+}
+
+pub async fn create_upstream(
+    db: &Databases,
+    input: CreateUpstreamInput,
+) -> Result<CreateUpstreamOutcome, AppError> {
+    let now = now_ms();
+
+    let is_follow = input.follow_upstream.unwrap_or(false);
+    let mut normalized: Vec<UpstreamKeyEntry> = Vec::new();
+
+    let key_entries = input.key_entries.as_deref().unwrap_or(&[]);
+    if !key_entries.is_empty() {
+        for (index, entry) in key_entries.iter().enumerate() {
+            let Some(key) = entry
+                .key
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+            else {
+                continue;
+            };
+            normalized.push(UpstreamKeyEntry {
+                id: entry
+                    .id
+                    .clone()
+                    .unwrap_or_else(|| format!("key_{now}_{index}")),
+                name: entry
+                    .name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("API Key #{}", index + 1)),
+                key: key.to_string(),
+                is_active: entry.is_active != Some(false),
+                created_at: Some(now),
+                refresh_token: entry.refresh_token.clone(),
+                expires_at: entry.expires_at,
+            });
+        }
+    } else if let Some(raw) = input
+        .raw_keys
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        normalized = parse_raw_keys_input(raw, "API Key", 1)
+            .into_iter()
+            .enumerate()
+            .map(|(index, (name, key))| UpstreamKeyEntry {
+                id: format!("key_{now}_{index}"),
+                name,
+                key,
+                is_active: true,
+                created_at: Some(now),
+                refresh_token: None,
+                expires_at: None,
+            })
+            .collect();
+    } else if let Some(api_keys) = input.api_keys.as_deref().filter(|list| !list.is_empty()) {
+        normalized = entries_from_strings(api_keys, now);
+    } else if let Some(api_key) = input
+        .api_key
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        let values: Vec<String> = api_key
+            .split(['\n', ','])
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .collect();
+        normalized = entries_from_strings(&values, now);
+    }
+
+    if normalized.is_empty() && !is_follow {
+        return Ok(CreateUpstreamOutcome::MissingKey);
+    }
+
+    let id = input
+        .id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("up_{}", uuid::Uuid::new_v4().simple()));
+
+    let name = {
+        let trimmed = input.name.trim();
+        if trimmed.is_empty() {
+            generate_random_alias()
+        } else {
+            trimmed.to_string()
+        }
+    };
+
+    let initial_models = input.models.clone().unwrap_or_default();
+    let first_active = normalized.iter().find(|entry| entry.is_active);
+    let api_key = if is_follow {
+        String::new()
+    } else {
+        first_active
+            .map(|entry| entry.key.clone())
+            .or_else(|| normalized.first().map(|entry| entry.key.clone()))
+            .unwrap_or_default()
+    };
+
+    let row = UpstreamKey {
+        id,
+        provider: input.provider.clone(),
+        name,
+        prefix: nullable_string(&input.prefix, true),
+        api_key: api_key.clone(),
+        api_keys: Some(serde_json::to_string(&normalized).unwrap_or_else(|_| "[]".to_string())),
+        models: Some(serde_json::to_string(&initial_models).unwrap_or_else(|_| "[]".to_string())),
+        base_url: input
+            .base_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string),
+        is_active: 1,
+        round_robin: if is_follow {
+            0
+        } else if input.round_robin != Some(false) {
+            1
+        } else {
+            0
+        },
+        weight: input.weight.map(|value| value as i64).unwrap_or(1),
+        follow_upstream: if is_follow { 1 } else { 0 },
+        created_at: now,
+        updated_at: now,
+    };
+    upstream_repo::insert_upstream(&db.write, &row).await?;
+
+    Ok(CreateUpstreamOutcome::Success(Box::new(CreatedUpstream {
+        row,
+        entries: normalized,
+        is_follow,
+        api_key,
+    })))
+}
+
+pub enum PatchUpstreamOutcome {
+    Success(Box<UpstreamKey>),
+    NotFound,
+}
+
+pub async fn patch_upstream(
+    db: &Databases,
+    id: &str,
+    input: PatchUpstreamInput,
+) -> Result<PatchUpstreamOutcome, AppError> {
+    let Some(mut row) = upstream_repo::find_upstream(&db.read, id).await? else {
+        return Ok(PatchUpstreamOutcome::NotFound);
+    };
+
+    let now = now_ms();
+    row.updated_at = now;
+
+    if let Some(name) = &input.name {
+        row.name = name.trim().to_string();
+    }
+    if let Some(prefix) = &input.prefix {
+        row.prefix = nullable_string(&Some(prefix.clone()), true);
+    }
+    if let Some(provider) = &input.provider {
+        row.provider = provider.clone();
+    }
+    if let Some(base_url) = &input.base_url {
+        row.base_url = nullable_string(&Some(base_url.clone()), true);
+    }
+    if let Some(is_active) = input.is_active {
+        row.is_active = if is_active { 1 } else { 0 };
+    }
+    if let Some(round_robin) = input.round_robin {
+        row.round_robin = if round_robin { 1 } else { 0 };
+    }
+    if let Some(weight) = input.weight {
+        row.weight = weight.max(1.0) as i64;
+    }
+    if let Some(follow) = input.follow_upstream {
+        row.follow_upstream = if follow { 1 } else { 0 };
+    }
+
+    if let Some(key_entries) = &input.key_entries {
+        let parsed = parse_upstream_key_entries(row.api_keys.as_deref(), &row.api_key);
+        let existing: HashMap<String, UpstreamKeyEntry> = parsed
+            .into_iter()
+            .map(|entry| (entry.id.clone(), entry))
+            .collect();
+
+        let mut normalized = Vec::new();
+        for (index, item) in key_entries.iter().enumerate() {
+            let current = item.id.as_ref().and_then(|id| existing.get(id));
+            let actual_key = item
+                .key
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
+                .or_else(|| current.map(|entry| entry.key.clone()));
+            let Some(actual_key) = actual_key else {
+                continue;
+            };
+
+            normalized.push(UpstreamKeyEntry {
+                id: item
+                    .id
+                    .clone()
+                    .unwrap_or_else(|| format!("key_{now}_{index}")),
+                name: item
+                    .name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+                    .or_else(|| current.map(|entry| entry.name.clone()))
+                    .unwrap_or_else(|| format!("API Key #{}", index + 1)),
+                key: actual_key,
+                is_active: item
+                    .is_active
+                    .unwrap_or_else(|| current.map(|entry| entry.is_active).unwrap_or(true)),
+                created_at: item
+                    .created_at
+                    .or_else(|| current.and_then(|entry| entry.created_at))
+                    .or(Some(now)),
+                refresh_token: item
+                    .refresh_token
+                    .clone()
+                    .or_else(|| current.and_then(|entry| entry.refresh_token.clone())),
+                expires_at: item
+                    .expires_at
+                    .or_else(|| current.and_then(|entry| entry.expires_at)),
+            });
+        }
+
+        if !normalized.is_empty() {
+            row.api_keys =
+                Some(serde_json::to_string(&normalized).unwrap_or_else(|_| "[]".to_string()));
+            row.api_key = normalized
+                .iter()
+                .find(|entry| entry.is_active)
+                .or_else(|| normalized.first())
+                .map(|entry| entry.key.clone())
+                .unwrap_or_default();
+        }
+    } else if let Some(raw) = input
+        .raw_keys
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        let parsed = parse_raw_keys_input(raw, "API Key", 1);
+        if !parsed.is_empty() {
+            let normalized: Vec<UpstreamKeyEntry> = parsed
+                .into_iter()
+                .enumerate()
+                .map(|(index, (name, key))| UpstreamKeyEntry {
+                    id: format!("key_{now}_{index}"),
+                    name,
+                    key,
+                    is_active: true,
+                    created_at: Some(now),
+                    refresh_token: None,
+                    expires_at: None,
+                })
+                .collect();
+            row.api_keys =
+                Some(serde_json::to_string(&normalized).unwrap_or_else(|_| "[]".to_string()));
+            row.api_key = normalized
+                .first()
+                .map(|entry| entry.key.clone())
+                .unwrap_or_default();
+        }
+    } else if let Some(api_keys) = &input.api_keys {
+        let normalized = entries_from_strings(api_keys, now);
+        if !normalized.is_empty() {
+            row.api_keys =
+                Some(serde_json::to_string(&normalized).unwrap_or_else(|_| "[]".to_string()));
+            row.api_key = normalized
+                .first()
+                .map(|entry| entry.key.clone())
+                .unwrap_or_default();
+        }
+    } else if let Some(api_key) = input
+        .api_key
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        let values: Vec<String> = api_key
+            .split(['\n', ','])
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .collect();
+        let normalized = entries_from_strings(&values, now);
+        if !normalized.is_empty() {
+            row.api_keys =
+                Some(serde_json::to_string(&normalized).unwrap_or_else(|_| "[]".to_string()));
+            row.api_key = normalized
+                .first()
+                .map(|entry| entry.key.clone())
+                .unwrap_or_default();
+        }
+    }
+
+    if let Some(models) = &input.models {
+        row.models = Some(serde_json::to_string(models).unwrap_or_else(|_| "[]".to_string()));
+    }
+
+    upstream_repo::update_upstream_row(&db.write, &row).await?;
+    Ok(PatchUpstreamOutcome::Success(Box::new(row)))
+}
+
+/// Returns `false` when the upstream does not exist.
+pub async fn delete_upstream_by_id(db: &Databases, id: &str) -> Result<bool, AppError> {
+    if upstream_repo::find_upstream(&db.read, id).await?.is_none() {
+        return Ok(false);
+    }
+    upstream_repo::delete_upstream(&db.write, id).await?;
+    Ok(true)
+}
+
+pub enum AddKeysOutcome {
+    /// The exact `/api/upstreams/{id}/keys` response body.
+    Success(Value),
+    NotFound,
+    FollowUpstream,
+    NoValidKeys,
+}
+
+pub async fn add_upstream_keys(
+    db: &Databases,
+    id: &str,
+    input: AddKeysInput,
+) -> Result<AddKeysOutcome, AppError> {
+    let Some(mut row) = upstream_repo::find_upstream(&db.read, id).await? else {
+        return Ok(AddKeysOutcome::NotFound);
+    };
+    if row.follow_upstream != 0 {
+        return Ok(AddKeysOutcome::FollowUpstream);
+    }
+
+    let existing = parse_upstream_key_entries(row.api_keys.as_deref(), &row.api_key);
+    let mut new_entries: Vec<UpstreamKeyEntry> = Vec::new();
+    let now = now_ms();
+    let default_active = input.is_active != Some(false);
+
+    if let Some(key) = input
+        .key
+        .as_deref()
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+    {
+        new_entries.push(UpstreamKeyEntry {
+            id: new_key_id(now, 0),
+            name: input
+                .name
+                .as_deref()
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("API Key #{}", existing.len() + 1)),
+            key: key.to_string(),
+            is_active: default_active,
+            created_at: Some(now),
+            refresh_token: None,
+            expires_at: None,
+        });
+    }
+
+    if let Some(keys) = &input.keys {
+        for (index, key) in keys
+            .iter()
+            .map(|key| key.trim())
+            .filter(|key| !key.is_empty())
+            .enumerate()
+        {
+            new_entries.push(UpstreamKeyEntry {
+                id: new_key_id(now, index),
+                name: input
+                    .name
+                    .as_deref()
+                    .map(|name| format!("{} #{}", name.trim(), index + 1))
+                    .unwrap_or_else(|| {
+                        format!("API Key #{}", existing.len() + new_entries.len() + 1)
+                    }),
+                key: key.to_string(),
+                is_active: default_active,
+                created_at: Some(now),
+                refresh_token: None,
+                expires_at: None,
+            });
+        }
+    }
+
+    if let Some(raw) = input
+        .raw_keys
+        .as_deref()
+        .filter(|raw| !raw.trim().is_empty())
+    {
+        let prefix = input
+            .name
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .unwrap_or("API Key");
+        for (index, (_name, key)) in parse_raw_keys_input(raw, prefix, existing.len() as i64 + 1)
+            .into_iter()
+            .enumerate()
+        {
+            new_entries.push(UpstreamKeyEntry {
+                id: new_key_id(now, index),
+                name: _name,
+                key,
+                is_active: default_active,
+                created_at: Some(now),
+                refresh_token: None,
+                expires_at: None,
+            });
+        }
+    }
+
+    if let Some(entries) = &input.key_entries {
+        for (index, entry) in entries.iter().enumerate() {
+            let Some(key) = entry
+                .key
+                .as_deref()
+                .map(str::trim)
+                .filter(|key| !key.is_empty())
+            else {
+                continue;
+            };
+            new_entries.push(UpstreamKeyEntry {
+                id: entry.id.clone().unwrap_or_else(|| new_key_id(now, index)),
+                name: entry
+                    .name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| {
+                        format!("API Key #{}", existing.len() + new_entries.len() + 1)
+                    }),
+                key: key.to_string(),
+                is_active: entry.is_active != Some(false),
+                created_at: Some(now),
+                refresh_token: None,
+                expires_at: None,
+            });
+        }
+    }
+
+    if new_entries.is_empty() {
+        return Ok(AddKeysOutcome::NoValidKeys);
+    }
+
+    let mut merged = existing;
+    merged.extend(new_entries.iter().cloned());
+
+    row.api_key = first_active_key(&merged);
+    row.api_keys = Some(serde_json::to_string(&merged).unwrap_or_else(|_| "[]".to_string()));
+    row.updated_at = now;
+    upstream_repo::update_upstream_row(&db.write, &row).await?;
+
+    Ok(AddKeysOutcome::Success(json!({
+        "success": true,
+        "addedCount": new_entries.len(),
+        "totalKeysCount": merged.len(),
+        "activeKeysCount": active_count(&merged),
+        "keyEntries": masked(&merged),
+    })))
+}
+
+pub enum DeleteKeyOutcome {
+    /// The exact `/api/upstreams/{id}/keys/{key_id}` response body.
+    Success(Value),
+    NotFound,
+    KeyNotFound,
+}
+
+pub async fn delete_upstream_key(
+    db: &Databases,
+    id: &str,
+    key_id: &str,
+) -> Result<DeleteKeyOutcome, AppError> {
+    let Some(mut row) = upstream_repo::find_upstream(&db.read, id).await? else {
+        return Ok(DeleteKeyOutcome::NotFound);
+    };
+
+    let entries = parse_upstream_key_entries(row.api_keys.as_deref(), &row.api_key);
+    if !entries.iter().any(|entry| entry.id == key_id) {
+        return Ok(DeleteKeyOutcome::KeyNotFound);
+    }
+
+    let remaining: Vec<UpstreamKeyEntry> = entries
+        .into_iter()
+        .filter(|entry| entry.id != key_id)
+        .collect();
+
+    row.api_key = first_active_key(&remaining);
+    row.api_keys = Some(serde_json::to_string(&remaining).unwrap_or_else(|_| "[]".to_string()));
+    row.updated_at = now_ms();
+    upstream_repo::update_upstream_row(&db.write, &row).await?;
+
+    Ok(DeleteKeyOutcome::Success(json!({
+        "success": true,
+        "message": "Key deleted successfully",
+        "totalKeysCount": remaining.len(),
+        "activeKeysCount": active_count(&remaining),
+        "keyEntries": masked(&remaining),
+    })))
+}
+
+pub enum FetchModelsOutcome {
+    NotFound,
+    NoKey,
+    Failed(String),
+    Success(Vec<Value>),
+}
+
+pub async fn fetch_upstream_models(
+    db: &Databases,
+    http: &reqwest::Client,
+    id: &str,
+) -> Result<FetchModelsOutcome, AppError> {
+    use std::time::Duration;
+
+    let Some(mut row) = upstream_repo::find_upstream(&db.read, id).await? else {
+        return Ok(FetchModelsOutcome::NotFound);
+    };
+
+    let is_follow = row.follow_upstream != 0;
+    let entries = parse_upstream_key_entries(row.api_keys.as_deref(), &row.api_key);
+    let key = entries
+        .iter()
+        .find(|entry| entry.is_active)
+        .or_else(|| entries.first())
+        .map(|entry| entry.key.clone())
+        .unwrap_or_else(|| row.api_key.clone());
+
+    if key.is_empty() && !is_follow {
+        return Ok(FetchModelsOutcome::NoKey);
+    }
+
+    let current_models = parse_upstream_models(row.models.as_deref());
+    let existing_enabled: HashMap<String, bool> = current_models
+        .iter()
+        .filter_map(|model| {
+            model
+                .get("id")
+                .and_then(Value::as_str)
+                .map(|id| (id.to_string(), model_enabled(model)))
+        })
+        .collect();
+
+    let mut fetched_ids: Vec<String> = Vec::new();
+    let mut upstream_enabled: HashMap<String, bool> = HashMap::new();
+
+    if is_follow {
+        let base = base_url(&row);
+        let url = if base.ends_with("/v1") {
+            format!("{base}/models")
+        } else {
+            format!("{base}/v1/models")
+        };
+
+        let mut request = http.get(&url);
+        if key.is_empty() {
+            request = request.header("Accept", "application/json");
+        } else {
+            request = request.header("Authorization", format!("Bearer {key}"));
+        }
+
+        if let Ok(response) = request.timeout(Duration::from_secs(15)).send().await {
+            if response.status().is_success() {
+                if let Ok(data) = response.json::<Value>().await {
+                    if let Some(items) = data.get("data").and_then(Value::as_array) {
+                        for model in items {
+                            if let Some(id) = model.get("id").and_then(Value::as_str) {
+                                fetched_ids.push(id.to_string());
+                                if let Some(enabled) = model.get("enabled") {
+                                    upstream_enabled.insert(id.to_string(), js_truthy(enabled));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if fetched_ids.is_empty() {
+            if let Ok(live) = fetch_bandelbanget_models(http).await {
+                for model in live {
+                    if let Some(id) = model.get("id").and_then(Value::as_str) {
+                        fetched_ids.push(id.to_string());
+                        upstream_enabled.insert(
+                            id.to_string(),
+                            model.get("enabled").map(js_truthy).unwrap_or(false),
+                        );
+                    }
+                }
+            }
+        }
+    } else if row.provider == "openai" {
+        let base = base_url(&row);
+        let lower_name = row.name.to_lowercase();
+
+        if base.contains("githubcopilot.com")
+            || key.starts_with("ghu_")
+            || key.starts_with("gho_")
+            || lower_name.contains("copilot")
+        {
+            fetched_ids = match fetch_copilot_live_models(http, &key).await {
+                Ok(models) => models.into_iter().map(|(id, _)| id).collect(),
+                Err(_) => COPILOT_DEFAULT_MODELS
+                    .iter()
+                    .map(|id| id.to_string())
+                    .collect(),
+            };
+        } else if base.contains("cloudcode-pa.googleapis.com")
+            || key.starts_with("ya29.")
+            || lower_name.contains("antigravity")
+        {
+            fetched_ids = fetch_antigravity_live_models(http, &key)
+                .await
+                .into_iter()
+                .map(|(id, _)| id)
+                .collect();
+        } else if base.contains("chatgpt.com/backend-api/codex") || lower_name.contains("codex") {
+            fetched_ids = CODEX_DEFAULT_MODELS
+                .iter()
+                .map(|id| id.to_string())
+                .collect();
+        } else if base.contains("bandelbanget.xyz") || lower_name.contains("bandelbanget") {
+            if let Ok(live) = fetch_bandelbanget_models(http).await {
+                fetched_ids = live
+                    .iter()
+                    .filter_map(|model| model.get("id").and_then(Value::as_str))
+                    .map(str::to_string)
+                    .collect();
+            }
+        } else {
+            let url = format!("{base}/models");
+            match http
+                .get(&url)
+                .header("Authorization", format!("Bearer {key}"))
+                .timeout(Duration::from_secs(12))
+                .send()
+                .await
+            {
+                Ok(response) if response.status().is_success() => {
+                    if let Ok(data) = response.json::<Value>().await {
+                        if let Some(items) = data.get("data").and_then(Value::as_array) {
+                            fetched_ids = items
+                                .iter()
+                                .filter_map(|model| model.get("id").and_then(Value::as_str))
+                                .map(str::to_string)
+                                .collect();
+                        }
+                    }
+                }
+                Ok(response) => {
+                    let status = response.status();
+                    let text = response.text().await.unwrap_or_default();
+                    return Ok(FetchModelsOutcome::Failed(format!(
+                        "Upstream error HTTP {status}: {}",
+                        truncate_chars(&text, 150)
+                    )));
+                }
+                Err(error) => return Ok(FetchModelsOutcome::Failed(error.to_string())),
+            }
+        }
+    } else {
+        // Anthropic
+        let base = base_url(&row);
+        let url = format!("{base}/v1/models");
+        if let Ok(response) = http
+            .get(&url)
+            .header("x-api-key", &key)
+            .header("anthropic-version", "2023-06-01")
+            .timeout(Duration::from_secs(8))
+            .send()
+            .await
+        {
+            if response.status().is_success() {
+                if let Ok(data) = response.json::<Value>().await {
+                    if let Some(items) = data.get("data").and_then(Value::as_array) {
+                        fetched_ids = items
+                            .iter()
+                            .filter_map(|model| model.get("id").and_then(Value::as_str))
+                            .map(str::to_string)
+                            .collect();
+                    }
+                }
+            }
+        }
+        if fetched_ids.is_empty() {
+            fetched_ids = CLAUDE_DEFAULT_MODELS
+                .iter()
+                .map(|id| id.to_string())
+                .collect();
+        }
+    }
+
+    fetched_ids.sort();
+    fetched_ids.dedup();
+
+    if fetched_ids.is_empty() {
+        return Ok(FetchModelsOutcome::Failed(
+            "No models returned by upstream provider".to_string(),
+        ));
+    }
+
+    // Any existing configured model keeps its enabled value; new models
+    // default to disabled (or to the upstream flag for pass-through).
+    let new_models: Vec<Value> = fetched_ids
+        .iter()
+        .map(|id| {
+            json!({
+                "id": id,
+                "enabled": if is_follow {
+                    upstream_enabled.get(id).copied().unwrap_or(true)
+                } else {
+                    existing_enabled.get(id).copied().unwrap_or(false)
+                },
+            })
+        })
+        .collect();
+
+    row.models = Some(serde_json::to_string(&new_models).unwrap_or_else(|_| "[]".to_string()));
+    row.updated_at = now_ms();
+    upstream_repo::update_upstream_row(&db.write, &row).await?;
+
+    Ok(FetchModelsOutcome::Success(new_models))
+}
+
+pub struct TestUpstreamSuccess {
+    pub result: Value,
+    pub key_id: Option<String>,
+    pub key_name: Option<String>,
+}
+
+pub enum TestUpstreamOutcome {
+    NotFound,
+    KeyNotFound,
+    NoKey,
+    Success(TestUpstreamSuccess),
+}
+
+pub async fn test_upstream(
+    db: &Databases,
+    http: &reqwest::Client,
+    id: &str,
+    key_id: Option<&str>,
+) -> Result<TestUpstreamOutcome, AppError> {
+    let Some(row) = upstream_repo::find_upstream(&db.read, id).await? else {
+        return Ok(TestUpstreamOutcome::NotFound);
+    };
+
+    let entries = parse_upstream_key_entries(row.api_keys.as_deref(), &row.api_key);
+
+    let (key, key_name) = if let Some(key_id) = key_id {
+        let Some(target) = entries.iter().find(|entry| entry.id == key_id) else {
+            return Ok(TestUpstreamOutcome::KeyNotFound);
+        };
+        (target.key.clone(), Some(target.name.clone()))
+    } else {
+        (
+            entries
+                .iter()
+                .find(|entry| entry.is_active)
+                .or_else(|| entries.first())
+                .map(|entry| entry.key.clone())
+                .unwrap_or_else(|| row.api_key.clone()),
+            None,
+        )
+    };
+
+    // The HTTP key-specific route tests the selected entry even when its key
+    // is empty; only the active-key route rejects an empty key.
+    if key_id.is_none() && key.is_empty() {
+        return Ok(TestUpstreamOutcome::NoKey);
+    }
+
+    let result = test_single_key(http, &row.provider, row.base_url.as_deref(), &key).await;
+    Ok(TestUpstreamOutcome::Success(TestUpstreamSuccess {
+        result,
+        key_id: key_id.map(str::to_string),
+        key_name,
+    }))
 }
 
 #[cfg(test)]

@@ -323,6 +323,13 @@ direkam dari backend lama.
   (`title`, `url`, `content`, ...).
 - MCP: JSON-RPC 2.0 di `POST /mcp` (`initialize`, `ping`, `tools/list`,
   `tools/call`) — implementasi manual, tanpa framework MCP.
+- Registry tool ada di `services/mcp/tools/`, dipecah per domain (web, catalog,
+  telemetry, keys, upstreams, aliases, admin, users). Setiap descriptor membawa
+  JSON Schema dan anotasi MCP (`readOnlyHint`, `destructiveHint`, ...).
+- Argumen divalidasi terhadap schema sebelum eksekusi; kegagalan domain
+  dikembalikan sebagai `isError` di content, bukan error JSON-RPC.
+- Tool owner-only (user/invite) mensyaratkan sesi owner. `MCP_WRITE_TOOLS=0`
+  mematikan seluruh tool non-read-only tanpa mengubah daftar tool.
 
 ## 12. Frontend
 

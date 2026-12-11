@@ -126,7 +126,16 @@ function normalizeValue(value: unknown, options: NormalizeOptions, parentKey?: s
   if (typeof value !== "object" || value === null) return value;
 
   if (Array.isArray(value)) {
-    const normalized = value.map((item) => normalizeValue(item, options));
+    let normalized = value.map((item) => normalizeValue(item, options));
+    const keep = parentKey ? keepArrayItems(parentKey, options) : undefined;
+    if (keep) {
+      const allowed = new Set(keep);
+      normalized = normalized.filter((item) => {
+        if (typeof item === "string") return allowed.has(item);
+        const name = (item as Record<string, unknown> | null)?.name;
+        return typeof name === "string" && allowed.has(name);
+      });
+    }
     if (parentKey && isSortedArrayKey(parentKey, options)) {
       normalized.sort((a, b) => stableStringify(a).localeCompare(stableStringify(b)));
     }
@@ -146,6 +155,14 @@ function normalizeValue(value: unknown, options: NormalizeOptions, parentKey?: s
 function isSortedArrayKey(key: string, options: NormalizeOptions): boolean {
   const lower = key.toLowerCase();
   return (options.sortArrays ?? []).some((entry) => entry.toLowerCase() === lower);
+}
+
+function keepArrayItems(key: string, options: NormalizeOptions): string[] | undefined {
+  const lower = key.toLowerCase();
+  for (const [entry, names] of Object.entries(options.keepArrayItems ?? {})) {
+    if (entry.toLowerCase() === lower) return names;
+  }
+  return undefined;
 }
 
 /** Stable JSON stringify (object keys sorted) used for equality and sorting. */

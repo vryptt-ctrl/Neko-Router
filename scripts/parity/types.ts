@@ -20,6 +20,12 @@ export interface NormalizeOptions {
   ignoreKeys?: string[];
   /** Object keys whose array value should be sorted (order not meaningful). */
   sortArrays?: string[];
+  /**
+   * Object keys whose array should keep only the listed entries. Entries are
+   * matched by the `name` field (or by the value itself for string arrays).
+   * Used when the Rust side intentionally exposes a superset of the legacy API.
+   */
+  keepArrayItems?: Record<string, string[]>;
   /** Object keys whose value is random but should still be compared for shape. */
   redactKeys?: string[];
 }

@@ -41,57 +41,37 @@ async fn update(
     let state = guards::state(&req)?;
     let id = path.into_inner();
 
-    let Some(target) = users::find_by_id(&state.db.read, &id).await? else {
-        return Ok(
-            HttpResponse::NotFound().json(json!({ "success": false, "message": "User not found" }))
-        );
-    };
-
-    if auth
-        .user
-        .as_ref()
-        .map(|user| user.id == target.id)
-        .unwrap_or(false)
+    let caller_id = auth.user.as_ref().map(|user| user.id.as_str());
+    match auth_service::update_user(
+        &state.db.read,
+        &state.db.write,
+        caller_id,
+        &id,
+        body.role.as_deref(),
+        body.is_active,
+    )
+    .await?
     {
-        return Ok(HttpResponse::BadRequest().json(json!({
+        auth_service::UpdateUserOutcome::Updated(user) => {
+            Ok(HttpResponse::Ok().json(json!({ "success": true, "user": user })))
+        }
+        auth_service::UpdateUserOutcome::NotFound => {
+            Ok(HttpResponse::NotFound()
+                .json(json!({ "success": false, "message": "User not found" })))
+        }
+        auth_service::UpdateUserOutcome::SelfTarget => Ok(HttpResponse::BadRequest().json(json!({
             "success": false,
             "message": "You cannot change your own role or active status",
-        })));
-    }
-
-    if let Some(role) = &body.role {
-        if role != "owner" && role != "admin" {
-            return Ok(HttpResponse::BadRequest()
-                .json(json!({ "success": false, "message": "Invalid role" })));
+        }))),
+        auth_service::UpdateUserOutcome::InvalidRole => {
+            Ok(HttpResponse::BadRequest()
+                .json(json!({ "success": false, "message": "Invalid role" })))
         }
-    }
-
-    let next_role = body.role.clone().unwrap_or_else(|| target.role.clone());
-    let next_active = body.is_active.unwrap_or(target.is_active != 0);
-
-    let loses_owner = target.role == "owner" && (next_role != "owner" || !next_active);
-    if loses_owner && users::count_owners(&state.db.read).await? <= 1 {
-        return Ok(HttpResponse::BadRequest().json(json!({
+        auth_service::UpdateUserOutcome::LastOwner => Ok(HttpResponse::BadRequest().json(json!({
             "success": false,
             "message": "The last active owner cannot be demoted or deactivated",
-        })));
+        }))),
     }
-
-    let invalidate =
-        next_role != target.role || (if next_active { 1 } else { 0 }) != target.is_active;
-    users::update_role_active(
-        &state.db.write,
-        &target.id,
-        &next_role,
-        if next_active { 1 } else { 0 },
-        invalidate,
-    )
-    .await?;
-
-    let updated = users::find_by_id(&state.db.read, &target.id)
-        .await?
-        .ok_or_else(|| AppError::internal("User disappeared after update"))?;
-    Ok(HttpResponse::Ok().json(json!({ "success": true, "user": PublicUser::from(&updated) })))
 }
 
 async fn reset_password(
@@ -104,13 +84,7 @@ async fn reset_password(
     let state = guards::state(&req)?;
     let id = path.into_inner();
 
-    if users::find_by_id(&state.db.read, &id).await?.is_none() {
-        return Ok(
-            HttpResponse::NotFound().json(json!({ "success": false, "message": "User not found" }))
-        );
-    }
-
-    match auth_service::update_user_password(
+    match auth_service::reset_user_password(
         &state.db.read,
         &state.db.write,
         &id,
@@ -118,11 +92,15 @@ async fn reset_password(
     )
     .await?
     {
-        Err(message) => {
+        auth_service::ResetPasswordOutcome::Reset => Ok(HttpResponse::Ok()
+            .json(json!({ "success": true, "message": "Password reset successfully" }))),
+        auth_service::ResetPasswordOutcome::NotFound => {
+            Ok(HttpResponse::NotFound()
+                .json(json!({ "success": false, "message": "User not found" })))
+        }
+        auth_service::ResetPasswordOutcome::Invalid(message) => {
             Ok(HttpResponse::BadRequest().json(json!({ "success": false, "message": message })))
         }
-        Ok(()) => Ok(HttpResponse::Ok()
-            .json(json!({ "success": true, "message": "Password reset successfully" }))),
     }
 }
 
@@ -135,33 +113,24 @@ async fn delete(
     let state = guards::state(&req)?;
     let id = path.into_inner();
 
-    let Some(target) = users::find_by_id(&state.db.read, &id).await? else {
-        return Ok(
-            HttpResponse::NotFound().json(json!({ "success": false, "message": "User not found" }))
-        );
-    };
-
-    if auth
-        .user
-        .as_ref()
-        .map(|user| user.id == target.id)
-        .unwrap_or(false)
-    {
-        return Ok(HttpResponse::BadRequest().json(json!({
+    let caller_id = auth.user.as_ref().map(|user| user.id.as_str());
+    match auth_service::delete_user(&state.db.read, &state.db.write, caller_id, &id).await? {
+        auth_service::DeleteUserOutcome::Deleted => {
+            Ok(HttpResponse::Ok().json(json!({ "success": true })))
+        }
+        auth_service::DeleteUserOutcome::NotFound => {
+            Ok(HttpResponse::NotFound()
+                .json(json!({ "success": false, "message": "User not found" })))
+        }
+        auth_service::DeleteUserOutcome::SelfDelete => Ok(HttpResponse::BadRequest().json(json!({
             "success": false,
             "message": "You cannot delete your own account",
-        })));
-    }
-
-    if target.role == "owner" && users::count_owners(&state.db.read).await? <= 1 {
-        return Ok(HttpResponse::BadRequest().json(json!({
+        }))),
+        auth_service::DeleteUserOutcome::LastOwner => Ok(HttpResponse::BadRequest().json(json!({
             "success": false,
             "message": "The last active owner cannot be deleted",
-        })));
+        }))),
     }
-
-    users::delete_user(&state.db.write, &target.id).await?;
-    Ok(HttpResponse::Ok().json(json!({ "success": true })))
 }
 
 pub fn configure(cfg: &mut web::ServiceConfig) {

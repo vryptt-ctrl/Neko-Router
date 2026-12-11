@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use crate::auth::guards::{self, AuthContext};
 use crate::error::AppError;
 use crate::services::mcp::server;
+use crate::services::mcp::tools::ToolAuth;
 
 fn unauthorized() -> HttpResponse {
     HttpResponse::Unauthorized().json(json!({
@@ -41,9 +42,18 @@ async fn post(
         }
     };
 
-    let outcome = std::panic::AssertUnwindSafe(server::handle_mcp_payload(&state, &payload))
-        .catch_unwind()
-        .await;
+    let tool_auth = ToolAuth {
+        is_admin: auth.is_admin,
+        is_owner: auth.is_owner,
+        via_router_key: auth.api_key.is_some(),
+        user_id: auth.user.as_ref().map(|user| user.id.clone()),
+        client_key: None,
+    };
+
+    let outcome =
+        std::panic::AssertUnwindSafe(server::handle_mcp_payload(&state, &tool_auth, &payload))
+            .catch_unwind()
+            .await;
 
     Ok(match outcome {
         Ok(Some(response)) => HttpResponse::Ok().json(response),

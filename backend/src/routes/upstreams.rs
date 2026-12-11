@@ -1,62 +1,26 @@
-//! `/api/upstreams` (read-only phase 1 subset: list and detail).
+//! `/api/upstreams`: upstream provider management (list, detail, CRUD, key
+//! pool operations, model discovery and connection tests).
 //!
-//! The Bun version lazily fetches live models from BandelBanget when a
-//! provider has none configured. That network side effect is deferred until
-//! the tools/upstream services are ported.
-
-use std::collections::HashMap;
+//! The business logic lives in `services/upstreams.rs` so the HTTP routes and
+//! the MCP tools share one implementation.
 
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::auth::guards::{self, AuthContext};
-use crate::db::models::UpstreamKey;
 use crate::db::repo::upstreams;
 use crate::error::AppError;
 use crate::services::upstreams::{
-    generate_random_alias, mask_key, model_enabled, parse_raw_keys_input,
-    parse_upstream_key_entries, parse_upstream_models, MaskedKeyEntry, UpstreamKeyEntry,
+    active_count, add_upstream_keys, create_upstream, delete_upstream_by_id, delete_upstream_key,
+    fetch_upstream_models, first_active_key, get_upstream, mask_key, masked, model_enabled,
+    parse_raw_keys_input, parse_upstream, parse_upstream_key_entries, parse_upstream_models,
+    patch_upstream, test_upstream as test_upstream_service, AddKeysInput, AddKeysOutcome,
+    CreateUpstreamInput, CreateUpstreamOutcome, DeleteKeyOutcome, FetchModelsOutcome,
+    KeyEntryInput, MaskedKeyEntry, PatchUpstreamInput, PatchUpstreamOutcome, TestUpstreamOutcome,
+    UpstreamKeyEntry,
 };
 use crate::util::now_ms;
-
-struct ParsedUpstream {
-    is_follow: bool,
-    entries: Vec<crate::services::upstreams::UpstreamKeyEntry>,
-    active_indexes: Vec<usize>,
-    models: Vec<serde_json::Value>,
-    first_key: String,
-}
-
-fn parse(item: &UpstreamKey) -> ParsedUpstream {
-    let is_follow = item.follow_upstream != 0;
-    let entries = if is_follow {
-        Vec::new()
-    } else {
-        parse_upstream_key_entries(item.api_keys.as_deref(), &item.api_key)
-    };
-    let active_indexes: Vec<usize> = entries
-        .iter()
-        .enumerate()
-        .filter(|(_, entry)| entry.is_active)
-        .map(|(index, _)| index)
-        .collect();
-    let models = parse_upstream_models(item.models.as_deref());
-    let first_key = active_indexes
-        .first()
-        .and_then(|index| entries.get(*index))
-        .map(|entry| entry.key.clone())
-        .or_else(|| entries.first().map(|entry| entry.key.clone()))
-        .unwrap_or_else(|| item.api_key.clone());
-
-    ParsedUpstream {
-        is_follow,
-        entries,
-        active_indexes,
-        models,
-        first_key,
-    }
-}
 
 async fn list(req: HttpRequest, auth: AuthContext) -> Result<HttpResponse, AppError> {
     auth.require_admin_or_key("Unauthorized access to upstream keys")?;
@@ -66,7 +30,7 @@ async fn list(req: HttpRequest, auth: AuthContext) -> Result<HttpResponse, AppEr
     let mut items = Vec::with_capacity(rows.len());
 
     for item in rows {
-        let parsed = parse(&item);
+        let parsed = parse_upstream(&item);
         let enabled_models = parsed
             .models
             .iter()
@@ -111,11 +75,11 @@ async fn detail(
     auth.require_admin_or_key("Unauthorized access to upstream keys")?;
     let state = guards::state(&req)?;
 
-    let Some(item) = upstreams::find_upstream(&state.db.read, &path.into_inner()).await? else {
+    let Some(item) = get_upstream(&state.db, &path.into_inner()).await? else {
         return Ok(HttpResponse::NotFound().json(json!({ "error": "Upstream key not found" })));
     };
 
-    let parsed = parse(&item);
+    let parsed = parse_upstream(&item);
     Ok(HttpResponse::Ok().json(json!({
         "upstream": {
             "id": item.id,
@@ -139,412 +103,55 @@ async fn detail(
     })))
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct KeyEntryInput {
-    id: Option<String>,
-    name: Option<String>,
-    key: Option<String>,
-    is_active: Option<bool>,
-    created_at: Option<i64>,
-    refresh_token: Option<String>,
-    expires_at: Option<i64>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CreateUpstreamBody {
-    provider: String,
-    name: String,
-    prefix: Option<Value>,
-    api_key: Option<String>,
-    api_keys: Option<Vec<String>>,
-    raw_keys: Option<String>,
-    key_entries: Option<Vec<KeyEntryInput>>,
-    base_url: Option<String>,
-    weight: Option<f64>,
-    round_robin: Option<bool>,
-    follow_upstream: Option<bool>,
-    models: Option<Vec<Value>>,
-    id: Option<String>,
-}
-
-fn nullable_string(value: &Option<Value>, trim: bool) -> Option<String> {
-    match value {
-        Some(Value::String(text)) => {
-            let text = if trim { text.trim() } else { text.as_str() };
-            if text.is_empty() {
-                None
-            } else {
-                Some(text.to_string())
-            }
-        }
-        _ => None,
-    }
-}
-
-fn entries_from_strings(values: &[String], now: i64) -> Vec<UpstreamKeyEntry> {
-    values
-        .iter()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-        .enumerate()
-        .map(|(index, key)| UpstreamKeyEntry {
-            id: format!("key_{now}_{index}"),
-            name: format!("API Key #{}", index + 1),
-            key,
-            is_active: true,
-            created_at: Some(now),
-            refresh_token: None,
-            expires_at: None,
-        })
-        .collect()
-}
-
 async fn create(
     req: HttpRequest,
     auth: AuthContext,
-    body: web::Json<CreateUpstreamBody>,
+    body: web::Json<CreateUpstreamInput>,
 ) -> Result<HttpResponse, AppError> {
     auth.require_admin_or_key("Unauthorized access to upstream keys")?;
     let state = guards::state(&req)?;
-    let now = now_ms();
 
-    let is_follow = body.follow_upstream.unwrap_or(false);
-    let mut normalized: Vec<UpstreamKeyEntry> = Vec::new();
-
-    let key_entries = body.key_entries.as_deref().unwrap_or(&[]);
-    if !key_entries.is_empty() {
-        for (index, entry) in key_entries.iter().enumerate() {
-            let Some(key) = entry
-                .key
-                .as_deref()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-            else {
-                continue;
-            };
-            normalized.push(UpstreamKeyEntry {
-                id: entry
-                    .id
-                    .clone()
-                    .unwrap_or_else(|| format!("key_{now}_{index}")),
-                name: entry
-                    .name
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|value| !value.is_empty())
-                    .map(str::to_string)
-                    .unwrap_or_else(|| format!("API Key #{}", index + 1)),
-                key: key.to_string(),
-                is_active: entry.is_active != Some(false),
-                created_at: Some(now),
-                refresh_token: entry.refresh_token.clone(),
-                expires_at: entry.expires_at,
-            });
+    match create_upstream(&state.db, body.into_inner()).await? {
+        CreateUpstreamOutcome::MissingKey => Ok(HttpResponse::BadRequest()
+            .json(json!({ "error": "At least one API Key must be provided" }))),
+        CreateUpstreamOutcome::Success(created) => {
+            let created = *created;
+            Ok(HttpResponse::Ok().json(json!({
+                "success": true,
+                "upstream": {
+                    "id": created.row.id,
+                    "provider": created.row.provider,
+                    "name": created.row.name,
+                    "prefix": created.row.prefix,
+                    "apiKey": created.api_key,
+                    "apiKeys": created.entries.iter().map(|entry| entry.key.clone()).collect::<Vec<_>>(),
+                    "keyEntries": created.entries,
+                    "baseUrl": created.row.base_url,
+                    "isActive": 1,
+                    "roundRobin": created.row.round_robin != 0,
+                    "weight": created.row.weight,
+                    "followUpstream": created.is_follow,
+                },
+            })))
         }
-    } else if let Some(raw) = body
-        .raw_keys
-        .as_deref()
-        .filter(|value| !value.trim().is_empty())
-    {
-        normalized = parse_raw_keys_input(raw, "API Key", 1)
-            .into_iter()
-            .enumerate()
-            .map(|(index, (name, key))| UpstreamKeyEntry {
-                id: format!("key_{now}_{index}"),
-                name,
-                key,
-                is_active: true,
-                created_at: Some(now),
-                refresh_token: None,
-                expires_at: None,
-            })
-            .collect();
-    } else if let Some(api_keys) = body.api_keys.as_deref().filter(|list| !list.is_empty()) {
-        normalized = entries_from_strings(api_keys, now);
-    } else if let Some(api_key) = body
-        .api_key
-        .as_deref()
-        .filter(|value| !value.trim().is_empty())
-    {
-        let values: Vec<String> = api_key
-            .split(['\n', ','])
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(str::to_string)
-            .collect();
-        normalized = entries_from_strings(&values, now);
     }
-
-    if normalized.is_empty() && !is_follow {
-        return Ok(HttpResponse::BadRequest()
-            .json(json!({ "error": "At least one API Key must be provided" })));
-    }
-
-    let id = body
-        .id
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| format!("up_{}", uuid::Uuid::new_v4().simple()));
-
-    let name = {
-        let trimmed = body.name.trim();
-        if trimmed.is_empty() {
-            generate_random_alias()
-        } else {
-            trimmed.to_string()
-        }
-    };
-
-    let initial_models = body.models.clone().unwrap_or_default();
-    let first_active = normalized.iter().find(|entry| entry.is_active);
-    let api_key = if is_follow {
-        String::new()
-    } else {
-        first_active
-            .map(|entry| entry.key.clone())
-            .or_else(|| normalized.first().map(|entry| entry.key.clone()))
-            .unwrap_or_default()
-    };
-
-    let row = UpstreamKey {
-        id: id.clone(),
-        provider: body.provider.clone(),
-        name: name.clone(),
-        prefix: nullable_string(&body.prefix, true),
-        api_key: api_key.clone(),
-        api_keys: Some(serde_json::to_string(&normalized).unwrap_or_else(|_| "[]".to_string())),
-        models: Some(serde_json::to_string(&initial_models).unwrap_or_else(|_| "[]".to_string())),
-        base_url: body
-            .base_url
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(str::to_string),
-        is_active: 1,
-        round_robin: if is_follow {
-            0
-        } else if body.round_robin != Some(false) {
-            1
-        } else {
-            0
-        },
-        weight: body.weight.map(|value| value as i64).unwrap_or(1),
-        follow_upstream: if is_follow { 1 } else { 0 },
-        created_at: now,
-        updated_at: now,
-    };
-    upstreams::insert_upstream(&state.db.write, &row).await?;
-
-    Ok(HttpResponse::Ok().json(json!({
-        "success": true,
-        "upstream": {
-            "id": id,
-            "provider": row.provider,
-            "name": name,
-            "prefix": row.prefix,
-            "apiKey": api_key,
-            "apiKeys": normalized.iter().map(|entry| entry.key.clone()).collect::<Vec<_>>(),
-            "keyEntries": normalized,
-            "baseUrl": row.base_url,
-            "isActive": 1,
-            "roundRobin": row.round_robin != 0,
-            "weight": row.weight,
-            "followUpstream": is_follow,
-        },
-    })))
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PatchUpstreamBody {
-    provider: Option<String>,
-    name: Option<String>,
-    prefix: Option<Value>,
-    api_key: Option<String>,
-    api_keys: Option<Vec<String>>,
-    raw_keys: Option<String>,
-    key_entries: Option<Vec<KeyEntryInput>>,
-    base_url: Option<Value>,
-    is_active: Option<bool>,
-    round_robin: Option<bool>,
-    weight: Option<f64>,
-    follow_upstream: Option<bool>,
-    models: Option<Vec<Value>>,
 }
 
 async fn patch(
     req: HttpRequest,
     path: web::Path<String>,
     auth: AuthContext,
-    body: web::Json<PatchUpstreamBody>,
+    body: web::Json<PatchUpstreamInput>,
 ) -> Result<HttpResponse, AppError> {
     auth.require_admin_or_key("Unauthorized access to upstream keys")?;
     let state = guards::state(&req)?;
-    let id = path.into_inner();
 
-    let Some(mut row) = upstreams::find_upstream(&state.db.read, &id).await? else {
-        return Ok(HttpResponse::NotFound().json(json!({ "error": "Upstream not found" })));
-    };
-
-    let now = now_ms();
-    row.updated_at = now;
-
-    if let Some(name) = &body.name {
-        row.name = name.trim().to_string();
-    }
-    if let Some(prefix) = &body.prefix {
-        row.prefix = nullable_string(&Some(prefix.clone()), true);
-    }
-    if let Some(provider) = &body.provider {
-        row.provider = provider.clone();
-    }
-    if let Some(base_url) = &body.base_url {
-        row.base_url = nullable_string(&Some(base_url.clone()), true);
-    }
-    if let Some(is_active) = body.is_active {
-        row.is_active = if is_active { 1 } else { 0 };
-    }
-    if let Some(round_robin) = body.round_robin {
-        row.round_robin = if round_robin { 1 } else { 0 };
-    }
-    if let Some(weight) = body.weight {
-        row.weight = weight.max(1.0) as i64;
-    }
-    if let Some(follow) = body.follow_upstream {
-        row.follow_upstream = if follow { 1 } else { 0 };
-    }
-
-    if let Some(key_entries) = &body.key_entries {
-        let parsed = parse_upstream_key_entries(row.api_keys.as_deref(), &row.api_key);
-        let existing: HashMap<String, UpstreamKeyEntry> = parsed
-            .into_iter()
-            .map(|entry| (entry.id.clone(), entry))
-            .collect();
-
-        let mut normalized = Vec::new();
-        for (index, item) in key_entries.iter().enumerate() {
-            let current = item.id.as_ref().and_then(|id| existing.get(id));
-            let actual_key = item
-                .key
-                .as_deref()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(str::to_string)
-                .or_else(|| current.map(|entry| entry.key.clone()));
-            let Some(actual_key) = actual_key else {
-                continue;
-            };
-
-            normalized.push(UpstreamKeyEntry {
-                id: item
-                    .id
-                    .clone()
-                    .unwrap_or_else(|| format!("key_{now}_{index}")),
-                name: item
-                    .name
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|value| !value.is_empty())
-                    .map(str::to_string)
-                    .or_else(|| current.map(|entry| entry.name.clone()))
-                    .unwrap_or_else(|| format!("API Key #{}", index + 1)),
-                key: actual_key,
-                is_active: item
-                    .is_active
-                    .unwrap_or_else(|| current.map(|entry| entry.is_active).unwrap_or(true)),
-                created_at: item
-                    .created_at
-                    .or_else(|| current.and_then(|entry| entry.created_at))
-                    .or(Some(now)),
-                refresh_token: item
-                    .refresh_token
-                    .clone()
-                    .or_else(|| current.and_then(|entry| entry.refresh_token.clone())),
-                expires_at: item
-                    .expires_at
-                    .or_else(|| current.and_then(|entry| entry.expires_at)),
-            });
+    match patch_upstream(&state.db, &path.into_inner(), body.into_inner()).await? {
+        PatchUpstreamOutcome::NotFound => {
+            Ok(HttpResponse::NotFound().json(json!({ "error": "Upstream not found" })))
         }
-
-        if !normalized.is_empty() {
-            row.api_keys =
-                Some(serde_json::to_string(&normalized).unwrap_or_else(|_| "[]".to_string()));
-            row.api_key = normalized
-                .iter()
-                .find(|entry| entry.is_active)
-                .or_else(|| normalized.first())
-                .map(|entry| entry.key.clone())
-                .unwrap_or_default();
-        }
-    } else if let Some(raw) = body
-        .raw_keys
-        .as_deref()
-        .filter(|value| !value.trim().is_empty())
-    {
-        let parsed = parse_raw_keys_input(raw, "API Key", 1);
-        if !parsed.is_empty() {
-            let normalized: Vec<UpstreamKeyEntry> = parsed
-                .into_iter()
-                .enumerate()
-                .map(|(index, (name, key))| UpstreamKeyEntry {
-                    id: format!("key_{now}_{index}"),
-                    name,
-                    key,
-                    is_active: true,
-                    created_at: Some(now),
-                    refresh_token: None,
-                    expires_at: None,
-                })
-                .collect();
-            row.api_keys =
-                Some(serde_json::to_string(&normalized).unwrap_or_else(|_| "[]".to_string()));
-            row.api_key = normalized
-                .first()
-                .map(|entry| entry.key.clone())
-                .unwrap_or_default();
-        }
-    } else if let Some(api_keys) = &body.api_keys {
-        let normalized = entries_from_strings(api_keys, now);
-        if !normalized.is_empty() {
-            row.api_keys =
-                Some(serde_json::to_string(&normalized).unwrap_or_else(|_| "[]".to_string()));
-            row.api_key = normalized
-                .first()
-                .map(|entry| entry.key.clone())
-                .unwrap_or_default();
-        }
-    } else if let Some(api_key) = body
-        .api_key
-        .as_deref()
-        .filter(|value| !value.trim().is_empty())
-    {
-        let values: Vec<String> = api_key
-            .split(['\n', ','])
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(str::to_string)
-            .collect();
-        let normalized = entries_from_strings(&values, now);
-        if !normalized.is_empty() {
-            row.api_keys =
-                Some(serde_json::to_string(&normalized).unwrap_or_else(|_| "[]".to_string()));
-            row.api_key = normalized
-                .first()
-                .map(|entry| entry.key.clone())
-                .unwrap_or_default();
-        }
+        PatchUpstreamOutcome::Success(_) => Ok(HttpResponse::Ok().json(json!({ "success": true }))),
     }
-
-    if let Some(models) = &body.models {
-        row.models = Some(serde_json::to_string(models).unwrap_or_else(|_| "[]".to_string()));
-    }
-
-    upstreams::update_upstream_row(&state.db.write, &row).await?;
-    Ok(HttpResponse::Ok().json(json!({ "success": true })))
 }
 
 async fn delete(
@@ -554,34 +161,12 @@ async fn delete(
 ) -> Result<HttpResponse, AppError> {
     auth.require_admin_or_key("Unauthorized access to upstream keys")?;
     let state = guards::state(&req)?;
-    let id = path.into_inner();
 
-    if upstreams::find_upstream(&state.db.read, &id)
-        .await?
-        .is_none()
-    {
+    if !delete_upstream_by_id(&state.db, &path.into_inner()).await? {
         return Ok(HttpResponse::NotFound().json(json!({ "error": "Upstream key not found" })));
     }
 
-    upstreams::delete_upstream(&state.db.write, &id).await?;
     Ok(HttpResponse::Ok().json(json!({ "success": true })))
-}
-
-fn masked(entries: &[UpstreamKeyEntry]) -> Vec<MaskedKeyEntry> {
-    entries.iter().map(MaskedKeyEntry::from).collect()
-}
-
-fn active_count(entries: &[UpstreamKeyEntry]) -> usize {
-    entries.iter().filter(|entry| entry.is_active).count()
-}
-
-fn first_active_key(entries: &[UpstreamKeyEntry]) -> String {
-    entries
-        .iter()
-        .find(|entry| entry.is_active)
-        .or_else(|| entries.first())
-        .map(|entry| entry.key.clone())
-        .unwrap_or_default()
 }
 
 #[derive(Deserialize)]
@@ -646,171 +231,26 @@ async fn toggle_models(
     })))
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct AddKeysBody {
-    key: Option<String>,
-    name: Option<String>,
-    is_active: Option<bool>,
-    keys: Option<Vec<String>>,
-    raw_keys: Option<String>,
-    key_entries: Option<Vec<KeyEntryInput>>,
-}
-
 async fn add_keys(
     req: HttpRequest,
     path: web::Path<String>,
     auth: AuthContext,
-    body: web::Json<AddKeysBody>,
+    body: web::Json<AddKeysInput>,
 ) -> Result<HttpResponse, AppError> {
     auth.require_admin_or_key("Unauthorized access to upstream keys")?;
     let state = guards::state(&req)?;
-    let id = path.into_inner();
 
-    let Some(mut row) = upstreams::find_upstream(&state.db.read, &id).await? else {
-        return Ok(HttpResponse::NotFound()
-            .json(json!({ "success": false, "error": "Upstream not found" })));
-    };
-    if row.follow_upstream != 0 {
-        return Ok(HttpResponse::BadRequest().json(json!({
+    match add_upstream_keys(&state.db, &path.into_inner(), body.into_inner()).await? {
+        AddKeysOutcome::Success(payload) => Ok(HttpResponse::Ok().json(payload)),
+        AddKeysOutcome::NotFound => Ok(HttpResponse::NotFound()
+            .json(json!({ "success": false, "error": "Upstream not found" }))),
+        AddKeysOutcome::FollowUpstream => Ok(HttpResponse::BadRequest().json(json!({
             "success": false,
             "error": "Follow Upstream is a zero-key pass-through provider and cannot accept API keys.",
-        })));
+        }))),
+        AddKeysOutcome::NoValidKeys => Ok(HttpResponse::BadRequest()
+            .json(json!({ "success": false, "error": "No valid keys provided to add" }))),
     }
-
-    let existing = parse_upstream_key_entries(row.api_keys.as_deref(), &row.api_key);
-    let mut new_entries: Vec<UpstreamKeyEntry> = Vec::new();
-    let now = now_ms();
-    let default_active = body.is_active != Some(false);
-
-    if let Some(key) = body
-        .key
-        .as_deref()
-        .map(str::trim)
-        .filter(|key| !key.is_empty())
-    {
-        new_entries.push(UpstreamKeyEntry {
-            id: crate::services::upstreams::new_key_id(now, 0),
-            name: body
-                .name
-                .as_deref()
-                .map(str::trim)
-                .filter(|name| !name.is_empty())
-                .map(str::to_string)
-                .unwrap_or_else(|| format!("API Key #{}", existing.len() + 1)),
-            key: key.to_string(),
-            is_active: default_active,
-            created_at: Some(now),
-            refresh_token: None,
-            expires_at: None,
-        });
-    }
-
-    if let Some(keys) = &body.keys {
-        for (index, key) in keys
-            .iter()
-            .map(|key| key.trim())
-            .filter(|key| !key.is_empty())
-            .enumerate()
-        {
-            new_entries.push(UpstreamKeyEntry {
-                id: crate::services::upstreams::new_key_id(now, index),
-                name: body
-                    .name
-                    .as_deref()
-                    .map(|name| format!("{} #{}", name.trim(), index + 1))
-                    .unwrap_or_else(|| {
-                        format!("API Key #{}", existing.len() + new_entries.len() + 1)
-                    }),
-                key: key.to_string(),
-                is_active: default_active,
-                created_at: Some(now),
-                refresh_token: None,
-                expires_at: None,
-            });
-        }
-    }
-
-    if let Some(raw) = body
-        .raw_keys
-        .as_deref()
-        .filter(|raw| !raw.trim().is_empty())
-    {
-        let prefix = body
-            .name
-            .as_deref()
-            .map(str::trim)
-            .filter(|name| !name.is_empty())
-            .unwrap_or("API Key");
-        for (index, (_name, key)) in parse_raw_keys_input(raw, prefix, existing.len() as i64 + 1)
-            .into_iter()
-            .enumerate()
-        {
-            new_entries.push(UpstreamKeyEntry {
-                id: crate::services::upstreams::new_key_id(now, index),
-                name: _name,
-                key,
-                is_active: default_active,
-                created_at: Some(now),
-                refresh_token: None,
-                expires_at: None,
-            });
-        }
-    }
-
-    if let Some(entries) = &body.key_entries {
-        for (index, entry) in entries.iter().enumerate() {
-            let Some(key) = entry
-                .key
-                .as_deref()
-                .map(str::trim)
-                .filter(|key| !key.is_empty())
-            else {
-                continue;
-            };
-            new_entries.push(UpstreamKeyEntry {
-                id: entry
-                    .id
-                    .clone()
-                    .unwrap_or_else(|| crate::services::upstreams::new_key_id(now, index)),
-                name: entry
-                    .name
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|name| !name.is_empty())
-                    .map(str::to_string)
-                    .unwrap_or_else(|| {
-                        format!("API Key #{}", existing.len() + new_entries.len() + 1)
-                    }),
-                key: key.to_string(),
-                is_active: entry.is_active != Some(false),
-                created_at: Some(now),
-                refresh_token: None,
-                expires_at: None,
-            });
-        }
-    }
-
-    if new_entries.is_empty() {
-        return Ok(HttpResponse::BadRequest()
-            .json(json!({ "success": false, "error": "No valid keys provided to add" })));
-    }
-
-    let mut merged = existing;
-    merged.extend(new_entries.iter().cloned());
-
-    row.api_key = first_active_key(&merged);
-    row.api_keys = Some(serde_json::to_string(&merged).unwrap_or_else(|_| "[]".to_string()));
-    row.updated_at = now;
-    upstreams::update_upstream_row(&state.db.write, &row).await?;
-
-    Ok(HttpResponse::Ok().json(json!({
-        "success": true,
-        "addedCount": new_entries.len(),
-        "totalKeysCount": merged.len(),
-        "activeKeysCount": active_count(&merged),
-        "keyEntries": masked(&merged),
-    })))
 }
 
 #[derive(Deserialize)]
@@ -983,34 +423,13 @@ async fn delete_key(
     let state = guards::state(&req)?;
     let (id, key_id) = path.into_inner();
 
-    let Some(mut row) = upstreams::find_upstream(&state.db.read, &id).await? else {
-        return Ok(HttpResponse::NotFound()
-            .json(json!({ "success": false, "error": "Upstream not found" })));
-    };
-
-    let entries = parse_upstream_key_entries(row.api_keys.as_deref(), &row.api_key);
-    if !entries.iter().any(|entry| entry.id == key_id) {
-        return Ok(HttpResponse::NotFound()
-            .json(json!({ "success": false, "error": "Key not found in pool" })));
+    match delete_upstream_key(&state.db, &id, &key_id).await? {
+        DeleteKeyOutcome::Success(payload) => Ok(HttpResponse::Ok().json(payload)),
+        DeleteKeyOutcome::NotFound => Ok(HttpResponse::NotFound()
+            .json(json!({ "success": false, "error": "Upstream not found" }))),
+        DeleteKeyOutcome::KeyNotFound => Ok(HttpResponse::NotFound()
+            .json(json!({ "success": false, "error": "Key not found in pool" }))),
     }
-
-    let remaining: Vec<UpstreamKeyEntry> = entries
-        .into_iter()
-        .filter(|entry| entry.id != key_id)
-        .collect();
-
-    row.api_key = first_active_key(&remaining);
-    row.api_keys = Some(serde_json::to_string(&remaining).unwrap_or_else(|_| "[]".to_string()));
-    row.updated_at = now_ms();
-    upstreams::update_upstream_row(&state.db.write, &row).await?;
-
-    Ok(HttpResponse::Ok().json(json!({
-        "success": true,
-        "message": "Key deleted successfully",
-        "totalKeysCount": remaining.len(),
-        "activeKeysCount": active_count(&remaining),
-        "keyEntries": masked(&remaining),
-    })))
 }
 
 #[derive(Deserialize)]
@@ -1162,255 +581,29 @@ async fn fetch_models(
     path: web::Path<String>,
     auth: AuthContext,
 ) -> Result<HttpResponse, AppError> {
-    use std::time::Duration;
-
     auth.require_admin_or_key("Unauthorized access to upstream keys")?;
     let state = guards::state(&req)?;
 
-    let Some(mut row) = upstreams::find_upstream(&state.db.read, &path.into_inner()).await? else {
-        return Ok(HttpResponse::NotFound()
-            .json(json!({ "success": false, "error": "Upstream not found" })));
-    };
-
-    let is_follow = row.follow_upstream != 0;
-    let entries = parse_upstream_key_entries(row.api_keys.as_deref(), &row.api_key);
-    let key = entries
-        .iter()
-        .find(|entry| entry.is_active)
-        .or_else(|| entries.first())
-        .map(|entry| entry.key.clone())
-        .unwrap_or_else(|| row.api_key.clone());
-
-    if key.is_empty() && !is_follow {
-        return Ok(HttpResponse::BadRequest().json(json!({
+    match fetch_upstream_models(&state.db, &state.http, &path.into_inner()).await? {
+        FetchModelsOutcome::NotFound => Ok(HttpResponse::NotFound()
+            .json(json!({ "success": false, "error": "Upstream not found" }))),
+        FetchModelsOutcome::NoKey => Ok(HttpResponse::BadRequest().json(json!({
             "success": false,
             "error": "No API key configured for this upstream",
-        })));
-    }
-
-    let current_models = parse_upstream_models(row.models.as_deref());
-    let existing_enabled: HashMap<String, bool> = current_models
-        .iter()
-        .filter_map(|model| {
-            model
-                .get("id")
-                .and_then(Value::as_str)
-                .map(|id| (id.to_string(), model_enabled(model)))
-        })
-        .collect();
-
-    let mut fetched_ids: Vec<String> = Vec::new();
-    let mut upstream_enabled: HashMap<String, bool> = HashMap::new();
-
-    if is_follow {
-        let base = crate::services::upstreams::base_url(&row);
-        let url = if base.ends_with("/v1") {
-            format!("{base}/models")
-        } else {
-            format!("{base}/v1/models")
-        };
-
-        let mut request = state.http.get(&url);
-        if key.is_empty() {
-            request = request.header("Accept", "application/json");
-        } else {
-            request = request.header("Authorization", format!("Bearer {key}"));
+        }))),
+        FetchModelsOutcome::Failed(error) => {
+            Ok(HttpResponse::Ok().json(json!({ "success": false, "error": error })))
         }
-
-        if let Ok(response) = request.timeout(Duration::from_secs(15)).send().await {
-            if response.status().is_success() {
-                if let Ok(data) = response.json::<Value>().await {
-                    if let Some(items) = data.get("data").and_then(Value::as_array) {
-                        for model in items {
-                            if let Some(id) = model.get("id").and_then(Value::as_str) {
-                                fetched_ids.push(id.to_string());
-                                if let Some(enabled) = model.get("enabled") {
-                                    upstream_enabled.insert(
-                                        id.to_string(),
-                                        crate::services::upstreams::js_truthy(enabled),
-                                    );
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if fetched_ids.is_empty() {
-            if let Ok(live) =
-                crate::services::upstreams::fetch_bandelbanget_models(&state.http).await
-            {
-                for model in live {
-                    if let Some(id) = model.get("id").and_then(Value::as_str) {
-                        fetched_ids.push(id.to_string());
-                        upstream_enabled.insert(
-                            id.to_string(),
-                            model
-                                .get("enabled")
-                                .map(crate::services::upstreams::js_truthy)
-                                .unwrap_or(false),
-                        );
-                    }
-                }
-            }
-        }
-    } else if row.provider == "openai" {
-        let base = crate::services::upstreams::base_url(&row);
-        let lower_name = row.name.to_lowercase();
-
-        if base.contains("githubcopilot.com")
-            || key.starts_with("ghu_")
-            || key.starts_with("gho_")
-            || lower_name.contains("copilot")
-        {
-            fetched_ids = match crate::services::upstreams::fetch_copilot_live_models(
-                &state.http,
-                &key,
-            )
-            .await
-            {
-                Ok(models) => models.into_iter().map(|(id, _)| id).collect(),
-                Err(_) => crate::services::upstreams::COPILOT_DEFAULT_MODELS
-                    .iter()
-                    .map(|id| id.to_string())
-                    .collect(),
-            };
-        } else if base.contains("cloudcode-pa.googleapis.com")
-            || key.starts_with("ya29.")
-            || lower_name.contains("antigravity")
-        {
-            fetched_ids =
-                crate::services::upstreams::fetch_antigravity_live_models(&state.http, &key)
-                    .await
-                    .into_iter()
-                    .map(|(id, _)| id)
-                    .collect();
-        } else if base.contains("chatgpt.com/backend-api/codex") || lower_name.contains("codex") {
-            fetched_ids = crate::services::upstreams::CODEX_DEFAULT_MODELS
-                .iter()
-                .map(|id| id.to_string())
-                .collect();
-        } else if base.contains("bandelbanget.xyz") || lower_name.contains("bandelbanget") {
-            if let Ok(live) =
-                crate::services::upstreams::fetch_bandelbanget_models(&state.http).await
-            {
-                fetched_ids = live
-                    .iter()
-                    .filter_map(|model| model.get("id").and_then(Value::as_str))
-                    .map(str::to_string)
-                    .collect();
-            }
-        } else {
-            let url = format!("{base}/models");
-            match state
-                .http
-                .get(&url)
-                .header("Authorization", format!("Bearer {key}"))
-                .timeout(Duration::from_secs(12))
-                .send()
-                .await
-            {
-                Ok(response) if response.status().is_success() => {
-                    if let Ok(data) = response.json::<Value>().await {
-                        if let Some(items) = data.get("data").and_then(Value::as_array) {
-                            fetched_ids = items
-                                .iter()
-                                .filter_map(|model| model.get("id").and_then(Value::as_str))
-                                .map(str::to_string)
-                                .collect();
-                        }
-                    }
-                }
-                Ok(response) => {
-                    let status = response.status();
-                    let text = response.text().await.unwrap_or_default();
-                    return Ok(HttpResponse::Ok().json(json!({
-                        "success": false,
-                        "error": format!("Upstream error HTTP {status}: {}", crate::services::upstreams::truncate_chars(&text, 150)),
-                    })));
-                }
-                Err(error) => {
-                    return Ok(HttpResponse::Ok().json(json!({
-                        "success": false,
-                        "error": error.to_string(),
-                    })));
-                }
-            }
-        }
-    } else {
-        // Anthropic
-        let base = crate::services::upstreams::base_url(&row);
-        let url = format!("{base}/v1/models");
-        if let Ok(response) = state
-            .http
-            .get(&url)
-            .header("x-api-key", &key)
-            .header("anthropic-version", "2023-06-01")
-            .timeout(Duration::from_secs(8))
-            .send()
-            .await
-        {
-            if response.status().is_success() {
-                if let Ok(data) = response.json::<Value>().await {
-                    if let Some(items) = data.get("data").and_then(Value::as_array) {
-                        fetched_ids = items
-                            .iter()
-                            .filter_map(|model| model.get("id").and_then(Value::as_str))
-                            .map(str::to_string)
-                            .collect();
-                    }
-                }
-            }
-        }
-        if fetched_ids.is_empty() {
-            fetched_ids = crate::services::upstreams::CLAUDE_DEFAULT_MODELS
-                .iter()
-                .map(|id| id.to_string())
-                .collect();
+        FetchModelsOutcome::Success(models) => {
+            let enabled_count = models.iter().filter(|model| model_enabled(model)).count();
+            Ok(HttpResponse::Ok().json(json!({
+                "success": true,
+                "models": models,
+                "count": models.len(),
+                "enabledCount": enabled_count,
+            })))
         }
     }
-
-    fetched_ids.sort();
-    fetched_ids.dedup();
-
-    if fetched_ids.is_empty() {
-        return Ok(HttpResponse::Ok().json(json!({
-            "success": false,
-            "error": "No models returned by upstream provider",
-        })));
-    }
-
-    // Any existing configured model keeps its enabled value; new models
-    // default to disabled (or to the upstream flag for pass-through).
-    let new_models: Vec<Value> = fetched_ids
-        .iter()
-        .map(|id| {
-            json!({
-                "id": id,
-                "enabled": if is_follow {
-                    upstream_enabled.get(id).copied().unwrap_or(true)
-                } else {
-                    existing_enabled.get(id).copied().unwrap_or(false)
-                },
-            })
-        })
-        .collect();
-
-    row.models = Some(serde_json::to_string(&new_models).unwrap_or_else(|_| "[]".to_string()));
-    row.updated_at = now_ms();
-    upstreams::update_upstream_row(&state.db.write, &row).await?;
-
-    let enabled_count = new_models
-        .iter()
-        .filter(|model| model_enabled(model))
-        .count();
-    Ok(HttpResponse::Ok().json(json!({
-        "success": true,
-        "models": new_models,
-        "count": new_models.len(),
-        "enabledCount": enabled_count,
-    })))
 }
 
 async fn test_upstream(
@@ -1421,34 +614,17 @@ async fn test_upstream(
     auth.require_admin_or_key("Unauthorized access to upstream keys")?;
     let state = guards::state(&req)?;
 
-    let Some(row) = upstreams::find_upstream(&state.db.read, &path.into_inner()).await? else {
-        return Ok(HttpResponse::NotFound()
-            .json(json!({ "success": false, "error": "Upstream not found" })));
-    };
-
-    let entries = parse_upstream_key_entries(row.api_keys.as_deref(), &row.api_key);
-    let key = entries
-        .iter()
-        .find(|entry| entry.is_active)
-        .or_else(|| entries.first())
-        .map(|entry| entry.key.clone())
-        .unwrap_or_else(|| row.api_key.clone());
-
-    if key.is_empty() {
-        return Ok(HttpResponse::BadRequest().json(json!({
+    match test_upstream_service(&state.db, &state.http, &path.into_inner(), None).await? {
+        TestUpstreamOutcome::NotFound => Ok(HttpResponse::NotFound()
+            .json(json!({ "success": false, "error": "Upstream not found" }))),
+        TestUpstreamOutcome::NoKey => Ok(HttpResponse::BadRequest().json(json!({
             "success": false,
             "error": "No API key configured or active for this upstream",
-        })));
+        }))),
+        TestUpstreamOutcome::KeyNotFound => Ok(HttpResponse::NotFound()
+            .json(json!({ "success": false, "error": "Key not found in pool" }))),
+        TestUpstreamOutcome::Success(tested) => Ok(HttpResponse::Ok().json(tested.result)),
     }
-
-    let result = crate::services::upstreams::test_single_key(
-        &state.http,
-        &row.provider,
-        row.base_url.as_deref(),
-        &key,
-    )
-    .await;
-    Ok(HttpResponse::Ok().json(result))
 }
 
 async fn test_upstream_key(
@@ -1460,29 +636,22 @@ async fn test_upstream_key(
     let state = guards::state(&req)?;
     let (id, key_id) = path.into_inner();
 
-    let Some(row) = upstreams::find_upstream(&state.db.read, &id).await? else {
-        return Ok(HttpResponse::NotFound()
-            .json(json!({ "success": false, "error": "Upstream not found" })));
-    };
-
-    let entries = parse_upstream_key_entries(row.api_keys.as_deref(), &row.api_key);
-    let Some(target) = entries.iter().find(|entry| entry.id == key_id) else {
-        return Ok(HttpResponse::NotFound()
-            .json(json!({ "success": false, "error": "Key not found in pool" })));
-    };
-
-    let result = crate::services::upstreams::test_single_key(
-        &state.http,
-        &row.provider,
-        row.base_url.as_deref(),
-        &target.key,
-    )
-    .await;
-
-    let mut object = result.as_object().cloned().unwrap_or_default();
-    object.insert("keyId".into(), json!(key_id));
-    object.insert("keyName".into(), json!(target.name));
-    Ok(HttpResponse::Ok().json(Value::Object(object)))
+    match test_upstream_service(&state.db, &state.http, &id, Some(&key_id)).await? {
+        TestUpstreamOutcome::NotFound => Ok(HttpResponse::NotFound()
+            .json(json!({ "success": false, "error": "Upstream not found" }))),
+        TestUpstreamOutcome::KeyNotFound => Ok(HttpResponse::NotFound()
+            .json(json!({ "success": false, "error": "Key not found in pool" }))),
+        TestUpstreamOutcome::NoKey => Ok(HttpResponse::BadRequest().json(json!({
+            "success": false,
+            "error": "No API key configured or active for this upstream",
+        }))),
+        TestUpstreamOutcome::Success(tested) => {
+            let mut object = tested.result.as_object().cloned().unwrap_or_default();
+            object.insert("keyId".into(), json!(tested.key_id.unwrap_or_default()));
+            object.insert("keyName".into(), json!(tested.key_name.unwrap_or_default()));
+            Ok(HttpResponse::Ok().json(Value::Object(object)))
+        }
+    }
 }
 
 async fn test_all_upstream_keys(

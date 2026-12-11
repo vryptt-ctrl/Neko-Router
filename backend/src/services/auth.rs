@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 
 use crate::auth::password;
 use crate::config::Config;
-use crate::db::models::{Invite, User};
+use crate::db::models::{Invite, InviteView, PublicUser, User};
 use crate::db::repo::users;
 use crate::error::AppError;
 use crate::util::now_ms;
@@ -123,6 +123,125 @@ pub async fn update_user_password(
 }
 
 // ---------------------------------------------------------------------------
+// Owner-only user management (shared by `/api/users` and the MCP tools)
+// ---------------------------------------------------------------------------
+
+pub enum UpdateUserOutcome {
+    Updated(PublicUser),
+    NotFound,
+    SelfTarget,
+    InvalidRole,
+    LastOwner,
+}
+
+pub async fn update_user(
+    read: &SqlitePool,
+    write: &SqlitePool,
+    caller_id: Option<&str>,
+    target_id: &str,
+    role: Option<&str>,
+    is_active: Option<bool>,
+) -> Result<UpdateUserOutcome, AppError> {
+    let Some(target) = users::find_by_id(read, target_id).await? else {
+        return Ok(UpdateUserOutcome::NotFound);
+    };
+
+    if caller_id.map(|id| id == target.id).unwrap_or(false) {
+        return Ok(UpdateUserOutcome::SelfTarget);
+    }
+
+    if let Some(role) = role {
+        if role != "owner" && role != "admin" {
+            return Ok(UpdateUserOutcome::InvalidRole);
+        }
+    }
+
+    let next_role = role
+        .map(str::to_string)
+        .unwrap_or_else(|| target.role.clone());
+    let next_active = is_active.unwrap_or(target.is_active != 0);
+
+    let loses_owner = target.role == "owner" && (next_role != "owner" || !next_active);
+    if loses_owner && users::count_owners(read).await? <= 1 {
+        return Ok(UpdateUserOutcome::LastOwner);
+    }
+
+    let invalidate =
+        next_role != target.role || (if next_active { 1 } else { 0 }) != target.is_active;
+    users::update_role_active(
+        write,
+        &target.id,
+        &next_role,
+        if next_active { 1 } else { 0 },
+        invalidate,
+    )
+    .await?;
+
+    let updated = users::find_by_id(read, &target.id)
+        .await?
+        .ok_or_else(|| AppError::internal("User disappeared after update"))?;
+    Ok(UpdateUserOutcome::Updated(PublicUser::from(&updated)))
+}
+
+pub enum ResetPasswordOutcome {
+    Reset,
+    NotFound,
+    Invalid(String),
+}
+
+pub async fn reset_user_password(
+    read: &SqlitePool,
+    write: &SqlitePool,
+    user_id: &str,
+    new_password: &str,
+) -> Result<ResetPasswordOutcome, AppError> {
+    if users::find_by_id(read, user_id).await?.is_none() {
+        return Ok(ResetPasswordOutcome::NotFound);
+    }
+
+    match update_user_password(read, write, user_id, new_password).await? {
+        Err(message) => Ok(ResetPasswordOutcome::Invalid(message)),
+        Ok(()) => Ok(ResetPasswordOutcome::Reset),
+    }
+}
+
+pub enum DeleteUserOutcome {
+    Deleted,
+    NotFound,
+    SelfDelete,
+    LastOwner,
+}
+
+pub async fn delete_user(
+    read: &SqlitePool,
+    write: &SqlitePool,
+    caller_id: Option<&str>,
+    target_id: &str,
+) -> Result<DeleteUserOutcome, AppError> {
+    let Some(target) = users::find_by_id(read, target_id).await? else {
+        return Ok(DeleteUserOutcome::NotFound);
+    };
+
+    if caller_id.map(|id| id == target.id).unwrap_or(false) {
+        return Ok(DeleteUserOutcome::SelfDelete);
+    }
+
+    if target.role == "owner" && users::count_owners(read).await? <= 1 {
+        return Ok(DeleteUserOutcome::LastOwner);
+    }
+
+    users::delete_user(write, &target.id).await?;
+    Ok(DeleteUserOutcome::Deleted)
+}
+
+/// Fallback for callers without a resolved user id (for example a router
+/// integration key): attribute invites to the earliest active owner.
+pub async fn primary_owner_id(read: &SqlitePool) -> Result<Option<String>, AppError> {
+    let id = users::first_active_owner_id(read).await?;
+    Ok(id)
+}
+
+// ---------------------------------------------------------------------------
 // Invite codes
 // ---------------------------------------------------------------------------
 
@@ -152,6 +271,76 @@ pub async fn create_invite(
     };
     users::insert_invite(write, &invite).await?;
     Ok((code, invite))
+}
+
+pub async fn serialize_invite(read: &SqlitePool, invite: &Invite) -> Result<InviteView, AppError> {
+    let created_by_name = users::find_by_id(read, &invite.created_by)
+        .await?
+        .map(|user| user.username);
+    let used_by_name = match &invite.used_by {
+        Some(id) => users::find_by_id(read, id).await?.map(|user| user.username),
+        None => None,
+    };
+    let status = if invite.used_at.is_some() {
+        "used"
+    } else if invite.expires_at <= now_ms() {
+        "expired"
+    } else {
+        "active"
+    };
+
+    Ok(InviteView {
+        id: invite.id.clone(),
+        role: invite.role.clone(),
+        created_by: invite.created_by.clone(),
+        created_by_name,
+        expires_at: invite.expires_at,
+        used_by: invite.used_by.clone(),
+        used_by_name,
+        used_at: invite.used_at,
+        created_at: invite.created_at,
+        status,
+    })
+}
+
+pub async fn list_invite_views(read: &SqlitePool) -> Result<Vec<InviteView>, AppError> {
+    let invites = users::list_invites(read).await?;
+    let mut views = Vec::with_capacity(invites.len());
+    for invite in &invites {
+        views.push(serialize_invite(read, invite).await?);
+    }
+    Ok(views)
+}
+
+pub struct CreatedInvite {
+    pub code: String,
+    pub invite: InviteView,
+}
+
+pub enum CreateInviteOutcome {
+    Created(Box<CreatedInvite>),
+    InvalidRole,
+}
+
+pub async fn create_invite_with_view(
+    read: &SqlitePool,
+    write: &SqlitePool,
+    created_by: &str,
+    role: Option<&str>,
+    expires_in_hours: Option<i64>,
+) -> Result<CreateInviteOutcome, AppError> {
+    let role = role.unwrap_or("admin");
+    if role != "owner" && role != "admin" {
+        return Ok(CreateInviteOutcome::InvalidRole);
+    }
+    let hours = expires_in_hours.unwrap_or(48).clamp(1, 720);
+
+    let (code, invite) = create_invite(write, created_by, role, hours).await?;
+    let view = serialize_invite(read, &invite).await?;
+    Ok(CreateInviteOutcome::Created(Box::new(CreatedInvite {
+        code,
+        invite: view,
+    })))
 }
 
 pub async fn get_valid_invite(read: &SqlitePool, code: &str) -> Result<Option<Invite>, AppError> {

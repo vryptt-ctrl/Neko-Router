@@ -4,7 +4,8 @@
 
 use serde_json::{json, Map, Value};
 
-use super::tools::{find_mcp_tool, mcp_tools};
+use super::tools::schema::validate_args;
+use super::tools::{find_mcp_tool, mcp_tools, ToolAuth};
 use super::types::{
     is_json_rpc_request, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND,
 };
@@ -12,10 +13,22 @@ use crate::state::AppState;
 
 pub const MCP_PROTOCOL_VERSION: &str = "2025-06-18";
 pub const MCP_SERVER_NAME: &str = "neko-router";
-pub const MCP_SERVER_VERSION: &str = "1.0.0";
+pub const MCP_SERVER_VERSION: &str = "1.1.0";
 
 fn ok(id: Value, result: Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "result": result })
+}
+
+/// `MCP_WRITE_TOOLS=0|false|no|off` disables every tool whose annotations
+/// mark it as non read-only. Unset means writes are enabled.
+fn write_tools_enabled(value: Option<&str>) -> bool {
+    match value {
+        Some(value) => !matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "0" | "false" | "no" | "off"
+        ),
+        None => true,
+    }
 }
 
 fn fail(id: Value, code: i64, message: &str, data: Option<Value>) -> Value {
@@ -29,7 +42,11 @@ fn fail(id: Value, code: i64, message: &str, data: Option<Value>) -> Value {
 }
 
 /// Handles one JSON-RPC message. Returns `None` for notifications.
-pub async fn handle_mcp_message(state: &AppState, message: &Value) -> Option<Value> {
+pub async fn handle_mcp_message(
+    state: &AppState,
+    auth: &ToolAuth,
+    message: &Value,
+) -> Option<Value> {
     if !is_json_rpc_request(message) {
         return Some(fail(Value::Null, INVALID_REQUEST, "Invalid Request", None));
     }
@@ -51,7 +68,7 @@ pub async fn handle_mcp_message(state: &AppState, message: &Value) -> Option<Val
                 "protocolVersion": MCP_PROTOCOL_VERSION,
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": MCP_SERVER_NAME, "version": MCP_SERVER_VERSION },
-                "instructions": "Neko-Router gateway. Use tools to inspect models, keys, upstreams, aliases and telemetry, or to search the web.",
+                "instructions": "Neko-Router gateway. Use tools to inspect or manage models, keys, upstreams, aliases, users, settings and telemetry, or to search and fetch the web. Mutating tools are marked with annotations.",
             }),
         )),
 
@@ -89,9 +106,29 @@ pub async fn handle_mcp_message(state: &AppState, message: &Value) -> Option<Val
                 .cloned()
                 .unwrap_or_default();
 
+            if let Err(error) = validate_args(&tool.input_schema(), &args) {
+                return Some(fail(id, INVALID_PARAMS, &error, None));
+            }
+
+            let writes_enabled =
+                write_tools_enabled(std::env::var("MCP_WRITE_TOOLS").ok().as_deref());
+            let read_only = tool.annotations().get("readOnlyHint") == Some(&Value::Bool(true));
+            if !writes_enabled && !read_only {
+                return Some(ok(
+                    id,
+                    json!({
+                        "content": [{
+                            "type": "text",
+                            "text": "Write tools are disabled on this server (MCP_WRITE_TOOLS).",
+                        }],
+                        "isError": true,
+                    }),
+                ));
+            }
+
             // Tool execution failures are reported in the result, not as
             // protocol errors.
-            let result = tool.call(state, &args).await;
+            let result = tool.call(state, auth, &args).await;
             let mut payload = Map::new();
             payload.insert(
                 "content".into(),
@@ -114,8 +151,12 @@ pub async fn handle_mcp_message(state: &AppState, message: &Value) -> Option<Val
 
 /// Convenience wrapper used by the HTTP route and tests. Mirrors
 /// `handleMcpPayload`, including the internal-error fallback.
-pub async fn handle_mcp_payload(state: &AppState, payload: &Value) -> Option<Value> {
-    handle_mcp_message(state, payload).await
+pub async fn handle_mcp_payload(
+    state: &AppState,
+    auth: &ToolAuth,
+    payload: &Value,
+) -> Option<Value> {
+    handle_mcp_message(state, auth, payload).await
 }
 
 /// Helper for the route: an unexpected failure becomes a JSON-RPC internal
@@ -142,12 +183,33 @@ mod tests {
         )
     }
 
+    fn admin() -> ToolAuth {
+        ToolAuth {
+            is_admin: true,
+            is_owner: true,
+            via_router_key: false,
+            user_id: None,
+            client_key: None,
+        }
+    }
+
+    #[test]
+    fn write_tool_flag_only_disables_on_explicit_falsey_values() {
+        for value in [None, Some("1"), Some("true"), Some("yes")] {
+            assert!(write_tools_enabled(value), "{value:?}");
+        }
+        for value in [Some("0"), Some("false"), Some("NO"), Some(" off ")] {
+            assert!(!write_tools_enabled(value), "{value:?}");
+        }
+    }
+
     #[tokio::test]
     async fn initialize_and_ping_respond() {
         let (state, _dir) = test_state().await;
 
         let response = handle_mcp_message(
             &state,
+            &admin(),
             &json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize" }),
         )
         .await
@@ -158,6 +220,7 @@ mod tests {
 
         let response = handle_mcp_message(
             &state,
+            &admin(),
             &json!({ "jsonrpc": "2.0", "id": "p", "method": "ping" }),
         )
         .await
@@ -170,6 +233,7 @@ mod tests {
         let (state, _dir) = test_state().await;
         let response = handle_mcp_message(
             &state,
+            &admin(),
             &json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
         )
         .await;
@@ -181,20 +245,60 @@ mod tests {
         let (state, _dir) = test_state().await;
         let response = handle_mcp_message(
             &state,
+            &admin(),
             &json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),
         )
         .await
         .unwrap();
         let tools = response["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 11);
+        assert_eq!(tools.len(), mcp_tools().len());
         assert!(tools.iter().any(|tool| tool["name"] == "search_web"));
+        assert!(tools.iter().all(|tool| tool["annotations"].is_object()));
+    }
+
+    #[tokio::test]
+    async fn tools_call_rejects_invalid_arguments() {
+        let (state, _dir) = test_state().await;
+
+        let response = handle_mcp_message(
+            &state,
+            &admin(),
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": { "name": "search_web", "arguments": { "maxResults": 3 } },
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(response["error"]["code"], INVALID_PARAMS);
+        assert_eq!(
+            response["error"]["message"],
+            "missing required argument: query"
+        );
+
+        let response = handle_mcp_message(
+            &state,
+            &admin(),
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": { "name": "search_web", "arguments": { "query": "x", "bogus": 1 } },
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(response["error"]["code"], INVALID_PARAMS);
+        assert_eq!(response["error"]["message"], "unknown argument: bogus");
     }
 
     #[tokio::test]
     async fn protocol_errors_use_json_rpc_codes() {
         let (state, _dir) = test_state().await;
 
-        let response = handle_mcp_message(&state, &json!({ "id": 1 }))
+        let response = handle_mcp_message(&state, &admin(), &json!({ "id": 1 }))
             .await
             .unwrap();
         assert_eq!(response["error"]["code"], INVALID_REQUEST);
@@ -202,6 +306,7 @@ mod tests {
 
         let response = handle_mcp_message(
             &state,
+            &admin(),
             &json!({ "jsonrpc": "2.0", "id": 3, "method": "nope" }),
         )
         .await
@@ -210,6 +315,7 @@ mod tests {
 
         let response = handle_mcp_message(
             &state,
+            &admin(),
             &json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/call" }),
         )
         .await
@@ -218,6 +324,7 @@ mod tests {
 
         let response = handle_mcp_message(
             &state,
+            &admin(),
             &json!({ "jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": { "name": "unknown" } }),
         )
         .await
