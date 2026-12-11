@@ -31,6 +31,7 @@ Comprehensive API integration documentation for **Neko-Router**, a high-performa
    - [Global Prompt & Token Optimizers](#f-global-prompt--token-optimizers)
    - [Playground Endpoints](#g-playground-endpoints)
    - [Model Aliases](#h-model-aliases-endpoints)
+   - [Model Context Limits](#i-model-context-limits)
 6. [Response Codes & Error Handling](#6-response-codes--error-handling)
 
 ---
@@ -1262,6 +1263,43 @@ curl -X POST http://localhost:3000/api/model-aliases \
   -H "x-api-key: nr-api-your-router-key" \
   -H "Content-Type: application/json" \
   -d '{"alias":"fast-chat","target":"bb/glm-flash","description":"Cheap chat model"}'
+```
+
+---
+
+### I. Model Context Limits
+
+`/v1/models` and `/api/models` expose a resolved `context_window` per model plus
+`context_source`, which tells you where the value came from:
+
+| `context_source` | Meaning |
+|---|---|
+| `override` | Admin override from `model_context_overrides` |
+| `upstream` | Metadata reported by the upstream provider |
+| `known` | Built-in table for well-known model families |
+| `default` | Configured fallback (`defaultContextWindow`) |
+
+Resolution order is `override` → `upstream` → `known` → `default`, and values are
+validated (positive, within 1K–10M tokens). `max_output_tokens` is a separate
+output budget and is never used as the context window.
+
+Overrides are prefix matches on the model id, case-insensitive; the longest
+matching pattern wins (`gpt-4o` matches `gpt-4o-mini`, `gpt-4` does not).
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/model-context-overrides` | List overrides (`{ overrides: Override[] }`) |
+| `PUT` | `/api/model-context-overrides` | Upsert `{ pattern, contextWindow, maxOutputTokens? }` |
+| `DELETE` | `/api/model-context-overrides?pattern=...` | Delete an override |
+
+All endpoints require a dashboard session or a Router Integration API Key.
+
+#### Example
+```bash
+curl -X PUT http://localhost:3000/api/model-context-overrides \
+  -H "x-api-key: nr-api-your-router-key" \
+  -H "Content-Type: application/json" \
+  -d '{"pattern":"gpt-4o","contextWindow":128000,"maxOutputTokens":16384}'
 ```
 
 ---

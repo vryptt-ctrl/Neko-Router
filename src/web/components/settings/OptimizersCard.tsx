@@ -2,6 +2,7 @@ import {
   Clock,
   FileCode2,
   Flame,
+  Gauge,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -272,6 +273,38 @@ export const OptimizersCard: React.FC<OptimizersCardProps> = ({
           Sets the maximum duration (in seconds) allowed for AI proxy requests before timing out
           with HTTP 504. Default is{" "}
           <code className="font-mono text-warning-fg font-semibold">0</code> (unlimited duration).
+        </p>
+      </Card>
+
+      {/* 8. Default Context Window */}
+      <Card className="skeuo-card-subtle p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2">
+            <Gauge className="w-4 h-4 text-brand-400" />
+            <span className="text-xs font-semibold text-fg">Default Context Window</span>
+            <Badge tone="brand" className="uppercase">
+              Fallback
+            </Badge>
+          </div>
+          <div className="flex items-center space-x-1.5 text-xs">
+            <Input
+              type="number"
+              min={1024}
+              step={1024}
+              value={optimizations.defaultContextWindow ?? 128000}
+              onChange={(e) =>
+                updateOpt({
+                  defaultContextWindow: Math.max(1024, parseInt(e.target.value, 10) || 128000),
+                })
+              }
+              className="w-28 font-mono"
+            />
+            <span className="text-[11px] text-fg-subtle">tokens</span>
+          </div>
+        </div>
+        <p className="text-[11px] text-fg-subtle leading-relaxed">
+          Used when neither the upstream model metadata nor a per-model override provides a context
+          limit. Overrides are managed in the Models tab.
         </p>
       </Card>
     </div>

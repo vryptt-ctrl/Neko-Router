@@ -96,6 +96,12 @@ impl AdminTool {
                         "type": "boolean",
                         "description": "Keep the provider prefix on model names",
                     },
+                    "defaultContextWindow": {
+                        "type": "integer",
+                        "minimum": 1024,
+                        "maximum": 10000000,
+                        "description": "Fallback context window when a model has no metadata",
+                    },
                 }),
                 &[],
             ),
@@ -162,6 +168,8 @@ impl AdminTool {
                     request_timeout_seconds: as_i64(args, "requestTimeoutSeconds")
                         .map(|value| value as f64),
                     model_prefix_enabled: as_bool(args, "modelPrefixEnabled"),
+                    default_context_window: as_i64(args, "defaultContextWindow")
+                        .map(|value| value as f64),
                 };
                 match optimizer::update_settings(&state.db.write, patch).await {
                     Ok(settings) => McpToolResult::ok(pretty(&json!(settings))),

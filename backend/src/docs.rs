@@ -423,6 +423,24 @@ const ROUTES: &[(&str, &str, &str, &str)] = &[
         "Models",
         "Delete a model alias",
     ),
+    (
+        "/api/model-context-overrides",
+        "get",
+        "Models",
+        "List model context overrides",
+    ),
+    (
+        "/api/model-context-overrides",
+        "put",
+        "Models",
+        "Create or update a model context override",
+    ),
+    (
+        "/api/model-context-overrides",
+        "delete",
+        "Models",
+        "Delete a model context override",
+    ),
     // Telemetry
     (
         "/api/telemetry/active",

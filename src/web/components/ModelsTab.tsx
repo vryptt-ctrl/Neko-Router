@@ -6,6 +6,7 @@ import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { apiRequest, type ClientKeyItem, type RouterModelsResponse } from "../lib/api";
 import { formatCompact } from "./models/format";
 import { ModelAliasesCard } from "./models/ModelAliasesCard";
+import { ModelContextOverridesCard } from "./models/ModelContextOverridesCard";
 import { ModelsFilters } from "./models/ModelsFilters";
 import { ModelsListView } from "./models/ModelsListView";
 import { normalizeModelForView } from "./models/normalize";
@@ -318,6 +319,7 @@ export const ModelsTab: React.FC = () => {
       )}
 
       <ModelAliasesCard models={data?.models || []} />
+      <ModelContextOverridesCard />
     </div>
   );
 };

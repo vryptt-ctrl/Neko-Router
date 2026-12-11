@@ -7,26 +7,30 @@
 
 use serde_json::{Map, Value};
 
+use crate::db::models::ModelContextOverride;
+
 pub const MIN_CONTEXT_WINDOW: i64 = 1_024;
 pub const MAX_CONTEXT_WINDOW: i64 = 10_000_000;
 
-/// Conservative fallback until admins can configure it. It is intentionally
-/// not 1M: an unknown model should not claim a huge window.
+/// Conservative fallback used when the settings row is absent.
 pub const DEFAULT_CONTEXT_WINDOW: i64 = 128_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContextSource {
+    /// A row from `model_context_overrides`.
+    Override,
     /// Explicit metadata from the upstream model entry.
     Upstream,
     /// Matched the static known-model table.
     Known,
-    /// Nothing was available; the conservative default is used.
+    /// Nothing was available; the configured default is used.
     Default,
 }
 
 impl ContextSource {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::Override => "override",
             Self::Upstream => "upstream",
             Self::Known => "known",
             Self::Default => "default",
@@ -49,6 +53,23 @@ impl Default for ContextLimit {
             source: ContextSource::Default,
         }
     }
+}
+
+/// Returns the value unchanged when it is a plausible context window.
+pub fn sanitize_context_window(tokens: i64) -> Option<i64> {
+    if tokens < MIN_CONTEXT_WINDOW {
+        return None;
+    }
+    Some(tokens.min(MAX_CONTEXT_WINDOW))
+}
+
+/// Output budgets only need to be positive; they may be much smaller than a
+/// context window.
+pub fn sanitize_output_tokens(tokens: i64) -> Option<i64> {
+    if tokens <= 0 {
+        return None;
+    }
+    Some(tokens.min(MAX_CONTEXT_WINDOW))
 }
 
 /// Context-window fields, most specific first. `max_tokens` is deliberately
@@ -96,6 +117,96 @@ const KNOWN_CONTEXT_WINDOWS: &[(&str, i64)] = &[
     ("glm", 128_000),
 ];
 
+/// Resolves limits for one request, with the admin-configured default and the
+/// current override rows baked in.
+pub struct ContextResolver<'a> {
+    default_context_window: i64,
+    overrides: &'a [ModelContextOverride],
+}
+
+impl<'a> ContextResolver<'a> {
+    pub fn new(default_context_window: i64, overrides: &'a [ModelContextOverride]) -> Self {
+        Self {
+            default_context_window: sanitize_context_window(default_context_window)
+                .unwrap_or(DEFAULT_CONTEXT_WINDOW),
+            overrides,
+        }
+    }
+
+    pub fn resolve(&self, model: &Map<String, Value>) -> ContextLimit {
+        let max_output_tokens = OUTPUT_PATHS
+            .iter()
+            .find_map(|path| lookup(model, path).and_then(parse_output_tokens));
+
+        let id = model_id(model);
+        if let Some(row) = self.matching_override(&id) {
+            return ContextLimit {
+                context_window: row.context_window,
+                max_output_tokens: row.max_output_tokens.or(max_output_tokens),
+                source: ContextSource::Override,
+            };
+        }
+
+        if let Some(context_window) = CONTEXT_PATHS
+            .iter()
+            .find_map(|path| lookup(model, path).and_then(parse_context_window))
+        {
+            return ContextLimit {
+                context_window,
+                max_output_tokens,
+                source: ContextSource::Upstream,
+            };
+        }
+
+        if let Some(context_window) = known_context_window(&id) {
+            return ContextLimit {
+                context_window,
+                max_output_tokens,
+                source: ContextSource::Known,
+            };
+        }
+
+        ContextLimit {
+            context_window: self.default_context_window,
+            max_output_tokens,
+            source: ContextSource::Default,
+        }
+    }
+
+    fn matching_override(&self, id: &str) -> Option<&ModelContextOverride> {
+        self.overrides
+            .iter()
+            .filter(|row| pattern_matches(id, &row.pattern))
+            .max_by_key(|row| row.pattern.len())
+    }
+}
+
+/// Resolves with the built-in default and no overrides.
+pub fn resolve_context_limit(model: &Map<String, Value>) -> ContextLimit {
+    ContextResolver::new(DEFAULT_CONTEXT_WINDOW, &[]).resolve(model)
+}
+
+/// A pattern matches the exact id or a prefix followed by a separator, so
+/// `gpt-4o` matches `gpt-4o-mini` but `gpt-4` does not match `gpt-4o`.
+fn pattern_matches(id: &str, pattern: &str) -> bool {
+    let id = id.to_lowercase();
+    let pattern = pattern.to_lowercase();
+    if pattern.is_empty() {
+        return false;
+    }
+    if id == pattern {
+        return true;
+    }
+    match id.strip_prefix(&pattern) {
+        Some(rest) => rest
+            .chars()
+            .next()
+            .map(|next| matches!(next, '-' | '/' | '.' | ':' | '_' | '@' | ' '))
+            .unwrap_or(true),
+        None => false,
+    }
+}
+
 fn lookup<'a>(value: &'a Map<String, Value>, path: &[&str]) -> Option<&'a Value> {
     let (first, rest) = path.split_first()?;
     let mut current = value.get(*first)?;
@@ -105,7 +216,7 @@ fn lookup<'a>(value: &'a Map<String, Value>, path: &[&str]) -> Option<&'a Value>
     Some(current)
 }
 
-fn parse_tokens(value: &Value) -> Option<i64> {
+fn parse_number(value: &Value) -> Option<f64> {
     let number = match value {
         Value::Number(number) => number.as_f64()?,
         Value::String(text) => text.trim().parse::<f64>().ok()?,
@@ -114,11 +225,15 @@ fn parse_tokens(value: &Value) -> Option<i64> {
     if !number.is_finite() || number <= 0.0 {
         return None;
     }
-    let tokens = number.round() as i64;
-    if tokens < MIN_CONTEXT_WINDOW {
-        return None;
-    }
-    Some(tokens.min(MAX_CONTEXT_WINDOW))
+    Some(number)
+}
+
+fn parse_context_window(value: &Value) -> Option<i64> {
+    sanitize_context_window(parse_number(value)?.round() as i64)
+}
+
+fn parse_output_tokens(value: &Value) -> Option<i64> {
+    sanitize_output_tokens(parse_number(value)?.round() as i64)
 }
 
 fn model_id(model: &Map<String, Value>) -> String {
@@ -140,35 +255,6 @@ fn known_context_window(model_id: &str) -> Option<i64> {
         .map(|(_, window)| *window)
 }
 
-/// Resolves the context window and output budget for one catalog model.
-pub fn resolve_context_limit(model: &Map<String, Value>) -> ContextLimit {
-    let context = CONTEXT_PATHS
-        .iter()
-        .find_map(|path| lookup(model, path).and_then(parse_tokens));
-    let max_output_tokens = OUTPUT_PATHS
-        .iter()
-        .find_map(|path| lookup(model, path).and_then(parse_tokens));
-
-    match context {
-        Some(context_window) => ContextLimit {
-            context_window,
-            max_output_tokens,
-            source: ContextSource::Upstream,
-        },
-        None => match known_context_window(&model_id(model)) {
-            Some(context_window) => ContextLimit {
-                context_window,
-                max_output_tokens,
-                source: ContextSource::Known,
-            },
-            None => ContextLimit {
-                max_output_tokens,
-                ..ContextLimit::default()
-            },
-        },
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -176,6 +262,19 @@ mod tests {
 
     fn resolve(value: Value) -> ContextLimit {
         resolve_context_limit(value.as_object().unwrap())
+    }
+
+    fn row(
+        pattern: &str,
+        context_window: i64,
+        max_output_tokens: Option<i64>,
+    ) -> ModelContextOverride {
+        ModelContextOverride {
+            pattern: pattern.to_string(),
+            context_window,
+            max_output_tokens,
+            updated_at: 0,
+        }
     }
 
     #[test]
@@ -243,5 +342,49 @@ mod tests {
     fn missing_id_falls_back_to_default() {
         let limit = resolve(json!({}));
         assert_eq!(limit, ContextLimit::default());
+    }
+
+    #[test]
+    fn overrides_win_over_upstream_metadata() {
+        let overrides = vec![row("gpt-4o", 64_000, Some(8_192))];
+        let resolver = ContextResolver::new(32_000, &overrides);
+        let model = json!({ "id": "gpt-4o-mini", "context_length": 128_000 });
+        let limit = resolver.resolve(model.as_object().unwrap());
+        assert_eq!(limit.context_window, 64_000);
+        assert_eq!(limit.max_output_tokens, Some(8_192));
+        assert_eq!(limit.source, ContextSource::Override);
+    }
+
+    #[test]
+    fn override_patterns_use_separator_boundaries_and_longest_prefix() {
+        assert!(pattern_matches("gpt-4o-mini", "gpt-4o"));
+        assert!(pattern_matches("openai/gpt-4o", "openai"));
+        assert!(!pattern_matches("gpt-4o", "gpt-4"));
+        assert!(pattern_matches("gpt-4-turbo", "gpt-4"));
+
+        let overrides = vec![
+            row("gpt-4o", 64_000, None),
+            row("gpt-4o-mini", 16_000, None),
+        ];
+        let resolver = ContextResolver::new(DEFAULT_CONTEXT_WINDOW, &overrides);
+        let model = json!({ "id": "gpt-4o-mini" });
+        assert_eq!(
+            resolver.resolve(model.as_object().unwrap()).context_window,
+            16_000
+        );
+    }
+
+    #[test]
+    fn default_comes_from_the_resolver() {
+        let resolver = ContextResolver::new(256_000, &[]);
+        let model = json!({ "id": "mystery" });
+        let limit = resolver.resolve(model.as_object().unwrap());
+        assert_eq!(limit.context_window, 256_000);
+        assert_eq!(limit.source, ContextSource::Default);
+
+        // Invalid configured defaults fall back to the constant.
+        let resolver = ContextResolver::new(0, &[]);
+        let limit = resolver.resolve(model.as_object().unwrap());
+        assert_eq!(limit.context_window, DEFAULT_CONTEXT_WINDOW);
     }
 }

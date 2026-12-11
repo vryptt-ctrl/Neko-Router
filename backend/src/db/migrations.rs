@@ -39,6 +39,10 @@ const MIGRATIONS: &[Migration] = &[
         id: "004-model-aliases",
         kind: MigrationKind::Sql(MODEL_ALIASES),
     },
+    Migration {
+        id: "005-model-context-overrides",
+        kind: MigrationKind::Sql(MODEL_CONTEXT_OVERRIDES),
+    },
 ];
 
 pub async fn run(pool: &SqlitePool) -> Result<u32, AppError> {
@@ -338,4 +342,13 @@ CREATE TABLE IF NOT EXISTS model_aliases (
 );
 
 CREATE INDEX IF NOT EXISTS idx_model_aliases_target ON model_aliases (target);
+"#;
+
+const MODEL_CONTEXT_OVERRIDES: &str = r#"
+CREATE TABLE IF NOT EXISTS model_context_overrides (
+  pattern TEXT PRIMARY KEY,
+  context_window INTEGER NOT NULL,
+  max_output_tokens INTEGER,
+  updated_at INTEGER NOT NULL
+);
 "#;

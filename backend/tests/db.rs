@@ -15,7 +15,7 @@ async fn migrations_apply_once_and_create_expected_schema() {
     let config = test_config(&dir);
     let databases = Databases::connect(&config).await.unwrap();
 
-    assert_eq!(db::migrations::run(&databases.write).await.unwrap(), 4);
+    assert_eq!(db::migrations::run(&databases.write).await.unwrap(), 5);
     assert_eq!(db::migrations::run(&databases.write).await.unwrap(), 0);
 
     let tables: Vec<String> =
@@ -37,6 +37,7 @@ async fn migrations_apply_once_and_create_expected_schema() {
         "tool_logs",
         "response_cache",
         "model_aliases",
+        "model_context_overrides",
         "schema_migrations",
     ] {
         assert!(
@@ -63,7 +64,8 @@ async fn migrations_apply_once_and_create_expected_schema() {
             "001-baseline",
             "002-legacy-columns",
             "003-indexes",
-            "004-model-aliases"
+            "004-model-aliases",
+            "005-model-context-overrides"
         ]
     );
 }

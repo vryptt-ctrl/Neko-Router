@@ -23,6 +23,7 @@ export const DatabaseSettingsTab: React.FC = () => {
     httpsOnly: false,
     requestTimeoutSeconds: 0,
     modelPrefixEnabled: true,
+    defaultContextWindow: 128000,
   });
   const [optSaving, setOptSaving] = useState(false);
   const [cacheClearStatus, setCacheClearStatus] = useState<string | null>(null);

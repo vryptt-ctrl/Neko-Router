@@ -134,6 +134,60 @@ async fn model_alias_crud() {
 }
 
 #[actix_web::test]
+async fn model_context_override_crud() {
+    let (_dir, _db, app) = test_app!();
+    let cookie = owner_session!(app);
+
+    let req = test::TestRequest::get()
+        .uri("/api/model-context-overrides")
+        .insert_header(("Cookie", cookie.clone()))
+        .to_request();
+    let res = test::call_service(&app, req).await;
+    assert_eq!(res.status().as_u16(), 200);
+    let body: Value = test::read_body_json(res).await;
+    assert_eq!(body["overrides"], json!([]));
+
+    let req = test::TestRequest::put()
+        .uri("/api/model-context-overrides")
+        .insert_header(("Cookie", cookie.clone()))
+        .set_json(json!({
+            "pattern": "OpenAI/GPT-4o",
+            "contextWindow": 64_000,
+            "maxOutputTokens": 8_192,
+        }))
+        .to_request();
+    let res = test::call_service(&app, req).await;
+    assert_eq!(res.status().as_u16(), 200);
+    let body: Value = test::read_body_json(res).await;
+    assert_eq!(body["override"]["pattern"], "openai/gpt-4o");
+    assert_eq!(body["override"]["contextWindow"], 64_000);
+    assert_eq!(body["override"]["maxOutputTokens"], 8_192);
+
+    // Out-of-range windows are rejected.
+    let req = test::TestRequest::put()
+        .uri("/api/model-context-overrides")
+        .insert_header(("Cookie", cookie.clone()))
+        .set_json(json!({ "pattern": "x", "contextWindow": 10 }))
+        .to_request();
+    let res = test::call_service(&app, req).await;
+    assert_eq!(res.status().as_u16(), 400);
+
+    let req = test::TestRequest::delete()
+        .uri("/api/model-context-overrides?pattern=openai%2Fgpt-4o")
+        .insert_header(("Cookie", cookie.clone()))
+        .to_request();
+    let res = test::call_service(&app, req).await;
+    assert_eq!(res.status().as_u16(), 200);
+
+    let req = test::TestRequest::delete()
+        .uri("/api/model-context-overrides?pattern=openai%2Fgpt-4o")
+        .insert_header(("Cookie", cookie))
+        .to_request();
+    let res = test::call_service(&app, req).await;
+    assert_eq!(res.status().as_u16(), 404);
+}
+
+#[actix_web::test]
 async fn router_key_crud_and_rotation() {
     let (_dir, _db, app) = test_app!();
     let cookie = owner_session!(app);

@@ -137,6 +137,15 @@ pub struct ModelAlias {
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
+pub struct ModelContextOverride {
+    pub pattern: String,
+    pub context_window: i64,
+    pub max_output_tokens: Option<i64>,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
 pub struct TelemetryLog {
     pub id: String,
     pub client_key_id: Option<String>,
