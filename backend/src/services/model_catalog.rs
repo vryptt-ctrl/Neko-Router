@@ -22,7 +22,7 @@ use crate::services::upstreams::{
 };
 use crate::util::now_ms;
 
-pub const DEFAULT_CONTEXT_WINDOW: i64 = 1_000_000;
+pub use crate::services::model_limits::DEFAULT_CONTEXT_WINDOW;
 
 pub use crate::util::js_string;
 
@@ -156,8 +156,13 @@ pub fn enrich_model(prefix: &str, model: &Value, default_created: Option<i64>) -
     object.insert("description".into(), json!(description));
     object.insert("provider".into(), json!(provider));
     object.insert("type".into(), json!(model_type));
-    object.insert("context_window".into(), json!(DEFAULT_CONTEXT_WINDOW));
-    object.insert("context_length".into(), json!(DEFAULT_CONTEXT_WINDOW));
+    let limits = crate::services::model_limits::resolve_context_limit(&source);
+    object.insert("context_window".into(), json!(limits.context_window));
+    object.insert("context_length".into(), json!(limits.context_window));
+    object.insert("context_source".into(), json!(limits.source.as_str()));
+    if let Some(max_output_tokens) = limits.max_output_tokens {
+        object.insert("max_output_tokens".into(), json!(max_output_tokens));
+    }
     object.insert("capabilities".into(), capabilities);
     object.insert(
         "permission".into(),
@@ -322,17 +327,15 @@ pub async fn model_status_response(
                         .filter(|value| !value.is_empty())
                 })
                 .unwrap_or_else(|| "openai".to_string());
+            // The catalog has already resolved and validated this value.
             let context_window = model
                 .get("context_window")
                 .and_then(Value::as_i64)
-                .filter(|value| *value != 0)
-                .or_else(|| {
-                    model
-                        .get("context_length")
-                        .and_then(Value::as_i64)
-                        .filter(|value| *value != 0)
-                })
                 .unwrap_or(DEFAULT_CONTEXT_WINDOW);
+            let context_source = model
+                .get("context_source")
+                .and_then(Value::as_str)
+                .unwrap_or("default");
 
             json!({
                 "id": raw_id,
@@ -344,6 +347,7 @@ pub async fn model_status_response(
                 "tps": avg_tps,
                 "is_available": true,
                 "context_window": context_window,
+                "context_source": context_source,
                 "summary_24h": {
                     "total_requests": total_requests,
                     "success_requests": success_requests,
@@ -573,13 +577,27 @@ pub async fn available_models(
                                 .map(|item| {
                                     let mut object = item.as_object().cloned().unwrap_or_default();
                                     object.insert("owned_by".into(), json!("NekoRouter"));
-                                    for field in ["context_window", "context_length"] {
-                                        if object.get(field).map(Value::is_null).unwrap_or(true) {
-                                            object.insert(
-                                                field.into(),
-                                                json!(DEFAULT_CONTEXT_WINDOW),
-                                            );
-                                        }
+                                    let limits =
+                                        crate::services::model_limits::resolve_context_limit(
+                                            &object,
+                                        );
+                                    object.insert(
+                                        "context_window".into(),
+                                        json!(limits.context_window),
+                                    );
+                                    object.insert(
+                                        "context_length".into(),
+                                        json!(limits.context_window),
+                                    );
+                                    object.insert(
+                                        "context_source".into(),
+                                        json!(limits.source.as_str()),
+                                    );
+                                    if let Some(max_output_tokens) = limits.max_output_tokens {
+                                        object.insert(
+                                            "max_output_tokens".into(),
+                                            json!(max_output_tokens),
+                                        );
                                     }
                                     Value::Object(object)
                                 })
@@ -664,6 +682,20 @@ mod tests {
         assert_eq!(enriched["root"], "deepseek-chat");
         assert_eq!(enriched["created"], 123);
         assert_eq!(enriched["owned_by"], "NekoRouter");
+    }
+
+    #[test]
+    fn context_limit_is_resolved_from_upstream_metadata() {
+        let model = json!({
+            "id": "mystery-model",
+            "context_length": 32_000,
+            "max_output_tokens": 4_096,
+        });
+        let enriched = enrich_model("", &model, None);
+        assert_eq!(enriched["context_window"], 32_000);
+        assert_eq!(enriched["context_length"], 32_000);
+        assert_eq!(enriched["context_source"], "upstream");
+        assert_eq!(enriched["max_output_tokens"], 4_096);
     }
 
     #[test]

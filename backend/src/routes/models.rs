@@ -254,17 +254,15 @@ async fn list(
                         .unwrap_or(false);
                     if embeddings { "embeddings" } else { "chat" }.to_string()
                 });
+            // The catalog has already resolved and validated this value.
             let context_window = model
                 .get("context_window")
                 .and_then(Value::as_i64)
-                .filter(|value| *value != 0)
-                .or_else(|| {
-                    model
-                        .get("context_length")
-                        .and_then(Value::as_i64)
-                        .filter(|value| *value != 0)
-                })
                 .unwrap_or(DEFAULT_CONTEXT_WINDOW);
+            let context_source = model
+                .get("context_source")
+                .and_then(Value::as_str)
+                .unwrap_or("default");
             let capabilities = model
                 .get("capabilities")
                 .cloned()
@@ -279,6 +277,7 @@ async fn list(
                 "type": model_type,
                 "root": root_id,
                 "context_window": context_window,
+                "context_source": context_source,
                 "capabilities": capabilities,
                 "status": metric.map(|m| m.status).unwrap_or("idle"),
                 "latency_ms": metric.map(|m| m.avg_latency_ms).unwrap_or(0),

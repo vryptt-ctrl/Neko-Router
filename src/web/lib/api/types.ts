@@ -182,6 +182,7 @@ export interface RouterModelItem {
   type: string;
   root: string;
   context_window: number;
+  context_source?: "upstream" | "known" | "default";
   capabilities: Record<string, boolean | undefined>;
   status: "operational" | "degraded" | "offline" | "idle";
   latency_ms: number;

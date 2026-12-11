@@ -21,7 +21,12 @@ export const ModelDetails: React.FC<{ model: RouterModelItem }> = ({ model }) =>
           <span className="text-fg-muted">Type</span>
           <span>{model.type}</span>
           <span className="text-fg-muted">Context window</span>
-          <span>{formatContext(model.context_window)} tokens</span>
+          <span>
+            {formatContext(model.context_window)} tokens
+            <span className="ml-1 text-[10px] uppercase tracking-wide text-fg-muted">
+              {model.context_source ?? "default"}
+            </span>
+          </span>
         </div>
       </div>
 
